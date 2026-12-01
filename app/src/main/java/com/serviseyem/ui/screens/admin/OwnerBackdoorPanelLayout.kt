@@ -117,6 +117,7 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
     var supportWhatsapp by remember { mutableStateOf(settingsState.supportWhatsapp) }
     var appDownloadUrl by remember { mutableStateOf(settingsState.appDownloadUrl) }
     var activeThemeId by remember { mutableStateOf(settingsState.activeThemeId) }
+    var showThemeManagerDialog by remember { mutableStateOf(false) }
     var isMaintenanceActive by remember { mutableStateOf(settingsState.isMaintenanceActive) }
     var hidePromoFooter by remember { mutableStateOf(settingsState.hidePromoFooter) }
     var assistantHidden by remember { mutableStateOf(settingsState.assistantHidden) }
@@ -501,16 +502,21 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            val themes = listOf("EMERALD_YEMEN", "COSMIC_SILVER", "LUXURY_GOLD", "ELITE_EMERALD", "SMOKE_BLACK", "LIGHT_PINK", "GOLDEN_WHITE", "CUSTOM_THEME")
+            val themes = listOf(
+                "royal_blue", "gold_black", "emerald", "royal_purple", "ocean", "rose_gold",
+                "EMERALD_YEMEN", "COSMIC_SILVER", "LUXURY_GOLD", "CUSTOM_THEME"
+            )
             themes.forEach { th ->
                 val label = when (th) {
-                    "EMERALD_YEMEN" -> "الزمرد اليمني 🟢"
+                    "royal_blue" -> "الأزرق الملكي 👑"
+                    "gold_black" -> "الأسود والذهب ✨"
+                    "emerald" -> "الزمردي 🟢"
+                    "royal_purple" -> "الأرجواني 🟣"
+                    "ocean" -> "المحيطي 🌊"
+                    "rose_gold" -> "الوردي النحاسي 🌸"
+                    "EMERALD_YEMEN" -> "الزمرد التراثي السابق 🏛️"
                     "COSMIC_SILVER" -> "كوزميك سيلفر 🪐"
                     "LUXURY_GOLD" -> "الذهبي الفاخر 🌟"
-                    "ELITE_EMERALD" -> "الزمردي الراقي 💚"
-                    "SMOKE_BLACK" -> "الأسود الدخاني ⚫"
-                    "LIGHT_PINK" -> "الزهري الفاتح 🌸"
-                    "GOLDEN_WHITE" -> "الأبيض الذهبي ⚪🟡"
                     "CUSTOM_THEME" -> "سمة مخصصة 🎨"
                     else -> th
                 }
@@ -524,6 +530,15 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
                     Text(label, fontSize = 9.sp, color = if (activeThemeId == th) Color.Black else Color.White, fontWeight = FontWeight.Bold)
                 }
             }
+        }
+
+        Button(
+            onClick = { showThemeManagerDialog = true },
+            colors = ButtonDefaults.buttonColors(containerColor = themeColors.primary),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth().height(40.dp)
+        ) {
+            Text("🎨 فتح مدير ومزامنة الثيمات المتقدم (6 ثيمات + معاينة حية)", fontSize = 11.5.sp, color = themeColors.onPrimary, fontWeight = FontWeight.Bold)
         }
 
         Row(
@@ -1462,6 +1477,14 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
                 viewModel = viewModel,
                 themeColors = themeColors,
                 onDismiss = { showAssistantTestScreen = false }
+            )
+        }
+
+        if (showThemeManagerDialog) {
+            com.serviseyem.ui.theme.AdminThemeManagerDialog(
+                viewModel = viewModel,
+                themeColors = themeColors,
+                onDismiss = { showThemeManagerDialog = false }
             )
         }
     }

@@ -45,7 +45,11 @@ fun ProvidersSectionView(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (effectiveProviders.isEmpty()) {
+        if (isProvidersLoading && effectiveProviders.isEmpty()) {
+            com.serviseyem.ui.components.PoeticLoadingView(
+                accentColor = themeColors.accent
+            )
+        } else if (effectiveProviders.isEmpty()) {
             com.serviseyem.ui.screens.dashboard.components.UnifiedEmptyState(
                 title = "لا يوجد فنيون مسجلون حالياً",
                 description = "كن أول فني ينضم لمنصة serviseyem",

@@ -89,14 +89,23 @@ fun AdminSystemSettingsScreenContent(
         Card(
             colors = CardDefaults.cardColors(containerColor = themeColors.surface),
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+            border = themeColors.borderCard,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Build, contentDescription = null, tint = themeColors.accent)
-                    Text("🚀 إصدار النظام والتحديثات البرمجية", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("🚀 إصدار النظام والتحديثات البرمجية", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                 }
+
+                val fieldColors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = themeColors.textPrimary,
+                    unfocusedTextColor = themeColors.textPrimary,
+                    focusedBorderColor = themeColors.primary,
+                    unfocusedBorderColor = themeColors.border,
+                    focusedLabelColor = themeColors.primary,
+                    unfocusedLabelColor = themeColors.textSecondary
+                )
 
                 OutlinedTextField(
                     value = systemVersion,
@@ -104,7 +113,7 @@ fun AdminSystemSettingsScreenContent(
                     label = { Text("إصدار النظام الحالي (System Version)") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = fieldColors
                 )
 
                 OutlinedTextField(
@@ -113,13 +122,13 @@ fun AdminSystemSettingsScreenContent(
                     label = { Text("الحد الأدنى المطلوب للإصدار (Min Version)") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = fieldColors
                 )
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("إلزام المستخدمين بالتحديث الفوري", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("منع العملاء من استخدام الإصدارات الأقدم وإلزامهم بالترقية", fontSize = 10.sp, color = Color.Gray)
+                        Text("إلزام المستخدمين بالتحديث الفوري", fontSize = 12.sp, color = themeColors.textPrimary, fontWeight = FontWeight.Bold)
+                        Text("منع العملاء من استخدام الإصدارات الأقدم وإلزامهم بالترقية", fontSize = 10.sp, color = themeColors.textSecondary)
                     }
                     Switch(
                         checked = forceUpdateEnabled,
@@ -134,7 +143,7 @@ fun AdminSystemSettingsScreenContent(
                     label = { Text("رابط تنزيل التحديث المباشر (APK / Store URL)") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = fieldColors
                 )
 
                 var valhallaDownloadUrl by remember {
@@ -160,7 +169,7 @@ fun AdminSystemSettingsScreenContent(
                     label = { Text("🌐 رابط تحميل خرائط Valhalla الأوفلاين (Admin URL)") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = fieldColors
                 )
 
                 OutlinedTextField(
@@ -169,7 +178,7 @@ fun AdminSystemSettingsScreenContent(
                     label = { Text("📍 رابط تحميل قاعدة الأماكن المحلية (places.db.zip)") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = fieldColors
                 )
 
                 Button(
@@ -237,42 +246,42 @@ fun AdminSystemSettingsScreenContent(
         Card(
             colors = CardDefaults.cardColors(containerColor = themeColors.surface),
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+            border = themeColors.borderCard,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Share, contentDescription = null, tint = Color(0xFF60A5FA))
-                    Text("🌐 تفضيلات اللغات والترجمة", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Icon(Icons.Default.Share, contentDescription = null, tint = themeColors.primary)
+                    Text("🌐 تفضيلات اللغات والترجمة", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                 }
 
-                Text("اللغة الافتراضية للنظام:", fontSize = 11.5.sp, color = Color.LightGray)
+                Text("اللغة الافتراضية للنظام:", fontSize = 11.5.sp, color = themeColors.textSecondary)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(languages) { lang ->
                         val isSelected = lang == defaultLanguage
                         Surface(
-                            color = if (isSelected) themeColors.accent else Color(0xFF1E293B),
+                            color = if (isSelected) themeColors.accent else themeColors.tint,
                             shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, if (isSelected) themeColors.accent else Color.White.copy(alpha = 0.1f)),
+                            border = BorderStroke(1.dp, if (isSelected) themeColors.accent else themeColors.border),
                             modifier = Modifier.clickable { defaultLanguage = lang }
                         ) {
-                            Text(lang, color = if (isSelected) Color.Black else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+                            Text(lang, color = if (isSelected) themeColors.onPrimary else themeColors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
                         }
                     }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("إظهار زر تبديل اللغة في القائمة السفلية", fontSize = 12.sp, color = Color.White)
+                    Text("إظهار زر تبديل اللغة في القائمة السفلية", fontSize = 12.sp, color = themeColors.textPrimary)
                     Switch(checked = showLanguageToggle, onCheckedChange = { showLanguageToggle = it }, colors = adminSwitchColors(themeColors))
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("اكتشاف لغة الجهاز تلقائياً", fontSize = 12.sp, color = Color.White)
+                    Text("اكتشاف لغة الجهاز تلقائياً", fontSize = 12.sp, color = themeColors.textPrimary)
                     Switch(checked = autoDetectLanguage, onCheckedChange = { autoDetectLanguage = it }, colors = adminSwitchColors(themeColors))
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("فرض الاتجاه من اليمين لليسار (RTL Support)", fontSize = 12.sp, color = Color.White)
+                    Text("فرض الاتجاه من اليمين لليسار (RTL Support)", fontSize = 12.sp, color = themeColors.textPrimary)
                     Switch(checked = forceRtlDirection, onCheckedChange = { forceRtlDirection = it }, colors = adminSwitchColors(themeColors))
                 }
             }
@@ -282,14 +291,23 @@ fun AdminSystemSettingsScreenContent(
         Card(
             colors = CardDefaults.cardColors(containerColor = themeColors.surface),
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+            border = themeColors.borderCard,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Settings, contentDescription = null, tint = Color(0xFFFBBF24))
-                    Text("🎛️ تفضيلات النظام العامة والعملات", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Icon(Icons.Default.Settings, contentDescription = null, tint = themeColors.primary)
+                    Text("🎛️ تفضيلات النظام العامة والعملات", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                 }
+
+                val generalFieldColors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = themeColors.textPrimary,
+                    unfocusedTextColor = themeColors.textPrimary,
+                    focusedBorderColor = themeColors.primary,
+                    unfocusedBorderColor = themeColors.border,
+                    focusedLabelColor = themeColors.primary,
+                    unfocusedLabelColor = themeColors.textSecondary
+                )
 
                 OutlinedTextField(
                     value = appDisplayName,
@@ -297,7 +315,7 @@ fun AdminSystemSettingsScreenContent(
                     label = { Text("اسم التطبيق الرسمي") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = generalFieldColors
                 )
 
                 OutlinedTextField(
@@ -306,35 +324,35 @@ fun AdminSystemSettingsScreenContent(
                     label = { Text("رسالة الترحيب في الواجهة الرئيسية") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = generalFieldColors
                 )
 
-                Text("العملة الرسمية المعتمدة:", fontSize = 11.5.sp, color = Color.LightGray)
+                Text("العملة الرسمية المعتمدة:", fontSize = 11.5.sp, color = themeColors.textSecondary)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(currencies) { curr ->
                         val isSelected = curr == defaultCurrency
                         Surface(
-                            color = if (isSelected) themeColors.accent else Color(0xFF1E293B),
+                            color = if (isSelected) themeColors.accent else themeColors.tint,
                             shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, if (isSelected) themeColors.accent else Color.White.copy(alpha = 0.1f)),
+                            border = BorderStroke(1.dp, if (isSelected) themeColors.accent else themeColors.border),
                             modifier = Modifier.clickable { defaultCurrency = curr }
                         ) {
-                            Text(curr, color = if (isSelected) Color.Black else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                            Text(curr, color = if (isSelected) themeColors.onPrimary else themeColors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                         }
                     }
                 }
 
-                Text("مظهر النظام الافتراضي:", fontSize = 11.5.sp, color = Color.LightGray)
+                Text("مظهر النظام الافتراضي:", fontSize = 11.5.sp, color = themeColors.textSecondary)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(themes) { thm ->
                         val isSelected = thm == defaultThemeMode
                         Surface(
-                            color = if (isSelected) themeColors.accent else Color(0xFF1E293B),
+                            color = if (isSelected) themeColors.accent else themeColors.tint,
                             shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, if (isSelected) themeColors.accent else Color.White.copy(alpha = 0.1f)),
+                            border = BorderStroke(1.dp, if (isSelected) themeColors.accent else themeColors.border),
                             modifier = Modifier.clickable { defaultThemeMode = thm }
                         ) {
-                            Text(thm, color = if (isSelected) Color.Black else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                            Text(thm, color = if (isSelected) themeColors.onPrimary else themeColors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                         }
                     }
                 }
@@ -372,13 +390,13 @@ fun AdminSystemSettingsScreenContent(
             modifier = Modifier.fillMaxWidth().height(48.dp)
         ) {
             if (isSavingSettings) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = themeColors.onPrimary, strokeWidth = 2.dp)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("جاري الحفظ والمزامنة...", color = Color.Black, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                Text("جاري الحفظ والمزامنة...", color = themeColors.onPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
             } else {
-                Icon(Icons.Default.Check, contentDescription = null, tint = Color.Black)
+                Icon(Icons.Default.Check, contentDescription = null, tint = themeColors.onPrimary)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("💾 حفظ ومزامنة إعدادات النظام سحابياً", color = Color.Black, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                Text("💾 حفظ ومزامنة إعدادات النظام سحابياً", color = themeColors.onPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

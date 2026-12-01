@@ -163,7 +163,7 @@ fun BackdoorLoginDialog(
                         onCheckedChange = { rememberMe = it },
                         colors = CheckboxDefaults.colors(
                             checkedColor = themeColors.accent,
-                            checkmarkColor = Color.Black
+                            checkmarkColor = themeColors.onPrimary
                         )
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -234,8 +234,21 @@ fun BackdoorLoginDialog(
                                             viewModel.adminViewModel.syncRolePermissionsNow("OWNER", trimmedUser)
                                             failedAttempts = 0
                                             securityManager.resetAttempts()
+                                            if (rememberMe) {
+                                                com.serviseyem.utils.SecureStorage(context).saveAdminSession(
+                                                    com.serviseyem.utils.AdminSession(
+                                                        uid = "owner_${System.currentTimeMillis()}",
+                                                        email = trimmedUser,
+                                                        loginTime = System.currentTimeMillis(),
+                                                        refreshToken = "OWNER_SESSION",
+                                                        role = "OWNER",
+                                                        permissions = listOf("ALL")
+                                                    )
+                                                )
+                                            }
                                             onDismiss()
                                             viewModel.authenticateAdmin(context, "OWNER", rememberMe)
+                                            viewModel.navigateToScreen(AppScreens.ADMIN_PANEL)
                                             viewModel.triggerNotification("🔓 مرحباً بك بصلاحية المالك - تم تسجيل الدخول بنجاح!")
                                         }
                                         "ADMIN" -> {
@@ -244,11 +257,28 @@ fun BackdoorLoginDialog(
                                                 adminEmail = trimmedUser,
                                                 adminPassword = trimmedPass
                                             )
+                                            val adminPerms = com.serviseyem.security.AdminPermissionResolver.resolve(
+                                                role = "ADMIN",
+                                                matrix = viewModel.rolePermissionsMap.value
+                                            ).toList()
                                             viewModel.adminViewModel.syncRolePermissionsNow("ADMIN", trimmedUser)
                                             failedAttempts = 0
                                             securityManager.resetAttempts()
+                                            if (rememberMe) {
+                                                com.serviseyem.utils.SecureStorage(context).saveAdminSession(
+                                                    com.serviseyem.utils.AdminSession(
+                                                        uid = "admin_${System.currentTimeMillis()}",
+                                                        email = trimmedUser,
+                                                        loginTime = System.currentTimeMillis(),
+                                                        refreshToken = "ADMIN_SESSION",
+                                                        role = "ADMIN",
+                                                        permissions = adminPerms
+                                                    )
+                                                )
+                                            }
                                             onDismiss()
                                             viewModel.authenticateAdmin(context, "ADMIN", rememberMe)
+                                            viewModel.navigateToScreen(AppScreens.ADMIN_PANEL)
                                             viewModel.triggerNotification("🔓 مرحباً بك بصلاحية مدير النظام - تم تسجيل الدخول بنجاح!")
                                         }
                                         "SUPERVISOR" -> {
@@ -272,6 +302,7 @@ fun BackdoorLoginDialog(
                                             viewModel.adminViewModel.syncRolePermissionsNow("SUPERVISOR", trimmedUser, resolvedPerms)
                                             onDismiss()
                                             viewModel.authenticateAdmin(context, "SUPERVISOR", rememberMe)
+                                            viewModel.navigateToScreen(AppScreens.ADMIN_PANEL)
                                             viewModel.triggerNotification("🔓 مرحباً بك المشرف: ${matchingSup.name} - تم تسجيل الدخول بنجاح!")
                                         }
                                         else -> {
@@ -301,9 +332,9 @@ fun BackdoorLoginDialog(
                         enabled = !isAuthenticating && emailInput.isNotBlank() && passwordInput.isNotBlank()
                     ) {
                         if (isAuthenticating) {
-                            CircularProgressIndicator(color = Color.Black, modifier = Modifier.size(16.dp))
+                            CircularProgressIndicator(color = themeColors.onPrimary, modifier = Modifier.size(16.dp))
                         } else {
-                            Text("دخول للنظام 🚀", color = if (emailInput.isNotBlank() && passwordInput.isNotBlank()) Color.Black else Color.LightGray, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("دخول للنظام 🚀", color = if (emailInput.isNotBlank() && passwordInput.isNotBlank()) themeColors.onPrimary else Color.LightGray, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
                 }

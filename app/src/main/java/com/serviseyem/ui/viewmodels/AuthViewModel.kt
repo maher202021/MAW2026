@@ -129,113 +129,123 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
     }
 
     fun initializeUserIdentity(context: Context, onFavoritesLoaded: ((Set<String>) -> Unit)? = null) {
-        cachedAppContext = context.applicationContext
-        com.serviseyem.ui.LocaleManager.init(context)
-        val sp = context.getSharedPreferences("yemen_service_prefs", Context.MODE_PRIVATE)
-        
-        val rawId = sp.getString("user_id", "guest") ?: "guest"
-        var savedId = if (rawId != "guest" && rawId.isNotEmpty()) com.serviseyem.utils.SecurityCryptoUtils.decrypt(rawId).ifBlank {
-            if (!rawId.startsWith("gcm:") && !rawId.startsWith("gcmx:") && !rawId.startsWith("enc::")) rawId else ""
-        } else rawId
-        val rawName = sp.getString("user_name", "") ?: ""
-        val savedName = com.serviseyem.utils.SecurityCryptoUtils.decrypt(rawName).ifBlank {
-            if (!rawName.startsWith("gcm:") && !rawName.startsWith("gcmx:") && !rawName.startsWith("enc::")) rawName else ""
-        }
-        val rawPhone = sp.getString("user_phone", "") ?: ""
-        val savedPhone = com.serviseyem.utils.SecurityCryptoUtils.decrypt(rawPhone).ifBlank {
-            if (!rawPhone.startsWith("gcm:") && !rawPhone.startsWith("gcmx:") && !rawPhone.startsWith("enc::")) rawPhone else ""
-        }
-        val rawResidence = sp.getString("user_residence", "") ?: ""
-        val savedResidence = com.serviseyem.utils.SecurityCryptoUtils.decrypt(rawResidence).ifBlank {
-            if (!rawResidence.startsWith("gcm:") && !rawResidence.startsWith("gcmx:") && !rawResidence.startsWith("enc::")) rawResidence else ""
-        }
+        val appCtx = context.applicationContext
+        cachedAppContext = appCtx
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                com.serviseyem.ui.LocaleManager.init(appCtx)
+            } catch (e: Exception) {
+                android.util.Log.e("AuthViewModel", "LocaleManager init error", e)
+            }
+            val sp = appCtx.getSharedPreferences("yemen_service_prefs", Context.MODE_PRIVATE)
 
-        if (savedId == "guest" || savedId.isEmpty()) {
-            if (savedPhone.isNotEmpty()) {
-                val cleanP = savedPhone.filter { it.isDigit() }
-                savedId = "USR-" + (if (cleanP.length >= 6) cleanP.takeLast(6) else (100000..999999).random().toString())
-            } else {
-                val persistentGuest = sp.getString("persistent_guest_id", "") ?: ""
-                if (persistentGuest.isNotEmpty()) {
-                    savedId = com.serviseyem.utils.SecurityCryptoUtils.decrypt(persistentGuest)
-                }
-                if (savedId.isEmpty() || savedId == "guest") {
-                    savedId = "USR_GUEST_" + (100000..999999).random().toString()
-                    val enc = com.serviseyem.utils.SecurityCryptoUtils.encrypt(savedId)
-                    sp.edit().putString("persistent_guest_id", enc).apply()
-                }
+            val rawId = sp.getString("user_id", "guest") ?: "guest"
+            var savedId = if (rawId != "guest" && rawId.isNotEmpty()) com.serviseyem.utils.SecurityCryptoUtils.decrypt(rawId).ifBlank {
+                if (!rawId.startsWith("gcm:") && !rawId.startsWith("gcmx:") && !rawId.startsWith("enc::")) rawId else ""
+            } else rawId
+            val rawName = sp.getString("user_name", "") ?: ""
+            val savedName = com.serviseyem.utils.SecurityCryptoUtils.decrypt(rawName).ifBlank {
+                if (!rawName.startsWith("gcm:") && !rawName.startsWith("gcmx:") && !rawName.startsWith("enc::")) rawName else ""
             }
-            sp.edit().putString("user_id", com.serviseyem.utils.SecurityCryptoUtils.encrypt(savedId)).apply()
-        }
+            val rawPhone = sp.getString("user_phone", "") ?: ""
+            val savedPhone = com.serviseyem.utils.SecurityCryptoUtils.decrypt(rawPhone).ifBlank {
+                if (!rawPhone.startsWith("gcm:") && !rawPhone.startsWith("gcmx:") && !rawPhone.startsWith("enc::")) rawPhone else ""
+            }
+            val rawResidence = sp.getString("user_residence", "") ?: ""
+            val savedResidence = com.serviseyem.utils.SecurityCryptoUtils.decrypt(rawResidence).ifBlank {
+                if (!rawResidence.startsWith("gcm:") && !rawResidence.startsWith("gcmx:") && !rawResidence.startsWith("enc::")) rawResidence else ""
+            }
 
-        _currentUserId.value = savedId
-        _currentUserName.value = savedName
-        _currentUserPhone.value = savedPhone
-        _currentUserResidence.value = savedResidence
-        
-        val rawJoinPhone = sp.getString("join_request_phone", "") ?: ""
-        val savedJoinPhone = if (rawJoinPhone.isNotBlank()) {
-            com.serviseyem.utils.SecurityCryptoUtils.decrypt(rawJoinPhone).ifBlank {
-                if (!rawJoinPhone.startsWith("gcm:") && !rawJoinPhone.startsWith("gcmx:") && !rawJoinPhone.startsWith("enc::")) rawJoinPhone else ""
-            }
-        } else ""
-        _joinRequestPhone.value = savedJoinPhone
-
-        val rawWaitingPhone = sp.getString("password_recovery_waiting_phone", "") ?: ""
-        if (rawWaitingPhone.isNotBlank()) {
-            val decryptedWaiting = com.serviseyem.utils.SecurityCryptoUtils.decrypt(rawWaitingPhone).ifBlank {
-                if (!rawWaitingPhone.startsWith("gcm:") && !rawWaitingPhone.startsWith("gcmx:") && !rawWaitingPhone.startsWith("enc::")) rawWaitingPhone else ""
-            }
-            if (decryptedWaiting.isNotBlank()) {
-                _passwordRecoveryWaitingPhone.value = decryptedWaiting
-            }
-        }
-        
-        val secureStorage = com.serviseyem.utils.SecureStorage(context)
-        val session = secureStorage.getAdminSession()
-        if (session != null) {
-            val isExpired = System.currentTimeMillis() - session.loginTime > 30L * 24 * 60 * 60 * 1000
-            if (!isExpired) {
-                _adminRole.value = session.role
-                if (session.role == "OWNER") {
-                    _currentSupervisorPermissions.value = listOf("ALL")
-                } else if (session.role == "SUPERVISOR") {
-                    if (session.permissions.isNotEmpty()) {
-                        _currentSupervisorPermissions.value = session.permissions
+            if (savedId == "guest" || savedId.isEmpty()) {
+                if (savedPhone.isNotEmpty()) {
+                    val cleanP = savedPhone.filter { it.isDigit() }
+                    savedId = "USR-" + (if (cleanP.length >= 6) cleanP.takeLast(6) else (100000..999999).random().toString())
+                } else {
+                    val persistentGuest = sp.getString("persistent_guest_id", "") ?: ""
+                    if (persistentGuest.isNotEmpty()) {
+                        savedId = com.serviseyem.utils.SecurityCryptoUtils.decrypt(persistentGuest)
                     }
-                    // إذا كان مشرفاً، نحاول جلب صلاحياته المخزنة أو الافتراضية
-                    viewModelScope.launch {
-                        try {
-                            val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
-                            val doc = db.collection("supervisors").document(session.uid).get().await()
-                            if (doc.exists()) {
-                                @Suppress("UNCHECKED_CAST")
-                                val perms = doc.get("permissions") as? List<String> ?: emptyList()
-                                _currentSupervisorPermissions.value = perms
+                    if (savedId.isEmpty() || savedId == "guest") {
+                        savedId = "USR_GUEST_" + (100000..999999).random().toString()
+                        val enc = com.serviseyem.utils.SecurityCryptoUtils.encrypt(savedId)
+                        sp.edit().putString("persistent_guest_id", enc).apply()
+                    }
+                }
+                sp.edit().putString("user_id", com.serviseyem.utils.SecurityCryptoUtils.encrypt(savedId)).apply()
+            }
+
+            _currentUserId.value = savedId
+            _currentUserName.value = savedName
+            _currentUserPhone.value = savedPhone
+            _currentUserResidence.value = savedResidence
+
+            val rawJoinPhone = sp.getString("join_request_phone", "") ?: ""
+            val savedJoinPhone = if (rawJoinPhone.isNotBlank()) {
+                com.serviseyem.utils.SecurityCryptoUtils.decrypt(rawJoinPhone).ifBlank {
+                    if (!rawJoinPhone.startsWith("gcm:") && !rawJoinPhone.startsWith("gcmx:") && !rawJoinPhone.startsWith("enc::")) rawJoinPhone else ""
+                }
+            } else ""
+            _joinRequestPhone.value = savedJoinPhone
+
+            val rawWaitingPhone = sp.getString("password_recovery_waiting_phone", "") ?: ""
+            if (rawWaitingPhone.isNotBlank()) {
+                val decryptedWaiting = com.serviseyem.utils.SecurityCryptoUtils.decrypt(rawWaitingPhone).ifBlank {
+                    if (!rawWaitingPhone.startsWith("gcm:") && !rawWaitingPhone.startsWith("gcmx:") && !rawWaitingPhone.startsWith("enc::")) rawWaitingPhone else ""
+                }
+                if (decryptedWaiting.isNotBlank()) {
+                    _passwordRecoveryWaitingPhone.value = decryptedWaiting
+                }
+            }
+
+            try {
+                val secureStorage = com.serviseyem.utils.SecureStorage(appCtx)
+                val session = secureStorage.getAdminSession()
+                if (session != null) {
+                    val isExpired = System.currentTimeMillis() - session.loginTime > 30L * 24 * 60 * 60 * 1000
+                    if (!isExpired) {
+                        _adminRole.value = session.role
+                        if (session.role == "OWNER") {
+                            _currentSupervisorPermissions.value = listOf("ALL")
+                        } else if (session.role == "SUPERVISOR") {
+                            if (session.permissions.isNotEmpty()) {
+                                _currentSupervisorPermissions.value = session.permissions
                             }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
+                            try {
+                                val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                val doc = db.collection("supervisors").document(session.uid).get().await()
+                                if (doc.exists()) {
+                                    @Suppress("UNCHECKED_CAST")
+                                    val perms = doc.get("permissions") as? List<String> ?: emptyList()
+                                    _currentSupervisorPermissions.value = perms
+                                }
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                            }
                         }
+                    } else {
+                        secureStorage.clearAdminSession()
+                        _adminRole.value = "GUEST"
                     }
+                } else {
+                    _adminRole.value = "GUEST"
                 }
-            } else {
-                secureStorage.clearAdminSession()
+            } catch (_: Throwable) {
                 _adminRole.value = "GUEST"
             }
-        } else {
-            _adminRole.value = "GUEST"
-        }
 
-        try {
-            val savedFavs = sp.getStringSet("favorite_ids_set", emptySet()) ?: emptySet()
-            if (savedFavs.isNotEmpty()) {
-                onFavoritesLoaded?.invoke(savedFavs)
+            try {
+                val savedFavs = sp.getStringSet("favorite_ids_set", emptySet()) ?: emptySet()
+                if (savedFavs.isNotEmpty()) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        onFavoritesLoaded?.invoke(savedFavs)
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
 
-        autoSyncProviderCredentials(context, savedJoinPhone, savedId, sp)
+            autoSyncProviderCredentials(appCtx, savedJoinPhone, savedId, sp)
+        }
     }
 
     private fun autoSyncProviderCredentials(

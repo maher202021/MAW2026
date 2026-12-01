@@ -1042,6 +1042,53 @@ internal fun LazyListScope.adminCustomizationSections(
         }
 
         item {
+            var showThemeManagerDialog by remember { mutableStateOf(false) }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = themeColors.surface),
+                border = BorderStroke(1.2.dp, themeColors.accent),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("🎨 نظام الثيمات الموحد (Token-Based Theming Engine)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
+                    Text("الثيم النشط حالياً: ${settingsState.activeThemeId} | الثيم السابق: ${settingsState.previousThemeId}", fontSize = 10.5.sp, color = themeColors.textSecondary)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { showThemeManagerDialog = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f).height(40.dp)
+                        ) {
+                            Text("مدير الثيمات الستة 🎨", color = Color.Black, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        Button(
+                            onClick = {
+                                viewModel.settingsViewModel.revertToPreviousTheme()
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF64748B)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f).height(40.dp)
+                        ) {
+                            Text("↩️ استرجاع السابق", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (showThemeManagerDialog) {
+                        com.serviseyem.ui.theme.AdminThemeManagerDialog(
+                            viewModel = viewModel,
+                            themeColors = themeColors,
+                            onDismiss = { showThemeManagerDialog = false }
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = themeColors.surface),
                 modifier = Modifier.fillMaxWidth()

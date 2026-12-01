@@ -80,6 +80,21 @@ class MainViewModel @Inject constructor(
     internal val _targetRegistrationType = MutableStateFlow<String?>(null)
     val targetRegistrationType: StateFlow<String?> = _targetRegistrationType.asStateFlow()
 
+    internal val _userThemeOverride = MutableStateFlow("AUTO")
+    val userThemeOverride: StateFlow<String> = _userThemeOverride.asStateFlow()
+
+    fun setUserThemeOverride(context: android.content.Context, mode: String) {
+        _userThemeOverride.value = mode
+        preferenceHelper.setUserThemeMode(context, mode)
+    }
+
+    fun loadUserThemeOverride(context: android.content.Context) {
+        val appCtx = context.applicationContext
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            _userThemeOverride.value = preferenceHelper.getUserThemeMode(appCtx)
+        }
+    }
+
     fun setTargetRegistrationType(type: String?) {
         _targetRegistrationType.value = type
     }
@@ -485,7 +500,7 @@ class MainViewModel @Inject constructor(
                 if (realtimeSyncHelper?.firestoreListeners?.isEmpty() == true) {
                     setupRealtimeFirestoreListeners()
                 } else {
-                    viewModelScope.launch {
+                    viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                         realtimeSyncHelper?.loadOnDemandInitialData(appState)
                     }
                 }
@@ -593,27 +608,29 @@ class MainViewModel @Inject constructor(
         } catch (e: Exception) {
             android.util.Log.e("MainViewModel", "❌ Error in AuthViewModel initialization", e)
         }
-        try {
-            setupRealtimeFirestoreListeners()
-        } catch (e: Exception) {
-            android.util.Log.e("MainViewModel", "❌ Error in setting up realtime listeners", e)
-        }
-        try {
-            settingsViewModel.loadCardSettings()
-        } catch (e: Exception) {
-            android.util.Log.e("MainViewModel", "❌ Error in SettingsViewModel loadCardSettings", e)
-        }
-        try {
-            if (adminViewModel.adminRole.value in listOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR")) {
-                adminViewModel.loadPendingTechnicians()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                setupRealtimeFirestoreListeners()
+            } catch (e: Exception) {
+                android.util.Log.e("MainViewModel", "❌ Error in setting up realtime listeners", e)
             }
-        } catch (e: Exception) {
-            android.util.Log.e("MainViewModel", "❌ Error in AdminViewModel loadPendingTechnicians", e)
-        }
-        try {
-            seedFirestoreIfEmpty()
-        } catch (e: Exception) {
-            android.util.Log.e("MainViewModel", "❌ Error in seedFirestoreIfEmpty", e)
+            try {
+                settingsViewModel.loadCardSettings()
+            } catch (e: Exception) {
+                android.util.Log.e("MainViewModel", "❌ Error in SettingsViewModel loadCardSettings", e)
+            }
+            try {
+                if (adminViewModel.adminRole.value in listOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR")) {
+                    adminViewModel.loadPendingTechnicians()
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("MainViewModel", "❌ Error in AdminViewModel loadPendingTechnicians", e)
+            }
+            try {
+                seedFirestoreIfEmpty()
+            } catch (e: Exception) {
+                android.util.Log.e("MainViewModel", "❌ Error in seedFirestoreIfEmpty", e)
+            }
         }
         // راقب اكتمال تحميل البيانات الأساسية
         viewModelScope.launch {
@@ -665,7 +682,7 @@ class MainViewModel @Inject constructor(
         realtimeSyncHelper?.clearListeners()
         realtimeSyncHelper?.setupRealtimeFirestoreListeners(appState)
 
-        viewModelScope.launch {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             realtimeSyncHelper?.loadOnDemandInitialData(appState)
         }
     }

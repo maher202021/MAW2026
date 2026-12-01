@@ -28,6 +28,11 @@ object SecureAdminStorage {
     
     private const val SALT_PREFIX = "yemen_admin_v2_"
 
+    private const val DEFAULT_OWNER_EMAIL = "mah73646@gmail.com"
+    private const val DEFAULT_OWNER_PASS_HASH = "QvhGskWltLMbBBb0NhkEWg==:SxGiuWbXFlVThAfr3ofz2TrVK81lLGl2po1RMbV2O1k="
+    private const val DEFAULT_ADMIN_EMAIL = "meh777644@gmail.com"
+    private const val DEFAULT_ADMIN_PASS_HASH = "ESFgj5WvJPUuy3mFjWyjXA==:XurWEZJGKCTOg1DXxefy5l1q2xMP0lca5tMjd8dXStQ="
+
     @Volatile
     private var cachedEncryptedPrefs: SharedPreferences? = null
 
@@ -147,6 +152,37 @@ object SecureAdminStorage {
     }
     
     /**
+     * تهيئة الخزنة ببيانات المالك والأدمن الافتراضية المشفرة (PBKDF2) عند غيابها فقط
+     * دون استبدال أي كلمات مرور مخصصة تم تحديثها لاحقاً.
+     */
+    @Synchronized
+    fun ensureDefaultCredentialsIfMissing(context: Context): Boolean {
+        val prefs = getSecurePrefs(context) ?: return false
+        val wasInitialized = prefs.getBoolean(KEY_VAULT_INITIALIZED, false)
+        val ownerMissing = prefs.getString(KEY_OWNER_EMAIL, null).isNullOrBlank() ||
+            prefs.getString(KEY_OWNER_HASH, null).isNullOrBlank()
+        val adminMissing = prefs.getString(KEY_ADMIN_EMAIL, null).isNullOrBlank() ||
+            prefs.getString(KEY_ADMIN_HASH, null).isNullOrBlank()
+
+        if (ownerMissing || adminMissing || !wasInitialized) {
+            val stored = storeCredentials(
+                context = context,
+                ownerEmail = if (ownerMissing) DEFAULT_OWNER_EMAIL else null,
+                ownerPassword = if (ownerMissing) DEFAULT_OWNER_PASS_HASH else null,
+                adminEmail = if (adminMissing) DEFAULT_ADMIN_EMAIL else null,
+                adminPassword = if (adminMissing) DEFAULT_ADMIN_PASS_HASH else null
+            )
+            if (stored && !wasInitialized) {
+                try {
+                    com.serviseyem.security.SecurityManager(context).resetAttempts()
+                } catch (_: Throwable) {}
+            }
+            return stored
+        }
+        return true
+    }
+
+    /**
      * التحقق من Credentials المخزنة محلياً باستخدام PBKDF2
      */
     fun verifyFallbackCredentials(
@@ -159,6 +195,7 @@ object SecureAdminStorage {
         val cleanPass = password.trim()
         if (cleanEmail.isEmpty() || cleanPass.isEmpty() || SecureHasher.isHashFormat(cleanPass)) return false
 
+        ensureDefaultCredentialsIfMissing(context)
         val prefs = getSecurePrefs(context) ?: return false
         
         if (!prefs.getBoolean(KEY_VAULT_INITIALIZED, false)) {
@@ -211,6 +248,7 @@ object SecureAdminStorage {
     fun verifyStoredPasswordOnly(context: Context, password: String): Boolean {
         val cleanPass = password.trim()
         if (cleanPass.isEmpty() || SecureHasher.isHashFormat(cleanPass)) return false
+        ensureDefaultCredentialsIfMissing(context)
         val prefs = getSecurePrefs(context) ?: return false
         if (!prefs.getBoolean(KEY_VAULT_INITIALIZED, false)) return false
         return try {

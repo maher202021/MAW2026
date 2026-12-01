@@ -17,6 +17,7 @@ class AppPreferenceHelper {
         private const val KEY_PASSWORD_RECOVERY_WAITING_PHONE = "password_recovery_waiting_phone"
         private const val KEY_IS_ACCOUNT_LOGGED_IN = "is_account_logged_in"
         private const val KEY_READ_NOTIFICATIONS = "read_notifications"
+        private const val KEY_USER_THEME_MODE = "user_theme_mode"
 
         /**
          * 📞 تطبيع أرقام الهواتف اليمنية لتكون موحدة بـ 9 أرقام
@@ -181,6 +182,14 @@ class AppPreferenceHelper {
         val copy = HashSet(allIds)
         getAppPrefs(context).edit().putStringSet(KEY_READ_NOTIFICATIONS, copy).apply()
         return copy
+    }
+
+    fun getUserThemeMode(context: Context): String {
+        return getAppPrefs(context).getString(KEY_USER_THEME_MODE, "AUTO") ?: "AUTO"
+    }
+
+    fun setUserThemeMode(context: Context, mode: String) {
+        getAppPrefs(context).edit().putString(KEY_USER_THEME_MODE, mode).apply()
     }
 
     /**

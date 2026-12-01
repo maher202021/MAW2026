@@ -41,7 +41,7 @@ object AdminPermissionResolver {
             emptySet()
         }
         return DEFAULT_ADMIN + registryKeys + setOf(
-            "PASSWORDS_RESET", "PAYMENTS", "WALLETS", "SETTINGS", "USERS",
+            "PASSWORDS_RESET", "PAYMENTS", "WALLETS", "SETTINGS", "SYSTEM_SETTINGS", "USERS",
             "BANNERS", "CATEGORIES", "CITIES", "OFFERS", "COUPONS", "REPORTS",
             "AUDIT_LOGS", "ROLES_PERMISSIONS", "ANALYTICS", "MAP", "QUICK_SERVICE",
             "REVIEWS", "CALLS"

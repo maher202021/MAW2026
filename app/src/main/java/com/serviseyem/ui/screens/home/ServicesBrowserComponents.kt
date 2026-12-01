@@ -32,6 +32,7 @@ import com.serviseyem.data.CategoryEntity
 import com.serviseyem.data.CityEntity
 import com.serviseyem.data.ProviderEntity
 import com.serviseyem.ui.components.ProviderListSkeleton
+import com.serviseyem.ui.theme.GemSurface3D
 import com.serviseyem.utils.VisualThemePalette
 
 import androidx.compose.ui.focus.FocusRequester
@@ -65,8 +66,9 @@ fun ServicesSearchBar(
 
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = Color(0xFF1E293B).copy(alpha = 0.6f),
-        border = BorderStroke(1.dp, if (isFilterActive) com.serviseyem.ui.components.BespokePremiumSystem.EmeraldAccent else com.serviseyem.ui.components.BespokePremiumSystem.GlassBorder),
+        color = themeColors.surface,
+        border = if (isFilterActive) BorderStroke(1.5.dp, themeColors.primary) else themeColors.borderCard,
+        shadowElevation = if (themeColors.isDark) 2.dp else 4.dp,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
@@ -82,7 +84,7 @@ fun ServicesSearchBar(
             Icon(
                 imageVector = Icons.Default.Search,
                 contentDescription = "بحث",
-                tint = com.serviseyem.ui.components.BespokePremiumSystem.EmeraldAccent,
+                tint = themeColors.primary,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
@@ -98,7 +100,7 @@ fun ServicesSearchBar(
                     singleLine = true,
                     maxLines = 1,
                     textStyle = androidx.compose.ui.text.TextStyle(
-                        color = Color.White,
+                        color = themeColors.textPrimary,
                         fontSize = 16.sp,
                         lineHeight = 24.sp,
                         fontWeight = FontWeight.Medium,
@@ -108,14 +110,14 @@ fun ServicesSearchBar(
                         .fillMaxWidth()
                         .focusRequester(focusRequester)
                         .testTag("search_text_input"),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(com.serviseyem.ui.components.BespokePremiumSystem.EmeraldAccent),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(themeColors.primary),
                     decorationBox = { innerTextField ->
                         if (searchQuery.isEmpty()) {
                             Text(
                                 text = "ابحث عن خدمة، متجر، فني...",
                                 fontSize = 13.sp,
                                 lineHeight = 20.sp,
-                                color = Color.White.copy(alpha = 0.45f),
+                                color = themeColors.textSecondary,
                                 maxLines = 2,
                                 softWrap = true
                             )
@@ -133,7 +135,7 @@ fun ServicesSearchBar(
                     },
                     modifier = Modifier.size(44.dp)
                 ) {
-                    Icon(Icons.Default.Clear, contentDescription = "مسح", tint = Color.LightGray, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Clear, contentDescription = "مسح", tint = themeColors.textSecondary, modifier = Modifier.size(18.dp))
                 }
             }
 
@@ -150,7 +152,7 @@ fun ServicesSearchBar(
                     Icon(
                         imageVector = Icons.Default.Mic,
                         contentDescription = "بحث صوتي",
-                        tint = com.serviseyem.ui.components.BespokePremiumSystem.EmeraldAccent,
+                        tint = themeColors.primary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -158,7 +160,7 @@ fun ServicesSearchBar(
 
             VerticalDivider(
                 modifier = Modifier.height(24.dp).padding(horizontal = 2.dp),
-                color = Color.White.copy(alpha = 0.15f)
+                color = themeColors.border
             )
 
             IconButton(
@@ -173,7 +175,7 @@ fun ServicesSearchBar(
                 Icon(
                     imageVector = Icons.Default.FilterList,
                     contentDescription = "تصفية وبحث متقدم",
-                    tint = if (isFilterActive) com.serviseyem.ui.components.BespokePremiumSystem.EmeraldAccent else Color.White,
+                    tint = if (isFilterActive) themeColors.primary else themeColors.textPrimary,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -490,12 +492,12 @@ fun ServicesCityTabs(
                         .clickable { onCityClick(null) }
                         .testTag("city_tab_all"),
                 shape = RoundedCornerShape(20.dp),
-                color = if (isAllSelected) themeColors.accent else themeColors.surface,
-                border = BorderStroke(1.dp, if (isAllSelected) Color.Transparent else themeColors.accent.copy(alpha = 0.3f))
+                color = if (isAllSelected) themeColors.primary else themeColors.surface,
+                border = BorderStroke(1.dp, if (isAllSelected) Color.Transparent else themeColors.border)
             ) {
                 Text(
                     text = "🌍 كل المدن",
-                    color = if (isAllSelected) Color.Black else Color.White,
+                    color = if (isAllSelected) themeColors.onPrimary else themeColors.textPrimary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -509,12 +511,12 @@ fun ServicesCityTabs(
                             .clickable { onCityClick(city.id) }
                             .testTag("city_tab_${city.id}"),
                     shape = RoundedCornerShape(20.dp),
-                    color = if (isSelected) themeColors.accent else themeColors.surface,
-                    border = BorderStroke(1.dp, if (isSelected) Color.Transparent else themeColors.accent.copy(alpha = 0.3f))
+                    color = if (isSelected) themeColors.primary else themeColors.surface,
+                    border = BorderStroke(1.dp, if (isSelected) Color.Transparent else themeColors.border)
                 ) {
                     Text(
                         text = city.nameAr,
-                        color = if (isSelected) Color.Black else Color.White,
+                        color = if (isSelected) themeColors.onPrimary else themeColors.textPrimary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -563,13 +565,13 @@ fun ServicesCategoryChips(
                 text = "📂 الأقسام والتخصصات الرئيسية:",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = themeColors.textPrimary
             )
             if (selectedCategory != null) {
                 Text(
                     text = "عرض الكل 🔄",
                     fontSize = 10.sp,
-                    color = themeColors.accent,
+                    color = themeColors.primary,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
@@ -616,17 +618,9 @@ fun ServicesCategoryChips(
                                         }
                                         .testTag("category_grid_${cat.id}"),
                                     shape = RoundedCornerShape(16.dp),
-                                    color = Color(0xFF112211), // Elegant deep emerald background
-                                    border = BorderStroke(
-                                        width = 1.dp,
-                                        brush = Brush.linearGradient(
-                                            colors = listOf(
-                                                Color(0xFFFFD700), // Gold
-                                                Color(0xFF10B981)  // Emerald
-                                            )
-                                        )
-                                    ),
-                                    shadowElevation = 6.dp
+                                    color = themeColors.surface,
+                                    border = themeColors.borderCard,
+                                    shadowElevation = if (themeColors.isDark) 2.dp else 4.dp
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -635,24 +629,17 @@ fun ServicesCategoryChips(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        // 3D-styled Icon Container
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = Color(0xFF1A3322),
-                                            border = BorderStroke(1.5.dp, Color(0xFFFFD700)),
-                                            shadowElevation = 4.dp,
-                                            modifier = Modifier.size(42.dp)
+                                        // 3D Glossy Gem Icon Container
+                                        GemSurface3D(
+                                            size = 42.dp,
+                                            shapeRadius = 13.dp,
+                                            themeColors = themeColors
                                         ) {
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier.fillMaxSize()
-                                            ) {
-                                                Text(
-                                                    text = cat.icon,
-                                                    fontSize = 20.sp,
-                                                    textAlign = TextAlign.Center
-                                                )
-                                            }
+                                            Text(
+                                                text = cat.icon,
+                                                fontSize = 20.sp,
+                                                textAlign = TextAlign.Center
+                                            )
                                         }
 
                                         Column(
@@ -660,7 +647,7 @@ fun ServicesCategoryChips(
                                         ) {
                                             Text(
                                                 text = cat.name,
-                                                color = Color.White,
+                                                color = themeColors.textPrimary,
                                                 fontSize = 13.sp,
                                                 lineHeight = 19.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -670,7 +657,7 @@ fun ServicesCategoryChips(
                                             val subCount = categories.count { it.parentId == cat.id }
                                             Text(
                                                 text = if (subCount > 0) "📌 $subCount أقسام" else "💼 دليل الخدمة",
-                                                color = Color(0xFF10B981), // Emerald Accent
+                                                color = themeColors.primary,
                                                 fontSize = 10.sp,
                                                 lineHeight = 15.sp,
                                                 fontWeight = FontWeight.Medium
@@ -702,12 +689,12 @@ fun ServicesCategoryChips(
                             .clickable { onCategorySelect(null) }
                             .testTag("category_chip_all"),
                     shape = RoundedCornerShape(20.dp),
-                    color = if (isAllSelected) themeColors.accent else themeColors.surface,
-                    border = BorderStroke(1.dp, if (isAllSelected) Color.Transparent else themeColors.accent.copy(alpha = 0.3f))
+                    color = if (isAllSelected) themeColors.primary else themeColors.surface,
+                    border = BorderStroke(1.dp, if (isAllSelected) Color.Transparent else themeColors.border)
                 ) {
                     Text(
                         text = "✨ الكل",
-                        color = if (isAllSelected) Color.Black else Color.White,
+                        color = if (isAllSelected) themeColors.onPrimary else themeColors.textPrimary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -734,8 +721,8 @@ fun ServicesCategoryChips(
                                 }
                                 .testTag("category_chip_${cat.id}"),
                         shape = RoundedCornerShape(20.dp),
-                        color = if (isSelected) themeColors.accent else themeColors.surface,
-                        border = BorderStroke(1.dp, if (isSelected) Color.Transparent else themeColors.accent.copy(alpha = 0.3f))
+                        color = if (isSelected) themeColors.primary else themeColors.surface,
+                        border = BorderStroke(1.dp, if (isSelected) Color.Transparent else themeColors.border)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -745,7 +732,7 @@ fun ServicesCategoryChips(
                             Text(cat.icon, fontSize = 12.sp)
                             Text(
                                 text = cat.name,
-                                color = if (isSelected) Color.Black else Color.White,
+                                color = if (isSelected) themeColors.onPrimary else themeColors.textPrimary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -753,7 +740,7 @@ fun ServicesCategoryChips(
                                 Icon(
                                     imageVector = if (isSelected) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                     contentDescription = null,
-                                    tint = if (isSelected) Color.Black else Color.Gray,
+                                    tint = if (isSelected) themeColors.onPrimary else themeColors.textSecondary,
                                     modifier = Modifier.size(14.dp)
                                 )
                             }
@@ -766,15 +753,15 @@ fun ServicesCategoryChips(
         if (activeSubCategories.isNotEmpty()) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF1E293B).copy(alpha = 0.7f),
-                border = BorderStroke(0.6.dp, themeColors.accent.copy(alpha = 0.3f)),
+                color = themeColors.surface,
+                border = themeColors.borderCard,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(8.dp)) {
                     Text(
                         text = "الخدمات الفرعية والتخصصات الدقيقة:",
                         fontSize = 10.sp,
-                        color = themeColors.accent,
+                        color = themeColors.primary,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
@@ -791,8 +778,8 @@ fun ServicesCategoryChips(
                                     onCategorySelect(subCat.id)
                                 },
                                 shape = RoundedCornerShape(14.dp),
-                                color = if (selectedCategory == subCat.id) themeColors.accent else Color.White.copy(alpha = 0.08f),
-                                border = BorderStroke(0.6.dp, if (selectedCategory == subCat.id) Color.Transparent else Color.White.copy(alpha = 0.15f))
+                                color = if (selectedCategory == subCat.id) themeColors.primary else themeColors.tint,
+                                border = BorderStroke(0.6.dp, if (selectedCategory == subCat.id) Color.Transparent else themeColors.border)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -802,7 +789,7 @@ fun ServicesCategoryChips(
                                     Text(subCat.icon, fontSize = 10.sp)
                                     Text(
                                         text = subCat.name,
-                                        color = if (selectedCategory == subCat.id) Color.Black else Color.White,
+                                        color = if (selectedCategory == subCat.id) themeColors.onPrimary else themeColors.textPrimary,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Medium
                                     )

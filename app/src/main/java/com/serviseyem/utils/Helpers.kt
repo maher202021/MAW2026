@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.unit.dp
 import com.serviseyem.data.AdminSettingsEntity
 import com.serviseyem.data.ProviderEntity
 import com.serviseyem.data.StoreEntity
@@ -29,7 +31,59 @@ data class VisualThemePalette(
     val accent: Color,
     val gradientBrush: Brush,
     val scheme: ColorScheme,
-    val border: Color = Color(0xFF374151)
+    val border: Color = Color(0xFF374151),
+    // Token-based theming engine tokens
+    val primaryDark: Color = primary,
+    val primaryLight: Color = primary,
+    val tint: Color = background,
+    val onPrimary: Color = Color.White,
+    val tabBg: Color = surface,
+    val tabItem: Color = textSecondary,
+    val isDark: Boolean = false
+) {
+    val bg: Color get() = background
+    val text: Color get() = textPrimary
+    val muted: Color get() = textSecondary
+
+    // Runtime derivations per specification:
+    // gradientPrimary = linear-gradient(165deg, primaryLight, primary 45%, primaryDark)
+    val gradientPrimary: Brush get() = Brush.linearGradient(
+        0.0f to primaryLight,
+        0.45f to primary,
+        1.0f to primaryDark
+    )
+    // shadowPrimary = 0 12px 26px rgba(primary, 0.4)
+    val shadowPrimary: Color get() = primary.copy(alpha = 0.40f)
+    // borderCard = border 1px solid rgba(primary, 0.25) in dark mode; subtle border in light mode
+    val borderCard: BorderStroke get() = if (isDark) {
+        BorderStroke(1.dp, primary.copy(alpha = 0.25f))
+    } else {
+        BorderStroke(1.dp, border)
+    }
+}
+
+data class AppThemeSpec(
+    val id: String,
+    val name: String,
+    val primaryHex: String,
+    val primaryDarkHex: String,
+    val primaryLightHex: String,
+    val tintHex: String,
+    val bgHex: String,
+    val surfaceHex: String,
+    val textHex: String,
+    val mutedHex: String,
+    val onPrimaryHex: String,
+    val mode: String // "light" or "dark"
+)
+
+val BuiltInThemeRegistry = listOf(
+    AppThemeSpec("royal_blue", "الأزرق الملكي", "#3A6BFF", "#2851D8", "#5B86FF", "#EEF1F8", "#F6F7FB", "#FFFFFF", "#1D2430", "#8A93A3", "#FFFFFF", "light"),
+    AppThemeSpec("gold_black", "الأسود والذهب", "#E8B84B", "#B8860B", "#F6D77E", "#2A2415", "#0D0F14", "#171A22", "#F5EFE0", "#8B8574", "#3A2700", "dark"),
+    AppThemeSpec("emerald", "الزمردي", "#10A37F", "#0A7A5E", "#3FC9A4", "#E7F6F1", "#F4FAF8", "#FFFFFF", "#132420", "#7E9A8F", "#FFFFFF", "light"),
+    AppThemeSpec("royal_purple", "الأرجواني", "#8B5CF6", "#6D28D9", "#A78BFA", "#F1EBFD", "#F9F7FD", "#FFFFFF", "#211A30", "#948BA8", "#FFFFFF", "light"),
+    AppThemeSpec("ocean", "المحيطي", "#0EA5E9", "#0369A1", "#38BDF8", "#E3F4FC", "#F2F9FD", "#FFFFFF", "#0F1F2A", "#7E97A8", "#FFFFFF", "light"),
+    AppThemeSpec("rose_gold", "الوردي النحاسي", "#E86A8A", "#C24364", "#F49BB2", "#FCEBF0", "#FDF6F8", "#FFFFFF", "#2A1620", "#A88795", "#FFFFFF", "light")
 )
 
 data class PresetPalette(
@@ -41,170 +95,544 @@ data class PresetPalette(
 )
 
 val colorsPresetsList = listOf(
-    PresetPalette("🌌 الكوني الفضي", "#9CA3AF", "#374151", "#111827", "#1F2937"),
-    PresetPalette("✨ ذهبي فاخر", "#D4AF37", "#FFD700", "#1A1A1A", "#2D2D2D"),
-    PresetPalette("🟢 زمردي راقي", "#004B49", "#50C878", "#0C1814", "#152A20"),
-    PresetPalette("⚫ الأسود الدخاني", "#121212", "#333333", "#080808", "#101010")
+    PresetPalette("🌌 الأزرق الملكي", "#3A6BFF", "#2851D8", "#F6F7FB", "#FFFFFF"),
+    PresetPalette("✨ الأسود والذهب", "#E8B84B", "#B8860B", "#0D0F14", "#171A22"),
+    PresetPalette("🟢 الزمردي", "#10A37F", "#0A7A5E", "#F4FAF8", "#FFFFFF"),
+    PresetPalette("🟣 الأرجواني", "#8B5CF6", "#6D28D9", "#F9F7FD", "#FFFFFF"),
+    PresetPalette("🌊 المحيطي", "#0EA5E9", "#0369A1", "#F2F9FD", "#FFFFFF"),
+    PresetPalette("🌸 الوردي النحاسي", "#E86A8A", "#C24364", "#FDF6F8", "#FFFFFF")
 )
 
 fun getBookingTimestamp(): Long = System.currentTimeMillis()
 
-fun resolveThemePalette(settings: AdminSettingsEntity): VisualThemePalette {
+fun resolveThemePalette(
+    settings: AdminSettingsEntity,
+    userThemeOverride: String = "AUTO"
+): VisualThemePalette {
     val parseColorSafely = { hex: String, defaultColor: Color ->
         try {
             Color(android.graphics.Color.parseColor(hex))
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             defaultColor
         }
     }
 
-    return when (settings.activeThemeId) {
-        "COSMIC_SILVER" -> {
-            val primary = Color(0xFF9CA3AF)
-            val secondary = Color(0xFF374151)
-            val background = Color(0xFF111827)
-            val surface = Color(0xFF1F2937)
-            val textPrimary = Color(0xFFF9FAFB)
-            val textSecondary = Color(0xFFD1D5DB)
-            val accent = Color(0xFFE5E7EB)
+    val requested = userThemeOverride.trim()
+    val isForced = settings.forceAdminTheme && !requested.startsWith("PREVIEW:")
+    val effectiveId = if (isForced) {
+        settings.activeThemeId
+    } else if (requested.startsWith("PREVIEW:")) {
+        requested.removePrefix("PREVIEW:").trim()
+    } else when (requested.uppercase()) {
+        "AUTO", "" -> settings.activeThemeId
+        else -> requested
+    }
+
+    val cleanId = effectiveId.lowercase().trim()
+
+    return when (cleanId) {
+        // 1. royal_blue (الأزرق الملكي - الثيم الافتراضي النشط)
+        "royal_blue", "royal", "blue" -> {
+            val primary = Color(0xFF3A6BFF)
+            val primaryDark = Color(0xFF2851D8)
+            val primaryLight = Color(0xFF5B86FF)
+            val tint = Color(0xFFEEF1F8)
+            val bg = Color(0xFFF6F7FB)
+            val surface = Color(0xFFFFFFFF)
+            val text = Color(0xFF1D2430)
+            val muted = Color(0xFF8A93A3)
+            val onPrimary = Color(0xFFFFFFFF)
+            val border = Color(0xFFE2E8F0)
+            val tabBg = Color(0xFFFFFFFF)
+            val tabItem = Color(0xFF8A93A3)
             VisualThemePalette(
-                activeId = "COSMIC_SILVER",
+                activeId = "royal_blue",
                 primary = primary,
-                secondary = secondary,
-                background = background,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = primaryDark,
+                background = bg,
                 surface = surface,
-                textPrimary = textPrimary,
-                textSecondary = textSecondary,
-                accent = accent,
-                gradientBrush = Brush.verticalGradient(listOf(Color(0xFF1F2937), Color(0xFF111827))),
-                scheme = darkColorScheme(primary = primary, secondary = secondary, background = background, surface = surface)
+                textPrimary = text,
+                textSecondary = muted,
+                accent = primaryDark,
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                isDark = false,
+                gradientBrush = Brush.linearGradient(listOf(primaryLight, primary, primaryDark)),
+                scheme = lightColorScheme(
+                    primary = primary,
+                    secondary = primaryDark,
+                    background = bg,
+                    surface = surface,
+                    onPrimary = onPrimary,
+                    onSecondary = Color.White,
+                    onBackground = text,
+                    onSurface = text
+                )
             )
         }
-        "LUXURY_GOLD" -> {
-            val primary = Color(0xFFD97706)
-            val secondary = Color(0xFF451A03)
-            val background = Color(0xFF0F0F10)
-            val surface = Color(0xFF1C1917)
-            val textPrimary = Color(0xFFFFFAFA)
-            val textSecondary = Color(0xFFE7E5E4)
-            val accent = Color(0xFFFBBF24)
+
+        // 2. gold_black (الأسود والذهب - وضع داكن فخم بتوافقية نصوص عاجية AA)
+        "gold_black", "gold", "black_gold" -> {
+            val primary = Color(0xFFE8B84B)
+            val primaryDark = Color(0xFFB8860B)
+            val primaryLight = Color(0xFFF6D77E)
+            val tint = Color(0xFF2A2415)
+            val bg = Color(0xFF0D0F14)
+            val surface = Color(0xFF171A22)
+            val text = Color(0xFFF5EFE0) // Ivory text for high AA contrast
+            val muted = Color(0xFF8B8574)
+            val onPrimary = Color(0xFF3A2700)
+            val border = Color(0xFF3A3425)
+            val tabBg = Color(0xFF171A22)
+            val tabItem = Color(0xFF8B8574)
             VisualThemePalette(
-                activeId = "LUXURY_GOLD",
+                activeId = "gold_black",
                 primary = primary,
-                secondary = secondary,
-                background = background,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = primaryDark,
+                background = bg,
                 surface = surface,
-                textPrimary = textPrimary,
-                textSecondary = textSecondary,
-                accent = accent,
-                gradientBrush = Brush.verticalGradient(listOf(Color(0xFF292524), Color(0xFF0F0F10))),
-                scheme = darkColorScheme(primary = primary, secondary = secondary, background = background, surface = surface)
+                textPrimary = text,
+                textSecondary = muted,
+                accent = primary,
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                isDark = true,
+                gradientBrush = Brush.linearGradient(listOf(primaryLight, primary, primaryDark)),
+                scheme = darkColorScheme(
+                    primary = primary,
+                    secondary = primaryDark,
+                    background = bg,
+                    surface = surface,
+                    onPrimary = onPrimary,
+                    onSecondary = Color.Black,
+                    onBackground = text,
+                    onSurface = text
+                )
             )
         }
-        "ELITE_EMERALD" -> {
+
+        // 3. emerald (الزمردي من الثيمات الستة)
+        "emerald" -> {
+            val primary = Color(0xFF10A37F)
+            val primaryDark = Color(0xFF0A7A5E)
+            val primaryLight = Color(0xFF3FC9A4)
+            val tint = Color(0xFFE7F6F1)
+            val bg = Color(0xFFF4FAF8)
+            val surface = Color(0xFFFFFFFF)
+            val text = Color(0xFF132420)
+            val muted = Color(0xFF7E9A8F)
+            val onPrimary = Color(0xFFFFFFFF)
+            val border = Color(0xFFD1EBE2)
+            val tabBg = Color(0xFFFFFFFF)
+            val tabItem = Color(0xFF7E9A8F)
+            VisualThemePalette(
+                activeId = "emerald",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = primaryDark,
+                background = bg,
+                surface = surface,
+                textPrimary = text,
+                textSecondary = muted,
+                accent = primaryDark,
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                isDark = false,
+                gradientBrush = Brush.linearGradient(listOf(primaryLight, primary, primaryDark)),
+                scheme = lightColorScheme(
+                    primary = primary,
+                    secondary = primaryDark,
+                    background = bg,
+                    surface = surface,
+                    onPrimary = onPrimary,
+                    onSecondary = Color.White,
+                    onBackground = text,
+                    onSurface = text
+                )
+            )
+        }
+
+        // 3b. EMERALD_YEMEN (الثيم الزمردي التراثي السابق المحفوظ للرجوع إليه)
+        "emerald_yemen", "yemen_emerald", "elite_emerald" -> {
             val primary = Color(0xFF059669)
-            val secondary = Color(0xFF047857)
-            val background = Color(0xFF022C22)
-            val surface = Color(0xFF064E3B)
-            val textPrimary = Color(0xFFF0FDF4)
-            val textSecondary = Color(0xFFA7F3D0)
-            val accent = Color(0xFF34D399)
-            VisualThemePalette(
-                activeId = "ELITE_EMERALD",
-                primary = primary,
-                secondary = secondary,
-                background = background,
-                surface = surface,
-                textPrimary = textPrimary,
-                textSecondary = textSecondary,
-                accent = accent,
-                gradientBrush = Brush.verticalGradient(listOf(Color(0xFF064E3B), Color(0xFF022C22))),
-                scheme = darkColorScheme(primary = primary, secondary = secondary, background = background, surface = surface)
-            )
-        }
-        "EMERALD_YEMEN", "YEMEN_EMERALD" -> {
-            val primary = Color(0xFF10B981) // Requested Emerald Green
-            val secondary = Color(0xFF047857)
-            val background = Color(0xFF0B0F19) // Requested Dark Modern background
-            val surface = Color(0xFF161C2C) // Sleek dark card surface
-            val textPrimary = Color(0xFFFFFFFF) // Crisp high-contrast pure white
-            val textSecondary = Color(0xFF94A3B8) // Slate-400
-            val accent = Color(0xFF00F2FE) // Requested Neon Cyan
-            val border = Color(0xFF1E2E4A)
+            val primaryDark = Color(0xFF115E59)
+            val primaryLight = Color(0xFF34D399)
+            val tint = Color(0xFF142822)
+            val bg = Color(0xFF0A0F0D)
+            val surface = Color(0xFF121D18)
+            val text = Color(0xFFFFFFFF)
+            val muted = Color(0xFF9CA3AF)
+            val accent = Color(0xFFD4A017)
+            val border = Color(0xFF1F352D)
             VisualThemePalette(
                 activeId = "EMERALD_YEMEN",
                 primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = primaryDark,
+                background = bg,
+                surface = surface,
+                textPrimary = text,
+                textSecondary = muted,
+                accent = accent,
+                border = border,
+                tint = tint,
+                onPrimary = Color.White,
+                tabBg = primaryDark,
+                tabItem = muted,
+                isDark = true,
+                gradientBrush = Brush.verticalGradient(listOf(primaryDark, bg)),
+                scheme = darkColorScheme(
+                    primary = primary,
+                    secondary = primaryDark,
+                    background = bg,
+                    surface = surface,
+                    onPrimary = Color.White,
+                    onSecondary = Color.White,
+                    onBackground = text,
+                    onSurface = text
+                )
+            )
+        }
+
+        // 4. royal_purple (الأرجواني)
+        "royal_purple", "purple" -> {
+            val primary = Color(0xFF8B5CF6)
+            val primaryDark = Color(0xFF6D28D9)
+            val primaryLight = Color(0xFFA78BFA)
+            val tint = Color(0xFFF1EBFD)
+            val bg = Color(0xFFF9F7FD)
+            val surface = Color(0xFFFFFFFF)
+            val text = Color(0xFF211A30)
+            val muted = Color(0xFF948BA8)
+            val onPrimary = Color(0xFFFFFFFF)
+            val border = Color(0xFFE9DDFD)
+            val tabBg = Color(0xFFFFFFFF)
+            val tabItem = Color(0xFF948BA8)
+            VisualThemePalette(
+                activeId = "royal_purple",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = primaryDark,
+                background = bg,
+                surface = surface,
+                textPrimary = text,
+                textSecondary = muted,
+                accent = primaryDark,
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                isDark = false,
+                gradientBrush = Brush.linearGradient(listOf(primaryLight, primary, primaryDark)),
+                scheme = lightColorScheme(
+                    primary = primary,
+                    secondary = primaryDark,
+                    background = bg,
+                    surface = surface,
+                    onPrimary = onPrimary,
+                    onSecondary = Color.White,
+                    onBackground = text,
+                    onSurface = text
+                )
+            )
+        }
+
+        // 5. ocean (المحيطي)
+        "ocean" -> {
+            val primary = Color(0xFF0EA5E9)
+            val primaryDark = Color(0xFF0369A1)
+            val primaryLight = Color(0xFF38BDF8)
+            val tint = Color(0xFFE3F4FC)
+            val bg = Color(0xFFF2F9FD)
+            val surface = Color(0xFFFFFFFF)
+            val text = Color(0xFF0F1F2A)
+            val muted = Color(0xFF7E97A8)
+            val onPrimary = Color(0xFFFFFFFF)
+            val border = Color(0xFFCEECFA)
+            val tabBg = Color(0xFFFFFFFF)
+            val tabItem = Color(0xFF7E97A8)
+            VisualThemePalette(
+                activeId = "ocean",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = primaryDark,
+                background = bg,
+                surface = surface,
+                textPrimary = text,
+                textSecondary = muted,
+                accent = primaryDark,
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                isDark = false,
+                gradientBrush = Brush.linearGradient(listOf(primaryLight, primary, primaryDark)),
+                scheme = lightColorScheme(
+                    primary = primary,
+                    secondary = primaryDark,
+                    background = bg,
+                    surface = surface,
+                    onPrimary = onPrimary,
+                    onSecondary = Color.White,
+                    onBackground = text,
+                    onSurface = text
+                )
+            )
+        }
+
+        // 6. rose_gold (الوردي النحاسي)
+        "rose_gold", "rose" -> {
+            val primary = Color(0xFFE86A8A)
+            val primaryDark = Color(0xFFC24364)
+            val primaryLight = Color(0xFFF49BB2)
+            val tint = Color(0xFFFCEBF0)
+            val bg = Color(0xFFFDF6F8)
+            val surface = Color(0xFFFFFFFF)
+            val text = Color(0xFF2A1620)
+            val muted = Color(0xFFA88795)
+            val onPrimary = Color(0xFFFFFFFF)
+            val border = Color(0xFFF7D5DF)
+            val tabBg = Color(0xFFFFFFFF)
+            val tabItem = Color(0xFFA88795)
+            VisualThemePalette(
+                activeId = "rose_gold",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = primaryDark,
+                background = bg,
+                surface = surface,
+                textPrimary = text,
+                textSecondary = muted,
+                accent = primaryDark,
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                isDark = false,
+                gradientBrush = Brush.linearGradient(listOf(primaryLight, primary, primaryDark)),
+                scheme = lightColorScheme(
+                    primary = primary,
+                    secondary = primaryDark,
+                    background = bg,
+                    surface = surface,
+                    onPrimary = onPrimary,
+                    onSecondary = Color.White,
+                    onBackground = text,
+                    onSurface = text
+                )
+            )
+        }
+
+        // Legacy & Accessibility Themes (AMOLED, SEPIA, LIGHT_DAYLIGHT, COSMIC_SILVER, etc.)
+        "amoled_black", "amoled" -> {
+            val primary = Color(0xFF0EA5E9)
+            val secondary = Color(0xFF10B981)
+            val background = Color(0xFF000000)
+            val surface = Color(0xFF0A0A0C)
+            val textPrimary = Color(0xFFFFFFFF)
+            val textSecondary = Color(0xFFCBD5E1)
+            val accent = Color(0xFFD4A017)
+            VisualThemePalette(
+                activeId = "AMOLED_BLACK",
+                primary = primary,
+                primaryDark = Color(0xFF0284C7),
+                primaryLight = Color(0xFF38BDF8),
                 secondary = secondary,
                 background = background,
                 surface = surface,
                 textPrimary = textPrimary,
                 textSecondary = textSecondary,
                 accent = accent,
-                border = border,
-                gradientBrush = Brush.verticalGradient(listOf(Color(0xFF161C2C), Color(0xFF0B0F19))),
+                border = Color(0xFF1E293B),
+                tint = Color(0xFF111827),
+                onPrimary = Color.White,
+                tabBg = surface,
+                tabItem = textSecondary,
+                isDark = true,
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFF0A0A0C), Color(0xFF000000))),
                 scheme = darkColorScheme(
                     primary = primary,
                     secondary = secondary,
                     background = background,
                     surface = surface,
-                    onPrimary = Color.Black,
-                    onSecondary = Color.White,
+                    onPrimary = Color.White,
+                    onSecondary = Color.Black,
                     onBackground = Color.White,
                     onSurface = Color.White
                 )
             )
         }
-        "CUSTOM" -> {
-            val primary = parseColorSafely(settings.customPrimaryHex, Color(0xFF0C1628))
-            val secondary = parseColorSafely(settings.customSecondaryHex, Color(0xFF1E2D4A))
-            val background = parseColorSafely(settings.customBackgroundHex, Color(0xFF090E17))
-            val surface = parseColorSafely(settings.customSurfaceHex, Color(0xFF111C30))
-            val textPrimary = Color(0xFFFFFFFF)
-            val textSecondary = Color(0xFF94A3B8)
-            val accent = Color(0xFFD4AF37)
+
+        "sepia_heritage", "sepia" -> {
+            val primary = Color(0xFF8B5E34)
+            val secondary = Color(0xFF6B4226)
+            val background = Color(0xFFF5ECD7)
+            val surface = Color(0xFFEADBC0)
+            val textPrimary = Color(0xFF2B1D14)
+            val textSecondary = Color(0xFF5D4636)
+            val accent = Color(0xFFB45309)
             VisualThemePalette(
-                activeId = "CUSTOM",
+                activeId = "SEPIA_HERITAGE",
                 primary = primary,
+                primaryDark = secondary,
+                primaryLight = Color(0xFFA77A4E),
                 secondary = secondary,
                 background = background,
                 surface = surface,
                 textPrimary = textPrimary,
                 textSecondary = textSecondary,
                 accent = accent,
-                border = Color(0xFF1E2E4A),
-                gradientBrush = Brush.verticalGradient(listOf(surface, background)),
-                scheme = darkColorScheme(primary = primary, secondary = secondary, background = background, surface = surface)
-            )
-        }
-        else -> {
-            // Default: Dark Luxury High-Contrast Theme (#0F172A background, #1E293B card surface, crisp white text)
-            val primary = com.serviseyem.ui.theme.PrimaryBlue
-            val secondary = com.serviseyem.ui.theme.GoldShine
-            val background = com.serviseyem.ui.theme.AppBackground
-            val surface = com.serviseyem.ui.theme.CardSurface
-            val textPrimary = Color(0xFFFFFFFF)
-            val textSecondary = Color(0xFFCBD5E1)
-            val accent = com.serviseyem.ui.theme.GoldShine
-            VisualThemePalette(
-                activeId = "YEMEN_CLEAN_LUXURY",
-                primary = primary,
-                secondary = secondary,
-                background = background,
-                surface = surface,
-                textPrimary = textPrimary,
-                textSecondary = textSecondary,
-                accent = accent,
-                border = com.serviseyem.ui.theme.CardBorder,
-                gradientBrush = Brush.verticalGradient(listOf(Color(0xFF1E293B), Color(0xFF0F172A))),
-                scheme = androidx.compose.material3.darkColorScheme(
+                border = Color(0xFFCBB696),
+                tint = Color(0xFFF0E3CA),
+                onPrimary = Color.White,
+                tabBg = surface,
+                tabItem = textSecondary,
+                isDark = false,
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFFFDF8EE), Color(0xFFF5ECD7))),
+                scheme = lightColorScheme(
                     primary = primary,
                     secondary = secondary,
                     background = background,
                     surface = surface,
                     onPrimary = Color.White,
                     onSecondary = Color.White,
-                    onBackground = Color.White,
-                    onSurface = Color.White
+                    onBackground = textPrimary,
+                    onSurface = textPrimary
+                )
+            )
+        }
+
+        "light_daylight", "light" -> {
+            val primary = Color(0xFF0284C7)
+            val secondary = Color(0xFF059669)
+            val background = Color(0xFFF8FAFC)
+            val surface = Color(0xFFFFFFFF)
+            val textPrimary = Color(0xFF0F172A)
+            val textSecondary = Color(0xFF475569)
+            val accent = Color(0xFFD97706)
+            VisualThemePalette(
+                activeId = "LIGHT_DAYLIGHT",
+                primary = primary,
+                primaryDark = Color(0xFF0369A1),
+                primaryLight = Color(0xFF38BDF8),
+                secondary = secondary,
+                background = background,
+                surface = surface,
+                textPrimary = textPrimary,
+                textSecondary = textSecondary,
+                accent = accent,
+                border = Color(0xFFE2E8F0),
+                tint = Color(0xFFF1F5F9),
+                onPrimary = Color.White,
+                tabBg = surface,
+                tabItem = textSecondary,
+                isDark = false,
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF1F5F9))),
+                scheme = lightColorScheme(
+                    primary = primary,
+                    secondary = secondary,
+                    background = background,
+                    surface = surface,
+                    onPrimary = Color.White,
+                    onSecondary = Color.White,
+                    onBackground = textPrimary,
+                    onSurface = textPrimary
+                )
+            )
+        }
+
+        "custom" -> {
+            val primary = parseColorSafely(settings.customPrimaryHex, Color(0xFF3A6BFF))
+            val secondary = parseColorSafely(settings.customSecondaryHex, Color(0xFF2851D8))
+            val background = parseColorSafely(settings.customBackgroundHex, Color(0xFFF6F7FB))
+            val surface = parseColorSafely(settings.customSurfaceHex, Color(0xFFFFFFFF))
+            val textPrimary = Color(0xFF1D2430)
+            val textSecondary = Color(0xFF8A93A3)
+            val accent = Color(0xFF2851D8)
+            VisualThemePalette(
+                activeId = "CUSTOM",
+                primary = primary,
+                primaryDark = secondary,
+                primaryLight = primary,
+                secondary = secondary,
+                background = background,
+                surface = surface,
+                textPrimary = textPrimary,
+                textSecondary = textSecondary,
+                accent = accent,
+                border = Color(0xFFE2E8F0),
+                tint = background,
+                onPrimary = Color.White,
+                tabBg = surface,
+                tabItem = textSecondary,
+                isDark = false,
+                gradientBrush = Brush.verticalGradient(listOf(surface, background)),
+                scheme = lightColorScheme(primary = primary, secondary = secondary, background = background, surface = surface)
+            )
+        }
+
+        // Default: الأزرق الملكي (Royal Blue) كما طُلب صراحة ليكون النشط
+        else -> {
+            val primary = Color(0xFF3A6BFF)
+            val primaryDark = Color(0xFF2851D8)
+            val primaryLight = Color(0xFF5B86FF)
+            val tint = Color(0xFFEEF1F8)
+            val bg = Color(0xFFF6F7FB)
+            val surface = Color(0xFFFFFFFF)
+            val text = Color(0xFF1D2430)
+            val muted = Color(0xFF8A93A3)
+            val onPrimary = Color(0xFFFFFFFF)
+            val border = Color(0xFFE2E8F0)
+            val tabBg = Color(0xFFFFFFFF)
+            val tabItem = Color(0xFF8A93A3)
+            VisualThemePalette(
+                activeId = "royal_blue",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = primaryDark,
+                background = bg,
+                surface = surface,
+                textPrimary = text,
+                textSecondary = muted,
+                accent = primaryDark,
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                isDark = false,
+                gradientBrush = Brush.linearGradient(listOf(primaryLight, primary, primaryDark)),
+                scheme = lightColorScheme(
+                    primary = primary,
+                    secondary = primaryDark,
+                    background = bg,
+                    surface = surface,
+                    onPrimary = onPrimary,
+                    onSecondary = Color.White,
+                    onBackground = text,
+                    onSurface = text
                 )
             )
         }

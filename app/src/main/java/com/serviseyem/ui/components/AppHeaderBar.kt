@@ -24,6 +24,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serviseyem.ui.MainViewModel
+import com.serviseyem.ui.theme.AdminThemeManagerDialog
+import com.serviseyem.ui.theme.OrbSurface3D
+import com.serviseyem.ui.theme.QuickThemePickerDialog
 import com.serviseyem.utils.VisualThemePalette
 
 @Composable
@@ -118,12 +121,14 @@ fun AppHeaderBar(
 
     val screenBackStack by viewModel.screenBackStack.collectAsState()
     val showBackButton = screenBackStack.size > 1 || currentScreen != "USER_BROWSE"
+    var showQuickThemePicker by remember { mutableStateOf(false) }
+    var showAdminThemeManager by remember { mutableStateOf(false) }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("app_header_bar"),
-        color = com.serviseyem.ui.theme.AppBackground
+        color = themeColors.background
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Row 1: Unified Header Bar with App Logo / Title & Action Buttons
@@ -163,15 +168,37 @@ fun AppHeaderBar(
                                 Box(
                                     modifier = Modifier
                                         .size(34.dp)
-                                        .background(com.serviseyem.ui.theme.CardSurface, CircleShape)
-                                        .border(1.dp, com.serviseyem.ui.theme.CardBorder, CircleShape),
+                                        .background(themeColors.surface, CircleShape)
+                                        .border(1.dp, themeColors.border, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = if (isEn) "Back" else "رجوع",
-                                        tint = com.serviseyem.ui.theme.TextLightMint,
+                                        tint = themeColors.textPrimary,
                                         modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (!settingsState.forceAdminTheme || isAdminUser) {
+                            IconButton(
+                                onClick = { showQuickThemePicker = true },
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .testTag("header_theme_switcher_button")
+                            ) {
+                                OrbSurface3D(
+                                    themeColors = themeColors,
+                                    size = 34.dp,
+                                    shapeRadius = 11.dp
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Palette,
+                                        contentDescription = if (isEn) "Themes" else "تغيير الثيم",
+                                        tint = themeColors.primary,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
@@ -185,7 +212,7 @@ fun AppHeaderBar(
                                 Icon(
                                     imageVector = Icons.Default.Notifications,
                                     contentDescription = if (isEn) "Notifications" else "الإشعارات",
-                                    tint = Color.White,
+                                    tint = themeColors.textPrimary,
                                     modifier = Modifier.size(22.dp)
                                 )
                                 if (unreadNotifCount > 0) {
@@ -211,7 +238,7 @@ fun AppHeaderBar(
                     ) {
                         Text(
                             text = titleText,
-                            color = Color.White,
+                            color = themeColors.textPrimary,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
@@ -220,8 +247,8 @@ fun AppHeaderBar(
                         )
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = com.serviseyem.ui.theme.CardSurface,
-                            border = BorderStroke(1.dp, com.serviseyem.ui.theme.CardBorder)
+                            color = themeColors.surface,
+                            border = BorderStroke(1.dp, themeColors.border)
                         ) {
                             Text(
                                 text = "🇾🇪",
@@ -240,8 +267,8 @@ fun AppHeaderBar(
                         Surface(
                             onClick = { viewModel.navigateTo("ORDERS_VIEW") },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isOrdersActive) com.serviseyem.ui.theme.DarkCyanPrimary else Color(0xFFFF7A00),
-                            border = BorderStroke(1.dp, Color(0xFFEA580C)),
+                            color = if (isOrdersActive) themeColors.primary else Color(0xFFFF7A00),
+                            border = BorderStroke(1.dp, if (isOrdersActive) themeColors.primaryDark else Color(0xFFEA580C)),
                             shadowElevation = 2.dp,
                             modifier = Modifier
                                 .heightIn(min = 44.dp)
@@ -273,7 +300,7 @@ fun AppHeaderBar(
                         ) {
                             if (isRefreshingHeader) {
                                 CircularProgressIndicator(
-                                    color = com.serviseyem.ui.theme.DarkCyanPrimary,
+                                    color = themeColors.primary,
                                     strokeWidth = 1.5.dp,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -281,7 +308,7 @@ fun AppHeaderBar(
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
                                     contentDescription = if (isEn) "Refresh" else "تحديث البيانات",
-                                    tint = Color.White.copy(alpha = 0.85f),
+                                    tint = themeColors.textPrimary.copy(alpha = 0.85f),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -294,7 +321,7 @@ fun AppHeaderBar(
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = if (isEn) "Search" else "بحث",
-                                tint = Color.White,
+                                tint = themeColors.textPrimary,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -310,8 +337,8 @@ fun AppHeaderBar(
                 .then(if (settingsState.hideTopHeaderBar) Modifier.statusBarsPadding() else Modifier)
                 .padding(horizontal = 6.dp, vertical = 3.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(com.serviseyem.ui.theme.CardSurface)
-                .border(BorderStroke(1.dp, com.serviseyem.ui.theme.CardBorder), RoundedCornerShape(14.dp))
+                .background(themeColors.surface)
+                .border(BorderStroke(1.dp, themeColors.border), RoundedCornerShape(14.dp))
                 .padding(vertical = 4.dp)
                 .wrapContentHeight(),
             verticalAlignment = Alignment.CenterVertically
@@ -330,8 +357,9 @@ fun AppHeaderBar(
                         vectorIcon = Icons.Default.Place,
                         label = if (isEn) "Maps" else "الخرائط",
                         isSelected = isMap,
-                        iconSizeDp = 32,
+                        iconSizeDp = 34,
                         iconStyle = settingsState.topNavIconStyle,
+                        themeColors = themeColors,
                         onClick = { viewModel.navigateToScreen(AppScreens.MAP_VIEW) }
                     )
                 }
@@ -345,8 +373,9 @@ fun AppHeaderBar(
                     vectorIcon = Icons.Default.Person,
                     label = if (isEn) "Join" else "الانضمام",
                     isSelected = isJoin,
-                    iconSizeDp = 32,
+                    iconSizeDp = 34,
                     iconStyle = settingsState.topNavIconStyle,
+                    themeColors = themeColors,
                     onClick = { viewModel.navigateToScreen(AppScreens.REGISTER_FORM) }
                 )
             }
@@ -360,8 +389,9 @@ fun AppHeaderBar(
                     label = if (isEn) "Alerts" else "الإشعارات",
                     isSelected = isNotifScreen,
                     badgeCount = unreadNotifCount,
-                    iconSizeDp = 32,
+                    iconSizeDp = 34,
                     iconStyle = settingsState.topNavIconStyle,
+                    themeColors = themeColors,
                     onClick = {
                         onNotificationsClick()
                     }
@@ -377,12 +407,31 @@ fun AppHeaderBar(
                     label = if (isEn) "Chats" else "المحادثات",
                     isSelected = isChatsScreen,
                     badgeCount = unreadChatsCount,
-                    iconSizeDp = 32,
+                    iconSizeDp = 34,
                     iconStyle = settingsState.topNavIconStyle,
+                    themeColors = themeColors,
                     onClick = { onChatsClick() }
                 )
             }
         }
         }
+    }
+
+    if (showQuickThemePicker) {
+        QuickThemePickerDialog(
+            viewModel = viewModel,
+            themeColors = themeColors,
+            isAdminUser = isAdminUser,
+            onOpenAdminThemeManager = { showAdminThemeManager = true },
+            onDismiss = { showQuickThemePicker = false }
+        )
+    }
+
+    if (showAdminThemeManager) {
+        AdminThemeManagerDialog(
+            viewModel = viewModel,
+            themeColors = themeColors,
+            onDismiss = { showAdminThemeManager = false }
+        )
     }
 }

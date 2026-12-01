@@ -121,12 +121,34 @@ fun BookingCardItem(
                     )
                 }
 
-                Text(
-                    text = booking.bookingNumber.ifBlank { booking.bookingCode.ifBlank { "حجز #${booking.id.take(6)}" } },
-                    color = Color(0xFF00E5FF),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = booking.bookingNumber.ifBlank { booking.bookingCode.ifBlank { "حجز #${booking.id.take(6)}" } },
+                        color = Color(0xFF00E5FF),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Surface(
+                        onClick = {
+                            com.serviseyem.utils.HapticFeedbackHelper.success(context)
+                            com.serviseyem.utils.BookingExportHelper.shareSingleBookingInvoice(context, booking)
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFF0EA5E9).copy(alpha = 0.16f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.5f))
+                    ) {
+                        Text(
+                            text = "🧾 PDF",
+                            color = Color(0xFF38BDF8),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
             }
 
             HorizontalDivider(color = Color(0xFF334155), thickness = 0.8.dp)

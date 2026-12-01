@@ -98,7 +98,10 @@ fun ProviderCard(
                         tryAwaitRelease()
                         isPressed = false
                     },
-                    onTap = { showDetailsDialog = true }
+                    onTap = {
+                        com.serviseyem.utils.HapticFeedbackHelper.tick(context)
+                        showDetailsDialog = true
+                    }
                 )
             },
         shape = RoundedCornerShape(cardCornerDp),
@@ -179,28 +182,16 @@ fun ProviderCard(
                             }
                         }
 
-                        // Verified / VIP Badge
+                        // Verified / VIP / Diamond Crown Holographic Seal
                         val showVipNow = provider.isVip && settingsState.showVipBadge
                         val showVerNow = isVerified && settingsState.showVerifiedBadge
-                        if (showVipNow || showVerNow) {
-                            Surface(
-                                color = Color(0xFF1E293B).copy(alpha = 0.95f),
-                                shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(1.dp, Color(0xFF334155))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = if (showVipNow) "VIP موثق" else "موثق ✓",
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (showVipNow) Color(0xFFFBBF24) else Color(0xFF10B981)
-                                    )
-                                }
-                            }
+                        val isDiamond = isDiamondCrownTier(provider.rating, provider.numReviews, provider.isVip)
+                        if (isDiamond || showVipNow || showVerNow) {
+                            HolographicTrustSeal(
+                                isDiamondCrown = isDiamond,
+                                isVip = showVipNow,
+                                isVerified = showVerNow
+                            )
                         }
                     }
                 }

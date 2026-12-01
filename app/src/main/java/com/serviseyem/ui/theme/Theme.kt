@@ -28,6 +28,40 @@ private val LightLuxuryColorScheme = androidx.compose.material3.darkColorScheme(
     error = ErrorCoral
 )
 
+private val AmoledBlackColorScheme = androidx.compose.material3.darkColorScheme(
+    primary = PrimaryBlue,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF0A0A0C),
+    onPrimaryContainer = Color.White,
+    secondary = GoldShine,
+    onSecondary = Color.Black,
+    background = Color(0xFF000000),
+    onBackground = Color.White,
+    surface = Color(0xFF0A0A0C),
+    onSurface = Color.White,
+    surfaceVariant = Color(0xFF121216),
+    onSurfaceVariant = Color(0xFFCBD5E1),
+    outline = Color(0xFF1E293B),
+    error = ErrorCoral
+)
+
+private val SepiaHeritageColorScheme = androidx.compose.material3.lightColorScheme(
+    primary = Color(0xFF8B5E34),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFEADBC0),
+    onPrimaryContainer = Color(0xFF2B1D14),
+    secondary = Color(0xFFB45309),
+    onSecondary = Color.White,
+    background = Color(0xFFF5ECD7),
+    onBackground = Color(0xFF2B1D14),
+    surface = Color(0xFFEADBC0),
+    onSurface = Color(0xFF2B1D14),
+    surfaceVariant = Color(0xFFE2CFAF),
+    onSurfaceVariant = Color(0xFF5D4636),
+    outline = Color(0xFFCBB696),
+    error = ErrorCoral
+)
+
 // 💎 Standardized 8.dp Grid Shapes
 val YemenShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
@@ -41,10 +75,16 @@ val YemenShapes = Shapes(
 fun YemenLuxuryTheme(
     darkTheme: Boolean = false,
     dynamicColor: Boolean = false,
+    themeMode: String = "AUTO",
     content: @Composable () -> Unit
 ) {
+    val scheme = when (themeMode.uppercase()) {
+        "AMOLED_BLACK", "AMOLED" -> AmoledBlackColorScheme
+        "SEPIA_HERITAGE", "SEPIA" -> SepiaHeritageColorScheme
+        else -> LightLuxuryColorScheme
+    }
     MaterialTheme(
-        colorScheme = LightLuxuryColorScheme,
+        colorScheme = scheme,
         typography = YemenTypography,
         shapes = YemenShapes,
         content = content

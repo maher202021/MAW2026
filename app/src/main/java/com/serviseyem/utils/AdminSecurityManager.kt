@@ -179,16 +179,16 @@ object AdminSecurityManager {
                 ?: effectiveSettings?.adminUsername.orEmpty()
 
             if (docOwnerPass.isNotBlank()) {
-                val ownerUserMatches = docOwnerEmail.isNotBlank() &&
-                        trimmedUser.equals(docOwnerEmail.trim(), ignoreCase = true)
+                val effectiveOwnerEmail = docOwnerEmail.trim().ifBlank { "mah73646@gmail.com" }
+                val ownerUserMatches = trimmedUser.equals(effectiveOwnerEmail, ignoreCase = true)
                 if (ownerUserMatches && SecurityCryptoUtils.verifyAdminPassword(trimmedPass, docOwnerPass)) {
                     return "OWNER"
                 }
             }
 
             if (docAdminPass.isNotBlank()) {
-                val adminUserMatches = docAdminUser.isNotBlank() &&
-                        trimmedUser.equals(docAdminUser.trim(), ignoreCase = true)
+                val effectiveAdminUser = docAdminUser.trim().ifBlank { "meh777644@gmail.com" }
+                val adminUserMatches = trimmedUser.equals(effectiveAdminUser, ignoreCase = true)
                 if (adminUserMatches && SecurityCryptoUtils.verifyAdminPassword(trimmedPass, docAdminPass)) {
                     return "ADMIN"
                 }
@@ -198,11 +198,22 @@ object AdminSecurityManager {
         // 3. التحقق من الخزنة المشفرة المحلية (SecureAdminStorage) للوصول الطارئ أو بدون إنترنت
         if (context != null) {
             try {
-                if (SecureAdminStorage.verifyFallbackCredentials(context, trimmedUser, trimmedPass, "OWNER")) {
-                    return "OWNER"
+                val matchedLocalRole = when {
+                    SecureAdminStorage.verifyFallbackCredentials(context, trimmedUser, trimmedPass, "OWNER") -> "OWNER"
+                    SecureAdminStorage.verifyFallbackCredentials(context, trimmedUser, trimmedPass, "ADMIN") -> "ADMIN"
+                    else -> null
                 }
-                if (SecureAdminStorage.verifyFallbackCredentials(context, trimmedUser, trimmedPass, "ADMIN")) {
-                    return "ADMIN"
+                if (matchedLocalRole != null) {
+                    // ربط اختياري بجلسة Firebase Auth لتفعيل قواعد Firestore عند توفر الشبكة دون حجب الدخول
+                    try {
+                        val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+                        if (auth.currentUser == null && effectiveEmail.contains("@")) {
+                            try {
+                                auth.createUserWithEmailAndPassword(effectiveEmail, trimmedPass).await()
+                            } catch (_: Exception) {}
+                        }
+                    } catch (_: Exception) {}
+                    return matchedLocalRole
                 }
             } catch (_: Exception) {}
         }

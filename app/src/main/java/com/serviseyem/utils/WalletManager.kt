@@ -11,12 +11,16 @@ import com.google.firebase.firestore.Query
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
 
@@ -44,7 +48,7 @@ data class Wallet(
 class WalletManager(private val context: Context? = null) {
 
     private val firestore: FirebaseFirestore by lazy { FirebaseFirestore.getInstance() }
-    private val moshi: Moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+    private val moshi: Moshi by lazy { Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build() }
 
     private val sharedPrefs: SharedPreferences? by lazy {
         val appCtx = context?.applicationContext ?: return@lazy null
@@ -70,13 +74,20 @@ class WalletManager(private val context: Context? = null) {
         }
     }
 
+    private val walletScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     // In-memory / reactive state cache
     private val localWallets = mutableMapOf<String, Wallet>()
     private val _transactionsFlow = MutableStateFlow<List<Transaction>>(emptyList())
     val transactionsFlow: StateFlow<List<Transaction>> = _transactionsFlow.asStateFlow()
 
     init {
-        loadFromLocalStorage()
+        walletScope.launch {
+            try {
+                loadFromLocalStorage()
+            } catch (_: Throwable) {
+            }
+        }
     }
 
     private fun loadFromLocalStorage() {

@@ -59,114 +59,94 @@ fun BoxScope.FloatingIconsOverlay(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val showLabels = maxWidth >= 360.dp
 
-        // 1. «المساعد الذكي» - دائري أنيق في الزاوية اليسرى
+        // 1. «المساعد الذكي» - جوهرة دائرية 3D في الزاوية اليسرى
         if (!settings.assistantHidden) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 16.dp, bottom = 14.dp)
+                    .padding(start = 14.dp, bottom = 12.dp)
             ) {
-                FloatingActionButton(
+                com.serviseyem.ui.theme.GemSurface3D(
+                    size = 52.dp,
+                    shapeRadius = 26.dp,
+                    themeColors = themeColors,
+                    overridePrimary = Color(0xFF0284C7),
+                    overrideLight = Color(0xFF38BDF8),
+                    overrideDark = Color(0xFF0369A1),
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onAssistantClick()
                     },
-                    shape = CircleShape,
-                    containerColor = Color(0xFF0284C7),
-                    contentColor = Color.White,
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp, pressedElevation = 10.dp),
                     modifier = Modifier
                         .scale(pulseScale)
-                        .size(54.dp)
-                        .border(2.dp, Color(0xFF38BDF8), CircleShape)
                         .testTag("fab_smart_assistant")
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFF38BDF8).copy(alpha = 0.4f), Color(0xFF0369A1))
-                                )
-                            )
-                    ) {
-                        Text("🤖", fontSize = 24.sp)
-                    }
+                    Text("🤖", fontSize = 23.sp)
                 }
                 if (showLabels) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF0F172A).copy(alpha = 0.85f),
-                        border = BorderStroke(0.5.dp, Color(0xFF0284C7).copy(alpha = 0.5f))
+                        color = themeColors.surface.copy(alpha = 0.94f),
+                        border = BorderStroke(1.dp, Color(0xFF0284C7).copy(alpha = 0.45f)),
+                        shadowElevation = 3.dp
                     ) {
                         Text(
                             text = "المساعد الذكي",
                             fontSize = 10.sp,
-                            lineHeight = 16.sp,
+                            lineHeight = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFBAE6FD),
+                            color = if (themeColors.isDark) Color(0xFFBAE6FD) else Color(0xFF0369A1),
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
                 }
             }
         }
 
-        // 2. «اطلب خدمتك» - دائري أنيق في الزاوية اليمنى
+        // 2. «اطلب خدمتك» - جوهرة دائرية 3D في الزاوية اليمنى
         if (!settings.footerMessage.contains("hide_urgent_fab")) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = 14.dp)
+                    .padding(end = 14.dp, bottom = 12.dp)
             ) {
-                FloatingActionButton(
+                com.serviseyem.ui.theme.GemSurface3D(
+                    size = 52.dp,
+                    shapeRadius = 26.dp,
+                    themeColors = themeColors,
+                    overridePrimary = Color(0xFFE11D48),
+                    overrideLight = Color(0xFFFB7185),
+                    overrideDark = Color(0xFF9F1239),
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onRequestServiceClick()
                     },
-                    shape = CircleShape,
-                    containerColor = Color(0xFFE11D48),
-                    contentColor = Color.White,
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp, pressedElevation = 10.dp),
                     modifier = Modifier
                         .scale(pulseScale)
-                        .size(54.dp)
-                        .border(2.dp, Color(0xFFFFD700), CircleShape)
                         .testTag("fab_urgent_request")
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFFFB7185).copy(alpha = 0.4f), Color(0xFFBE123C))
-                                )
-                            )
-                    ) {
-                        Text("⚡", fontSize = 24.sp)
-                    }
+                    Text("⚡", fontSize = 23.sp)
                 }
                 if (showLabels) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF0F172A).copy(alpha = 0.85f),
-                        border = BorderStroke(0.5.dp, Color(0xFFFFD700).copy(alpha = 0.5f))
+                        color = themeColors.surface.copy(alpha = 0.94f),
+                        border = BorderStroke(1.dp, Color(0xFFE11D48).copy(alpha = 0.45f)),
+                        shadowElevation = 3.dp
                     ) {
                         Text(
                             text = "اطلب خدمتك",
                             fontSize = 10.sp,
-                            lineHeight = 16.sp,
+                            lineHeight = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFFE4E6),
+                            color = if (themeColors.isDark) Color(0xFFFFE4E6) else Color(0xFFBE123C),
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
                 }

@@ -377,8 +377,20 @@ fun NavigationScreen(
         }
 
         val smartZoom = if (distToNextTurn < 200.0) 18 else 15
-        val script = "if (window.updateUserPosition) { window.updateUserPosition(${locationFix.latitude}, ${locationFix.longitude}, ${locationFix.bearingDegrees}); } if (window.applySmartZoom) { window.applySmartZoom($smartZoom); }"
+        val effectiveHeading = if (locationFix.speedKmh > 4f && locationFix.bearingDegrees > 0f) {
+            locationFix.bearingDegrees
+        } else {
+            compassHeading
+        }
+        val script = "if (window.updateUserPosition) { window.updateUserPosition(${locationFix.latitude}, ${locationFix.longitude}, $effectiveHeading); } if (window.applySmartZoom) { window.applySmartZoom($smartZoom); }"
         webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+    }
+
+    LaunchedEffect(compassHeading) {
+        if (isValidGps(locationFix.latitude, locationFix.longitude) && locationFix.speedKmh <= 4f) {
+            val script = "if (window.updateUserPosition) { window.updateUserPosition(${locationFix.latitude}, ${locationFix.longitude}, $compassHeading); }"
+            webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+        }
     }
 
     LaunchedEffect(searchQuery) {
@@ -516,6 +528,31 @@ fun NavigationScreen(
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 super.onPageFinished(view, url)
                                 view?.evaluateJavascript("if (window.setPickMode) { window.setPickMode($pickingOnNavMap); }", null)
+                                view?.evaluateJavascript("if (window.set3DNavigationMode) { window.set3DNavigationMode($is3DModeActive); }", null)
+                                coroutineScope.launch {
+                                    val hazards = com.serviseyem.utils.RoadHazardManager.getActiveHazards(ctx)
+                                    if (hazards.isNotEmpty()) {
+                                        val arr = org.json.JSONArray()
+                                        hazards.forEach { h ->
+                                            arr.put(org.json.JSONObject().apply {
+                                                put("lat", h.latitude)
+                                                put("lng", h.longitude)
+                                                put("title", h.typeLabelArabic)
+                                                put("desc", h.description)
+                                                put("icon", when (h.type) {
+                                                    "ROAD_BLOCK" -> "🚫"
+                                                    "FLOOD" -> "🌊"
+                                                    "ACCIDENT" -> "💥"
+                                                    "TRAFFIC" -> "🚗"
+                                                    else -> "⚠️"
+                                                })
+                                            })
+                                        }
+                                        view?.post {
+                                            view.evaluateJavascript("if (window.renderRoadHazards) { window.renderRoadHazards(${arr}); }", null)
+                                        }
+                                    }
+                                }
                                 recalculateRoute()
                             }
 

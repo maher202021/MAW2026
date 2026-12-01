@@ -46,15 +46,15 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
     val currentScreen by viewModel.currentScreen.collectAsState()
     val isEn = currentLang == "en"
 
-    val footerBgColor = remember(settingsState.footerBgColorHex) {
-        try {
-            if (settingsState.footerBgColorHex.isNotBlank() && settingsState.footerBgColorHex != "#0A0F0D") {
+    val footerBgColor = remember(settingsState.activeThemeId, settingsState.footerBgColorHex, themeColors.tabBg) {
+        if (settingsState.activeThemeId.equals("CUSTOM", ignoreCase = true) && settingsState.footerBgColorHex.isNotBlank()) {
+            try {
                 Color(android.graphics.Color.parseColor(settingsState.footerBgColorHex.trim()))
-            } else {
-                Color(0xFF121A26)
+            } catch (_: Exception) {
+                themeColors.tabBg
             }
-        } catch (_: Exception) {
-            Color(0xFF121A26)
+        } else {
+            themeColors.tabBg
         }
     }
 
@@ -103,7 +103,8 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
                 .wrapContentHeight()
                 .align(Alignment.BottomCenter),
             color = footerBgColor,
-            shadowElevation = 8.dp
+            border = BorderStroke(0.5.dp, themeColors.border),
+            shadowElevation = 10.dp
         ) {
             Row(
                 modifier = Modifier
@@ -130,6 +131,7 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
                                     iconSizeDp = navIconSize,
                                     iconStyle = settingsState.topNavIconStyle,
                                     forceWhiteText = false,
+                                    themeColors = themeColors,
                                     onClick = { onInfoClick() }
                                 )
                             }
@@ -148,6 +150,7 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
                                     iconSizeDp = navIconSize,
                                     iconStyle = settingsState.topNavIconStyle,
                                     forceWhiteText = false,
+                                    themeColors = themeColors,
                                     onClick = { viewModel.navigateTo("BOOKINGS_VIEW") }
                                 )
                             }
@@ -163,12 +166,13 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
                             ) {
                                 Luxury3DNavIcon(
                                     emojiIcon = settingsState.bottomLangIcon.ifBlank { "🌐" },
-                                    vectorIcon = null,
+                                    vectorIcon = Icons.Default.Language,
                                     label = if (isEn) "العربية" else "English",
                                     isSelected = false,
                                     iconSizeDp = navIconSize,
                                     iconStyle = settingsState.topNavIconStyle,
                                     forceWhiteText = false,
+                                    themeColors = themeColors,
                                     onClick = {
                                         viewModel.switchLanguage()
                                         viewModel.triggerNotification(
@@ -192,6 +196,7 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
                                     iconSizeDp = navIconSize,
                                     iconStyle = settingsState.topNavIconStyle,
                                     forceWhiteText = false,
+                                    themeColors = themeColors,
                                     onClick = { viewModel.navigateTo("ADMIN_PANEL") }
                                 )
                             }
@@ -201,24 +206,22 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
             }
         }
 
-        // 🌟 زر ASH الأوسط العائم (الرئيسية)
+        // 🌟 زر ASH الأوسط العائم (الرئيسية) - جوهرة 3D Gem بارزة
         val isHome = currentScreen == AppScreens.USER_BROWSE || currentScreen == AppScreens.HOME
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .navigationBarsPadding()
-                .offset(y = (-10).dp)
+                .offset(y = (-14).dp)
                 .padding(bottom = 6.dp)
         ) {
-            FloatingActionButton(
+            com.serviseyem.ui.theme.GemSurface3D(
+                size = 54.dp,
+                shapeRadius = 27.dp,
+                themeColors = themeColors,
                 onClick = { viewModel.navigateToScreen(AppScreens.USER_BROWSE) },
-                shape = CircleShape,
-                containerColor = Color(0xFFFFB300),
-                contentColor = Color.Black,
-                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp, pressedElevation = 10.dp),
                 modifier = Modifier
-                    .size(52.dp)
                     .border(2.5.dp, footerBgColor, CircleShape)
                     .testTag("footer_ash_button")
             ) {
@@ -229,15 +232,15 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
                     Icon(
                         imageVector = Icons.Default.Home,
                         contentDescription = if (isEn) "Home" else "الرئيسية",
-                        tint = Color.Black,
-                        modifier = Modifier.size(19.dp)
+                        tint = themeColors.onPrimary,
+                        modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = "ASH",
                         fontSize = 9.sp,
                         lineHeight = 12.sp,
                         fontWeight = FontWeight.Black,
-                        color = Color.Black
+                        color = themeColors.onPrimary
                     )
                 }
             }
@@ -248,13 +251,8 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
                 } else {
                     if (isEn) "Home" else "الرئيسية"
                 },
-                fontSize = 10.5.sp,
-                lineHeight = 15.sp,
-                maxLines = 1,
-                softWrap = true,
-                fontWeight = FontWeight.Bold,
-                color = if (isHome) Color(0xFFFFB300) else Color(0xFFC9D2E0),
-                textAlign = TextAlign.Center
+                fontSize = 10.sp,
+                color = themeColors.tabItem,
             )
         }
     }

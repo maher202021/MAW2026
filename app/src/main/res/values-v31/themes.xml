@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- API 31+ System SplashScreen: explicit dark emerald background + clean transparent 3D logo -->
+    <style name="Theme.AlYemenServices.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#072B1F</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="android:windowSplashScreenBackground">#072B1F</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="android:windowBackground">#072B1F</item>
+        <item name="postSplashScreenTheme">@style/Theme.AlYemenServices</item>
+    </style>
+</resources>

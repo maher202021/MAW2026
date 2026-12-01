@@ -30,15 +30,18 @@ class MyApplication : Application() {
     }
 
     override fun onCreate() {
-        AppCrashDiagnosticsInitializer.installUncaughtExceptionHandler(filesDir)
         super.onCreate()
         instance = this
+        AppCrashDiagnosticsInitializer.installUncaughtExceptionHandler(filesDir)
 
         firebaseAnalytics = AppFirebaseAndSyncInitializer.initializeFirebaseServices(this)
-        AppFirebaseAndSyncInitializer.initializeNotificationChannelsAndSync(this)
 
-        // [نظام خرائط وملاحة عالمي - ملكنا]
+        // تشغيل مهام التهيئة الثقيلة (قنوات الإشعارات، WorkManager، والملفات) في الخلفية لمنع تجميد شاشة الإقلاع
         Thread {
+            try {
+                AppFirebaseAndSyncInitializer.initializeNotificationChannelsAndSync(this)
+            } catch (_: Throwable) {
+            }
             try {
                 com.serviseyem.utils.OfflineTileInterceptor.migrateCacheIfNeeded(this)
                 com.serviseyem.utils.BundledPacks.installIfNeeded(this)

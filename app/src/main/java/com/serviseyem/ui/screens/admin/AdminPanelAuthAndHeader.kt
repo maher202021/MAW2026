@@ -116,13 +116,13 @@ internal fun AdminSecureLoginScreen(
             "لوحة تحكم الإدارة العليا",
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
-            color = Color.White
+            color = themeColors.textPrimary
         )
 
         Text(
             "🔒 محمي بواسطة Firebase Auth + Custom Claims",
             fontSize = 11.sp,
-            color = Color.Gray,
+            color = themeColors.textSecondary,
             modifier = Modifier.padding(top = 4.dp),
             textAlign = TextAlign.Center
         )
@@ -143,7 +143,7 @@ internal fun AdminSecureLoginScreen(
             ) {
                 Text(
                     "🛡️ أدمن",
-                    color = if (accountType == "ADMIN") Color.Black else Color.White,
+                    color = if (accountType == "ADMIN") themeColors.onPrimary else themeColors.textPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp
                 )
@@ -159,7 +159,7 @@ internal fun AdminSecureLoginScreen(
             ) {
                 Text(
                     "👑 مالك",
-                    color = if (accountType == "OWNER") Color.Black else Color.White,
+                    color = if (accountType == "OWNER") themeColors.onPrimary else themeColors.textPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp
                 )
@@ -175,7 +175,7 @@ internal fun AdminSecureLoginScreen(
             ) {
                 Text(
                     "👮 مشرف",
-                    color = if (accountType == "SUPERVISOR") Color.Black else Color.White,
+                    color = if (accountType == "SUPERVISOR") themeColors.onPrimary else themeColors.textPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp
                 )
@@ -195,7 +195,7 @@ internal fun AdminSecureLoginScreen(
                 Icon(
                     if (accountType == "SUPERVISOR") Icons.Default.Person else Icons.Default.Email,
                     null,
-                    tint = Color(0xFFF59E0B)
+                    tint = themeColors.primary
                 )
             },
             keyboardOptions = KeyboardOptions(
@@ -207,10 +207,12 @@ internal fun AdminSecureLoginScreen(
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color(0xFFF59E0B),
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedLabelColor = Color(0xFFF59E0B)
+                focusedBorderColor = themeColors.primary,
+                unfocusedBorderColor = themeColors.border,
+                focusedTextColor = themeColors.textPrimary,
+                unfocusedTextColor = themeColors.textPrimary,
+                focusedLabelColor = themeColors.primary,
+                unfocusedLabelColor = themeColors.textSecondary
             )
         )
 
@@ -224,7 +226,7 @@ internal fun AdminSecureLoginScreen(
             },
             label = { Text(if (accountType == "SUPERVISOR") "رمز المرور (Passcode)" else "كلمة المرور") },
             leadingIcon = {
-                Icon(Icons.Default.Lock, null, tint = Color(0xFFF59E0B))
+                Icon(Icons.Default.Lock, null, tint = themeColors.primary)
             },
             visualTransformation = if (passwordVisible) {
                 VisualTransformation.None
@@ -240,7 +242,7 @@ internal fun AdminSecureLoginScreen(
                     Icon(
                         if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                         contentDescription = "تبديل الرؤية",
-                        tint = Color.Gray
+                        tint = themeColors.textSecondary
                     )
                 }
             },
@@ -249,10 +251,12 @@ internal fun AdminSecureLoginScreen(
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color(0xFFF59E0B),
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedLabelColor = Color(0xFFF59E0B)
+                focusedBorderColor = themeColors.primary,
+                unfocusedBorderColor = themeColors.border,
+                focusedTextColor = themeColors.textPrimary,
+                unfocusedTextColor = themeColors.textPrimary,
+                focusedLabelColor = themeColors.primary,
+                unfocusedLabelColor = themeColors.textSecondary
             )
         )
 
@@ -270,15 +274,15 @@ internal fun AdminSecureLoginScreen(
                 checked = rememberMe,
                 onCheckedChange = { rememberMe = it },
                 colors = CheckboxDefaults.colors(
-                    checkedColor = Color(0xFFF59E0B),
-                    uncheckedColor = Color.LightGray,
-                    checkmarkColor = Color.Black
+                    checkedColor = themeColors.primary,
+                    uncheckedColor = themeColors.textSecondary,
+                    checkmarkColor = themeColors.onPrimary
                 )
             )
             Spacer(Modifier.width(8.dp))
             Text(
                 text = "تذكرني على هذا الجهاز",
-                color = Color.White,
+                color = themeColors.textPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium
             )
@@ -379,8 +383,8 @@ internal fun AdminSecureLoginScreen(
             },
             enabled = emailInput.isNotBlank() && passwordInput.isNotBlank() && !isLoginLoading,
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFF59E0B),
-                contentColor = Color.Black
+                containerColor = themeColors.primary,
+                contentColor = themeColors.onPrimary
             ),
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
@@ -390,7 +394,7 @@ internal fun AdminSecureLoginScreen(
             if (isLoginLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(24.dp),
-                    color = Color.Black,
+                    color = themeColors.onPrimary,
                     strokeWidth = 2.dp
                 )
             } else {
@@ -411,7 +415,7 @@ internal fun AdminSecureLoginScreen(
         ) {
             Text(
                 "العودة إلى التطبيق 🏠",
-                color = Color.LightGray,
+                color = themeColors.textSecondary,
                 fontSize = 12.sp
             )
         }
@@ -570,9 +574,9 @@ internal fun AdminNavigationTabsBar(
                     },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = themeColors.accent,
-                        selectedLabelColor = Color.Black,
+                        selectedLabelColor = themeColors.onPrimary,
                         containerColor = themeColors.surface,
-                        labelColor = Color.White
+                        labelColor = themeColors.textPrimary
                     )
                 )
             }
@@ -593,7 +597,7 @@ internal fun AdminNavigationTabsBar(
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                         .border(
                             if (isSel) 2.dp else 1.dp,
-                            if (isSel) Color.White else themeColors.accent.copy(alpha = 0.25f),
+                            if (isSel) themeColors.primaryLight else themeColors.border,
                             RoundedCornerShape(30.dp)
                         )
                 ) {
@@ -601,7 +605,7 @@ internal fun AdminNavigationTabsBar(
                         text = tab.second,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isSel) Color.Black else Color.White
+                        color = if (isSel) themeColors.onPrimary else themeColors.textPrimary
                     )
                 }
             }

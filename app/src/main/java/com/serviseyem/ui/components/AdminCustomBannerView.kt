@@ -139,7 +139,7 @@ fun AdminCustomBannerView(settingsState: AdminSettingsEntity, themeColors: Visua
                         onClick = { isVisible = false },
                         modifier = Modifier.size(24.dp)
                     ) {
-                        Text("✕", fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
+                        Text("✕", fontSize = 12.sp, color = themeColors.textSecondary)
                     }
                 }
                 
@@ -307,7 +307,7 @@ fun AdminCustomBannerView(settingsState: AdminSettingsEntity, themeColors: Visua
                                     text = displayText,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = Color.White,
+                                    color = themeColors.textPrimary,
                                     lineHeight = 18.sp
                                 )
                             }

@@ -174,32 +174,13 @@ fun ProviderDetailsDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (provider.isVip) {
-                                Surface(
-                                    color = Color(0xFFF59E0B),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text(
-                                        "👑 فني معتمد VIP",
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.Black
-                                    )
-                                }
-                            } else if (isVerified) {
-                                Surface(
-                                    color = Color(0xFF10B981),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text(
-                                        "موثق ومعتمد ✓",
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                }
+                            val isDiamond = isDiamondCrownTier(provider.rating, providerRatings.size, provider.isVip)
+                            if (isDiamond || provider.isVip || isVerified) {
+                                HolographicTrustSeal(
+                                    isDiamondCrown = isDiamond,
+                                    isVip = provider.isVip,
+                                    isVerified = isVerified
+                                )
                             } else {
                                 Spacer(modifier = Modifier.width(1.dp))
                             }
@@ -615,6 +596,9 @@ private fun AddReviewForm(
 ) {
     val context = LocalContext.current
     var ratingStars by remember { mutableStateOf(5) }
+    var honestyStars by remember { mutableStateOf(5) }
+    var speedStars by remember { mutableStateOf(5) }
+    var qualityStars by remember { mutableStateOf(5) }
     var commentText by remember { mutableStateOf("") }
     var isSending by remember { mutableStateOf(false) }
 
@@ -624,15 +608,42 @@ private fun AddReviewForm(
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
     ) {
         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("تقييمك لمقدم الخدمة:", fontSize = 11.5.sp, color = Color.White, fontWeight = FontWeight.Bold)
+            Text("تقييمك العام لمقدم الخدمة:", fontSize = 11.5.sp, color = Color.White, fontWeight = FontWeight.Bold)
 
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 (1..5).forEach { star ->
                     IconButton(
                         onClick = { ratingStars = star },
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(32.dp)
                     ) {
                         Text(if (star <= ratingStars) "⭐" else "☆", fontSize = 16.sp)
+                    }
+                }
+            }
+
+            // Multi-criterion Yemen Trust Breakdown
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(
+                    Triple("🤝 الأمانة والصدق", honestyStars) { v: Int -> honestyStars = v },
+                    Triple("⚡ سرعة الإنجاز", speedStars) { v: Int -> speedStars = v },
+                    Triple("🛠️ جودة وإتقان العمل", qualityStars) { v: Int -> qualityStars = v }
+                ).forEach { (label, score, onPick) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(label, fontSize = 10.5.sp, color = Color(0xFFCBD5E1))
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            (1..5).forEach { s ->
+                                Text(
+                                    text = if (s <= score) "★" else "☆",
+                                    fontSize = 14.sp,
+                                    color = if (s <= score) Color(0xFFFBBF24) else Color.Gray,
+                                    modifier = Modifier.clickable { onPick(s) }.padding(horizontal = 3.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -658,22 +669,27 @@ private fun AddReviewForm(
                         return@Button
                     }
                     isSending = true
+                    val compositeAvg = ((ratingStars + honestyStars + speedStars + qualityStars) / 4.0f)
                     val r = RatingEntity(
                         id = "rev_" + System.currentTimeMillis(),
                         targetId = providerId,
                         targetType = "PROVIDER",
-                        rating = ratingStars.toFloat(),
+                        rating = compositeAvg,
+                        qualityRating = qualityStars.toFloat(),
+                        speedRating = speedStars.toFloat(),
+                        professionalismRating = honestyStars.toFloat(),
                         comment = commentText.trim(),
                         userName = "عميل تطبيق دليل اليمن",
                         timestamp = System.currentTimeMillis()
                     )
+                    com.serviseyem.utils.HapticFeedbackHelper.success(context)
                     viewModel.addRating(r)
-                    Toast.makeText(context, "✅ شكرًا لك! تم إرسال تقييمك بنجاح.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "✅ شكرًا لك! تم إرسال تقييم الثقة بنجاح.", Toast.LENGTH_SHORT).show()
                     isSending = false
                     onSubmitted()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 enabled = !isSending,
                 shape = RoundedCornerShape(8.dp)
             ) {

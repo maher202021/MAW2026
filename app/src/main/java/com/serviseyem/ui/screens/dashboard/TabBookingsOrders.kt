@@ -54,13 +54,18 @@ fun TabBookingsOrders(
             Text(text = "📅 قائمة الحجوزات والطلبات (${filteredBookings.size})", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
         }
 
+        val tabContext = androidx.compose.ui.platform.LocalContext.current
+
         // Filter chips
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val filters = listOf("ALL" to "الكل", "PENDING" to "جديدة ⏳", "ACTIVE" to "حالية 📋", "COMPLETED" to "مكتملة 🏁")
             filters.forEach { (key, label) ->
                 FilterChip(
                     selected = selectedFilter == key,
-                    onClick = { selectedFilter = key },
+                    onClick = {
+                        com.serviseyem.utils.HapticFeedbackHelper.tick(tabContext)
+                        selectedFilter = key
+                    },
                     label = { Text(label, fontSize = 11.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = themeColors.accent,
@@ -93,10 +98,22 @@ fun TabBookingsOrders(
                         status = booking.status,
                         rejectionReason = booking.rejectionReason,
                         themeColors = themeColors,
-                        onAcceptClick = { onAcceptBooking(booking.id) },
-                        onRejectClick = { reason -> onRejectBooking(booking.id, reason) },
-                        onStartProgressClick = { onStartProgress(booking.id) },
-                        onCompleteClick = { onCompleteBooking(booking.id) },
+                        onAcceptClick = {
+                            com.serviseyem.utils.HapticFeedbackHelper.success(tabContext)
+                            onAcceptBooking(booking.id)
+                        },
+                        onRejectClick = { reason ->
+                            com.serviseyem.utils.HapticFeedbackHelper.warning(tabContext)
+                            onRejectBooking(booking.id, reason)
+                        },
+                        onStartProgressClick = {
+                            com.serviseyem.utils.HapticFeedbackHelper.tick(tabContext)
+                            onStartProgress(booking.id)
+                        },
+                        onCompleteClick = {
+                            com.serviseyem.utils.HapticFeedbackHelper.success(tabContext)
+                            onCompleteBooking(booking.id)
+                        },
                         onChatClick = { onChatWithClient(booking.clientId.ifBlank { booking.customerPhone }) },
                         onUpdateOrderStatus = onUpdateOrderStatus?.let { func -> { status -> func(booking.id, status) } }
                     )

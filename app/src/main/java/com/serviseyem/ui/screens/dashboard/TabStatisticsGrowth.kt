@@ -44,15 +44,39 @@ fun TabStatisticsGrowth(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = themeColors.surface),
             shape = RoundedCornerShape(14.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
+            border = androidx.compose.foundation.BorderStroke(1.dp, themeColors.border)
         ) {
+            val totalOps = (stats.activeBookingsCount + stats.completedBookingsCount).coerceAtLeast(1)
+            val completionRatio = (stats.completedBookingsCount.toFloat() / totalOps.toFloat()).coerceIn(0f, 1f)
+            val usdEstimate = stats.totalRevenueYer / 530.0
+            val sarEstimate = stats.totalRevenueYer / 140.0
+
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(text = "💰 الإيرادات التقديرية", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
-                Text(text = "${stats.totalRevenueYer} ريال يمني", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(text = "يتم احتساب الإيرادات التقديرية بناءً على الطلبات المكتملة بنجاح.", fontSize = 11.sp, color = themeColors.textSecondary)
+                Text(text = "💰 نبض الإيرادات متعدد العملات", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
+                Text(text = "${stats.totalRevenueYer} ريال يمني", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
+                Text(
+                    text = String.format(java.util.Locale.US, "≈ $%.1f USD  |  ≈ %.1f SAR (تقديري)", usdEstimate, sarEstimate),
+                    fontSize = 11.5.sp,
+                    color = Color(0xFF10B981),
+                    fontWeight = FontWeight.SemiBold
+                )
+                HorizontalDivider(color = themeColors.border.copy(alpha = 0.5f))
+                Text(
+                    text = "⚡ مؤشر كفاءة الإنجاز: ${(completionRatio * 100).toInt()}%",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = themeColors.textPrimary
+                )
+                LinearProgressIndicator(
+                    progress = { completionRatio },
+                    color = Color(0xFF10B981),
+                    trackColor = themeColors.background,
+                    modifier = Modifier.fillMaxWidth().height(7.dp)
+                )
+                Text(text = "يتم تحديث النبض المباشر تلقائياً مع كل طلب مكتمل وتقييم موثق.", fontSize = 11.sp, color = themeColors.textSecondary)
             }
         }
     }

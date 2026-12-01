@@ -76,6 +76,18 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <receiver
+            android:name="com.serviseyem.widget.YemenServicesWidgetProvider"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/yemen_services_widget_info" />
+        </receiver>
+
     </application>
 
 </manifest>

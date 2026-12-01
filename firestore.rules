@@ -218,6 +218,26 @@ service cloud.firestore {
       allow read, create, update: if true;
       allow delete: if isStaff() || isTestDocId(d);
     }
+    match /micro_gigs/{d} {
+      allow read, create, update: if true;
+      allow delete: if isStaff() || isTestDocId(d);
+    }
+    match /travel_routes/{d} {
+      allow read, create, update: if true;
+      allow delete: if isStaff() || isTestDocId(d);
+    }
+    match /energy_stations/{d} {
+      allow read, create, update: if true;
+      allow delete: if isStaff() || isTestDocId(d);
+    }
+    match /suspended_gifts/{d} {
+      allow read, create, update: if true;
+      allow delete: if isStaff() || isTestDocId(d);
+    }
+    match /service_scouts/{d} {
+      allow read, create, update: if true;
+      allow delete: if isStaff() || isTestDocId(d);
+    }
     match /orders/{orderId} {
       allow read, create, update: if true;
       allow delete: if isStaff() || isTestDocId(orderId);

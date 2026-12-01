@@ -224,7 +224,7 @@ object BookingExportHelper {
                 yPos += 22f
             }
 
-            // Official Verification Stamp Box
+            // Official Verification Stamp Box with QR Code
             yPos += 20f
             val stampBoxPaint = Paint().apply {
                 color = Color.rgb(236, 253, 245)
@@ -235,16 +235,26 @@ object BookingExportHelper {
                 style = Paint.Style.STROKE
                 strokeWidth = 1.5f
             }
-            canvas.drawRoundRect(40f, yPos, 555f, yPos + 65f, 12f, 12f, stampBoxPaint)
-            canvas.drawRoundRect(40f, yPos, 555f, yPos + 65f, 12f, 12f, stampBorderPaint)
+            canvas.drawRoundRect(40f, yPos, 555f, yPos + 100f, 12f, 12f, stampBoxPaint)
+            canvas.drawRoundRect(40f, yPos, 555f, yPos + 100f, 12f, 12f, stampBorderPaint)
 
             val stampTextPaint = Paint().apply {
                 color = Color.rgb(6, 95, 70)
                 textSize = 12f
                 isFakeBoldText = true
             }
-            canvas.drawText("✓ سند رسمي موثق ومحمٍ رقمياً عبر منصة دليل خدمات اليمن", 55f, yPos + 28f, stampTextPaint)
-            canvas.drawText("يرجى إبراز هذا السند أو رمز التحقق لمقدم الخدمة عند إتمام الزيارة.", 55f, yPos + 48f, Paint().apply { color = Color.rgb(4, 120, 87); textSize = 10f })
+            canvas.drawText("✓ سند رسمي موثق ومحمٍ رقمياً عبر منصة دليل خدمات اليمن", 55f, yPos + 30f, stampTextPaint)
+            canvas.drawText("يرجى إبراز هذا السند أو مسح رمز QR للتحقق الفوري.", 55f, yPos + 50f, Paint().apply { color = Color.rgb(4, 120, 87); textSize = 10f })
+            canvas.drawText("رمز السند الرقمي: YS-INV-$code", 55f, yPos + 72f, Paint().apply { color = Color.rgb(15, 23, 42); textSize = 9.5f })
+
+            val qrPayload = "YS|INV|$code|${booking.price}|${booking.currency.ifBlank { "YER" }}|${booking.status}"
+            QrMatrixEncoder.drawQrOnPdfCanvas(
+                canvas = canvas,
+                payload = qrPayload,
+                left = 455f,
+                top = yPos + 8f,
+                sizePx = 84f
+            )
 
             document.finishPage(page)
             val outputStream = FileOutputStream(file)
@@ -263,6 +273,109 @@ object BookingExportHelper {
         val result = exportSingleBookingInvoicePdf(context, booking)
         result.onSuccess { file ->
             shareExportedFile(context, file, "سند حجز رسمي #${booking.bookingCode.ifBlank { booking.id }}")
+        }
+    }
+
+    /**
+     * 💳 تصدير سند مالي / إيصال محفظة رسمي بصيغة PDF مع رمز QR للتحقق
+     */
+    fun exportWalletTransactionPdf(
+        context: Context,
+        tx: com.serviseyem.data.models.Transaction
+    ): Result<File> {
+        return try {
+            val exportDir = File(context.cacheDir, "exports")
+            if (!exportDir.exists()) exportDir.mkdirs()
+
+            val code = tx.id.ifBlank { "TXN" }
+            val file = File(exportDir, "WalletReceipt_${code}.pdf")
+
+            val document = PdfDocument()
+            val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
+            val page = document.startPage(pageInfo)
+            val canvas = page.canvas
+
+            val titlePaint = Paint().apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 20f
+                isFakeBoldText = true
+            }
+            val subPaint = Paint().apply {
+                color = Color.rgb(2, 132, 199)
+                textSize = 13f
+                isFakeBoldText = true
+            }
+            val labelPaint = Paint().apply {
+                color = Color.rgb(71, 85, 105)
+                textSize = 11f
+                isFakeBoldText = true
+            }
+            val valuePaint = Paint().apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 12f
+            }
+            val borderPaint = Paint().apply {
+                color = Color.rgb(203, 213, 225)
+                style = Paint.Style.STROKE
+                strokeWidth = 1.5f
+            }
+            val headerBgPaint = Paint().apply {
+                color = Color.rgb(241, 245, 249)
+                style = Paint.Style.FILL
+            }
+
+            canvas.drawRect(35f, 35f, 560f, 105f, headerBgPaint)
+            canvas.drawRect(35f, 35f, 560f, 105f, borderPaint)
+            canvas.drawText("دليل خدمات اليمن - إيصال معاملة مالية رسمي 💳", 50f, 65f, titlePaint)
+            canvas.drawText("المحفظة الرقمية متعددة العملات (YER / USD / SAR)", 50f, 88f, subPaint)
+
+            var yPos = 135f
+            val dateStr = DateFormatter.formatDateTime(tx.timestamp)
+            canvas.drawText("رقم العملية: $code", 40f, yPos, labelPaint)
+            canvas.drawText("التاريخ: $dateStr", 350f, yPos, labelPaint)
+            yPos += 20f
+            canvas.drawLine(35f, yPos, 560f, yPos, borderPaint)
+
+            yPos += 30f
+            val rows = listOf(
+                "نوع العملية" to tx.type,
+                "المبلغ" to "${tx.amount} ${tx.currency}",
+                "الرصيد بعد العملية" to "${tx.balanceAfter} ${tx.currency}",
+                "وسيلة الدفع" to tx.paymentMethod,
+                "البيان / الملاحظة" to tx.note.ifBlank { "معاملة محفظة إلكترونية" },
+                "حالة العملية" to tx.status,
+                "رقم المرجع" to tx.referenceNumber.ifBlank { code }
+            )
+            rows.forEach { (k, v) ->
+                canvas.drawText(k, 50f, yPos, labelPaint)
+                canvas.drawText(v, 220f, yPos, valuePaint)
+                yPos += 14f
+                canvas.drawLine(45f, yPos, 550f, yPos, Paint().apply { color = Color.rgb(241, 245, 249); strokeWidth = 1f })
+                yPos += 22f
+            }
+
+            yPos += 20f
+            val qrPayload = "YS|TX|$code|${tx.amount}|${tx.currency}|${tx.status}"
+            QrMatrixEncoder.drawQrOnPdfCanvas(canvas, qrPayload, 455f, yPos, 90f)
+            canvas.drawText("✓ إيصال إلكتروني موثق بالختم الرقمي ورمز QR", 50f, yPos + 34f, subPaint)
+            canvas.drawText("معرّف المحفظة: ${tx.walletId}", 50f, yPos + 56f, labelPaint)
+
+            document.finishPage(page)
+            FileOutputStream(file).use { out ->
+                document.writeTo(out)
+                out.flush()
+            }
+            document.close()
+
+            Result.success(file)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun shareWalletTransactionReceipt(context: Context, tx: com.serviseyem.data.models.Transaction) {
+        exportWalletTransactionPdf(context, tx).onSuccess { file ->
+            shareExportedFile(context, file, "إيصال معاملة مالية #${tx.id}")
         }
     }
 

@@ -250,19 +250,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
-        var keepSplashOnScreen = true
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            keepSplashOnScreen = false
-        }, 350)
-        splashScreen.setKeepOnScreenCondition { keepSplashOnScreen }
+        splashScreen.setKeepOnScreenCondition { false }
         super.onCreate(savedInstanceState)
         pendingNavigationIntent.value = intent
-
-        try {
-            VoiceManager.init(this)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
 
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.dark(
@@ -283,6 +273,8 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(Unit) {
                 try {
+                    initializeAdminVaultIfNeeded()
+                    viewModel.loadUserThemeOverride(context)
                     viewModel.initializeUserIdentity(context)
                 } catch (e: Exception) {
                     e.printStackTrace()
@@ -308,6 +300,12 @@ class MainActivity : ComponentActivity() {
                         networkCallback = newCb
                         cm.registerNetworkCallback(request, newCb)
                     }
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+                try {
+                    kotlinx.coroutines.delay(500)
+                    VoiceManager.init(context.applicationContext)
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
@@ -341,8 +339,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            val colors = remember(settingsState) {
-                resolveThemePalette(settingsState)
+            val userThemeOverride by viewModel.userThemeOverride.collectAsState()
+            val rawColors = remember(settingsState, userThemeOverride) {
+                resolveThemePalette(settingsState, userThemeOverride)
+            }
+            val colors = com.serviseyem.ui.theme.rememberAnimatedThemePalette(rawColors)
+            val isLightPalette = !colors.isDark
+            LaunchedEffect(isLightPalette) {
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = isLightPalette
+                    isAppearanceLightNavigationBars = isLightPalette
+                }
             }
 
             val isInitialized by viewModel.isInitialized.collectAsState()
@@ -430,6 +437,11 @@ class MainActivity : ComponentActivity() {
                         }
 
                         Box(modifier = Modifier.fillMaxSize()) {
+                            LivingSkyAtmosphere(
+                                cityName = viewModel.filterCityId.collectAsState().value.orEmpty().ifBlank { "صنعاء" },
+                                themeColors = colors,
+                                modifier = Modifier.fillMaxSize()
+                            )
                             AppNavigator(
                                 viewModel = viewModel,
                                 themeColors = colors,
@@ -458,13 +470,9 @@ class MainActivity : ComponentActivity() {
      * 🔐 تهيئة Vault المالك والأدمن بشكل آمن عند التشغيل
      */
     private fun initializeAdminVaultIfNeeded() {
-        if (com.serviseyem.utils.SecureAdminStorage.isVaultInitialized(this)) return
-        
-        lifecycleScope.launch {
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                // ملاحظة: التهيئة الكاملة تتم عند أول تسجيل دخول ناجح للمالك أو الأدمن
-                // أو يمكن مزامنتها عبر Cloud Function في بيئة الإنتاج
-                android.util.Log.d("MainActivity", "Admin Vault not initialized yet. It will be synced on first login.")
+                com.serviseyem.utils.SecureAdminStorage.ensureDefaultCredentialsIfMissing(this@MainActivity)
             } catch (e: Exception) {
                 android.util.Log.e("MainActivity", "Vault init error: ${e.message}")
             }

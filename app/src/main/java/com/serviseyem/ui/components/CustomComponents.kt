@@ -51,10 +51,11 @@ fun Luxury3DNavIcon(
     iconSizeDp: Int = 18,
     iconStyle: String = "GOLDEN_3D",
     forceWhiteText: Boolean = false,
+    themeColors: VisualThemePalette = resolveThemePalette(com.serviseyem.data.AdminSettingsEntity()),
     onClick: () -> Unit
 ) {
-    val actualSize = iconSizeDp.coerceIn(22, 34).toFloat()
-    val sizeDp = actualSize.dp
+    val actualSize = iconSizeDp.coerceIn(28, 38)
+    val orbSize = actualSize.dp
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -66,43 +67,43 @@ fun Luxury3DNavIcon(
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (isSelected) {
-                Box(
-                    modifier = Modifier
-                        .size(sizeDp + 6.dp)
-                        .background(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    Color(0xFFF59E0B).copy(alpha = 0.45f),
-                                    Color.Transparent
-                                )
-                            ),
-                            shape = CircleShape
-                        )
-                )
-            }
-
-            Surface(
-                shape = CircleShape,
-                color = if (isSelected) Color(0xFF0284C7) else Color(0xFF1E293B),
-                border = BorderStroke(
-                    width = if (isSelected) 1.5.dp else 1.dp,
-                    color = if (isSelected) Color(0xFFFFC93C) else Color(0xFF334155)
-                ),
-                shadowElevation = if (isSelected) 4.dp else 2.dp,
-                modifier = Modifier.size(sizeDp + 4.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                    if (vectorIcon != null && (iconStyle == "MINIMAL" || forceWhiteText)) {
+                com.serviseyem.ui.theme.GemSurface3D(
+                    size = orbSize + 4.dp,
+                    shapeRadius = (actualSize / 2 + 2).dp,
+                    themeColors = themeColors
+                ) {
+                    if (vectorIcon != null) {
                         Icon(
                             imageVector = vectorIcon,
                             contentDescription = label,
-                            tint = if (isSelected) Color(0xFFFFC93C) else Color.White,
-                            modifier = Modifier.size(20.dp)
+                            tint = themeColors.onPrimary,
+                            modifier = Modifier.size(18.dp)
                         )
                     } else {
                         Text(
                             text = emojiIcon,
-                            fontSize = 17.sp,
+                            fontSize = 16.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                com.serviseyem.ui.theme.OrbSurface3D(
+                    size = orbSize + 4.dp,
+                    shapeRadius = (actualSize / 2 + 2).dp,
+                    themeColors = themeColors
+                ) {
+                    if (vectorIcon != null) {
+                        Icon(
+                            imageVector = vectorIcon,
+                            contentDescription = label,
+                            tint = if (themeColors.isDark) themeColors.primary else themeColors.primaryDark,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Text(
+                            text = emojiIcon,
+                            fontSize = 16.sp,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -135,13 +136,12 @@ fun Luxury3DNavIcon(
         Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = label,
-            fontSize = 11.sp,
-            lineHeight = 17.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Clip,
-            softWrap = true,
-            color = if (isSelected) Color(0xFFFFC93C) else Color(0xFFC9D2E0),
-            fontWeight = FontWeight.Bold,
+            fontSize = 10.5.sp,
+            lineHeight = 15.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = if (isSelected) themeColors.primary else themeColors.textSecondary,
+            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
             textAlign = TextAlign.Center
         )
     }

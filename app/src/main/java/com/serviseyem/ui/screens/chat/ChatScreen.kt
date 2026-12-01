@@ -507,7 +507,17 @@ fun ChatScreen(
                     )
                 }
 
-                // 🧠 Smart Quick Reply Suggestions (اقتراحات الردود الذكية فوق شريط الإدخال)
+                // 🧠 Smart Quick Reply Suggestions + Yemeni Dialect Chips
+                var selectedDialect by remember { mutableStateOf("ذكي") }
+                val dialectPhrases = remember(selectedDialect) {
+                    when (selectedDialect) {
+                        "صنعاني" -> listOf("حياك الله يا غالي، أبشر!", "قده جاهز ولا عاده؟", "كم تشتي سعر نهائي؟", "الله يحفظك، وصلت بالسلامة")
+                        "عدني" -> listOf("يا هلا ومرحبا، تمام باقيلك شوية", "ايش الأخبار؟ متى الموعد؟", "تسلم يا طيب، ما قصرت", "المكان قريب واضح")
+                        "تعزي" -> listOf("أهلاً وسهلاً بك، تحت أمرك", "هل السعر شامل التوصيل؟", "تمام، نتواصل عند الوصول", "بارك الله فيك")
+                        "حضرمي" -> listOf("حياكم الله، تم بالتمام", "بكم الحسبة من فضلك؟", "بارك الله في رزقكم", "عساكم على القوة")
+                        else -> emptyList()
+                    }
+                }
                 val lastMsg = messages.lastOrNull()
                 val isLastMsgMine = lastMsg?.senderId == effectiveUserId
                 val smartSuggestions = remember(lastMsg?.id, lastMsg?.message, isLastMsgMine) {
@@ -517,36 +527,64 @@ fun ChatScreen(
                         relatedEntityType = activeChannel?.relatedEntityType ?: relatedEntityType
                     )
                 }
+                val activeQuickChips = if (selectedDialect == "ذكي") smartSuggestions else dialectPhrases
 
-                if (smartSuggestions.isNotEmpty() && !isTypingOther && editingMessage == null) {
+                if (!isTypingOther && editingMessage == null) {
                     LazyRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        items(smartSuggestions) { suggestion ->
+                        items(listOf("ذكي", "صنعاني", "عدني", "تعزي", "حضرمي")) { dialect ->
+                            val isSelected = selectedDialect == dialect
                             Surface(
-                                color = Color(0xFF1E293B),
-                                shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.35f)),
-                                shadowElevation = 1.dp,
-                                modifier = Modifier.clickable {
-                                    chatViewModel.sendMessage(
-                                        senderId = effectiveUserId,
-                                        senderName = effectiveUserName,
-                                        text = suggestion,
-                                        mediaType = MediaType.TEXT
-                                    )
-                                }
+                                color = if (isSelected) themeColors.accent else Color(0xFF0F172A),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, if (isSelected) themeColors.accent else Color(0xFF334155)),
+                                modifier = Modifier.clickable { selectedDialect = dialect }
                             ) {
                                 Text(
-                                    text = suggestion,
-                                    color = Color(0xFFF1F5F9),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    text = if (dialect == "ذكي") "✨ ردود ذكية" else "🇾🇪 $dialect",
+                                    color = if (isSelected) Color.Black else Color(0xFFCBD5E1),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                 )
+                            }
+                        }
+                    }
+                    if (activeQuickChips.isNotEmpty()) {
+                        LazyRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(activeQuickChips) { suggestion ->
+                                Surface(
+                                    color = Color(0xFF1E293B),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.35f)),
+                                    shadowElevation = 1.dp,
+                                    modifier = Modifier.clickable {
+                                        com.serviseyem.utils.HapticFeedbackHelper.tick(context)
+                                        chatViewModel.sendMessage(
+                                            senderId = effectiveUserId,
+                                            senderName = effectiveUserName,
+                                            text = suggestion,
+                                            mediaType = MediaType.TEXT
+                                        )
+                                    }
+                                ) {
+                                    Text(
+                                        text = suggestion,
+                                        color = Color(0xFFF1F5F9),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
                             }
                         }
                     }

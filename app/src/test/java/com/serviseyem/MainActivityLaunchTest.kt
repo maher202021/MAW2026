@@ -1,22 +1,34 @@
 package com.serviseyem
 
-import androidx.test.core.app.ActivityScenario
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import org.junit.Assert.assertNotNull
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.junit.Assert.assertNotNull
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class MainActivityLaunchTest {
 
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
     @Test
     fun testMainActivityLaunchesWithoutCrash() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                assertNotNull(activity)
-            }
+        composeRule.mainClock.autoAdvance = false
+        composeRule.mainClock.advanceTimeByFrame()
+
+        composeRule.activityRule.scenario.onActivity { activity ->
+            assertNotNull(activity)
         }
+        composeRule.onNodeWithTag("yemen_splash_screen").assertIsDisplayed()
+
+        // Advance past YemenSplashScreen auto-dismiss (2200ms + 400ms fadeOut)
+        composeRule.mainClock.advanceTimeBy(3000L)
+        composeRule.mainClock.advanceTimeByFrame()
     }
 }

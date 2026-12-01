@@ -20,8 +20,8 @@ android {
     applicationId = "com.serviseyem"
     minSdk = 26
     targetSdk = 35
-    versionCode = 5
-    versionName = "1.2.0"
+    versionCode = 7
+    versionName = "1.2.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("String", "SIGNATURE_HASH", "\"\"")

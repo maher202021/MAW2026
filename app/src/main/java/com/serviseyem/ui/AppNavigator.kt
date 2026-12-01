@@ -59,6 +59,8 @@ fun AppNavigator(
     val selectedCategory by viewModel.selectedCategoryId.collectAsState()
     val requestOffers by viewModel.requestOffers.collectAsState()
 
+    val isImeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+
     if (settingsState.isMaintenanceActive && adminRole == "GUEST") {
         MaintenanceSplashView(settingsState = settingsState, themeColors = themeColors, viewModel = viewModel)
         return
@@ -81,7 +83,7 @@ fun AppNavigator(
             }
         },
         bottomBar = {
-            if (ScreenRoutes.showBottomBar(currentScreen, adminRole)) {
+            if (!isImeVisible && ScreenRoutes.showBottomBar(currentScreen, adminRole)) {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Box(modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp)) {
                         AppFooterBar(
@@ -612,9 +614,16 @@ fun AppNavigator(
                         onBackClick = { viewModel.navigateToScreen(AppScreens.USER_BROWSE) }
                     )
                 }
+                AppScreens.COMMUNITY_HUB -> {
+                    com.serviseyem.ui.screens.community.CommunityHubScreen(
+                        viewModel = viewModel,
+                        themeColors = themeColors,
+                        onBackClick = { viewModel.navigateToScreen(AppScreens.USER_BROWSE) }
+                    )
+                }
                 else -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("الشاشة المعروضة: $currentScreen", color = Color.White, fontSize = 14.sp)
+                        Text("الشاشة المعروضة: $currentScreen", color = themeColors.textPrimary, fontSize = 14.sp)
                     }
                 }
             }
@@ -630,7 +639,7 @@ fun AppNavigator(
                 )
             }
 
-            if (currentScreen == AppScreens.USER_BROWSE || currentScreen == AppScreens.HOME || currentScreen == AppScreens.FAVORITES_VIEW) {
+            if (!isImeVisible && (currentScreen == AppScreens.USER_BROWSE || currentScreen == AppScreens.HOME || currentScreen == AppScreens.FAVORITES_VIEW)) {
                 FloatingIconsOverlay(
                     settings = settingsState,
                     themeColors = themeColors,

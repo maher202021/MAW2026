@@ -189,9 +189,9 @@ internal fun LazyListScope.adminSecurityAndSystemSections(
                                 .background(if (isSel) themeColors.accent else themeColors.surface)
                                 .clickable { state.adminPasswordSubTab = pt.first }
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
-                                .border(1.dp, if (isSel) Color.White else Color.Gray.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+                                .border(1.dp, if (isSel) themeColors.primaryLight else themeColors.border, RoundedCornerShape(14.dp))
                         ) {
-                            Text("${pt.second} (${pt.third})", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isSel) Color.Black else Color.White)
+                            Text("${pt.second} (${pt.third})", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isSel) themeColors.onPrimary else themeColors.textPrimary)
                         }
                     }
                 }
@@ -206,7 +206,7 @@ internal fun LazyListScope.adminSecurityAndSystemSections(
                                 modifier = Modifier.fillMaxWidth().padding(8.dp)
                             ) {
                                 Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                                    Text("لا توجد طلبات استعادة كلمة مرور واردة حالياً ✅", color = Color.LightGray, fontSize = 12.sp)
+                                    Text("لا توجد طلبات استعادة كلمة مرور واردة حالياً ✅", color = themeColors.textSecondary, fontSize = 12.sp)
                                 }
                             }
                         }

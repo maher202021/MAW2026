@@ -172,21 +172,49 @@ fun loadCardSettings() {
         }
     }
 
-fun updateTheme(themeId: String) {
-        val updated = _settings.value.copy(activeThemeId = themeId)
-        _settings.value = updated
-        db.collection("settings").document("main_settings").get().addOnSuccessListener { snapshot ->
-            val s = try {
-                snapshot.toObject(AdminSettingsEntity::class.java)
-            } catch (e: Exception) {
-                android.util.Log.e("SettingsViewModel", "Error parsing main_settings", e)
-                null
-            } ?: AdminSettingsEntity()
-            db.collection("settings").document("main_settings").set(s.copy(activeThemeId = themeId), com.google.firebase.firestore.SetOptions.merge())
-        }.addOnFailureListener {
-            db.collection("settings").document("main_settings").set(updated, com.google.firebase.firestore.SetOptions.merge())
+    fun publishTheme(themeId: String, forceAllUsers: Boolean = _settings.value.forceAdminTheme) {
+        val current = _settings.value
+        val previous = if (current.activeThemeId.isNotBlank() && current.activeThemeId != themeId) {
+            current.activeThemeId
+        } else {
+            current.previousThemeId.ifBlank { "EMERALD_YEMEN" }
         }
-        mainViewModel.triggerNotification("🎨 تم تغيير مظهر التطبيق ومزامنته سحابياً إلى $themeId")
+        val updated = current.copy(
+            activeThemeId = themeId,
+            previousThemeId = previous,
+            forceAdminTheme = forceAllUsers,
+            themeVersion = current.themeVersion + 1
+        )
+        _settings.value = updated
+        db.collection("settings").document("main_settings")
+            .set(updated, com.google.firebase.firestore.SetOptions.merge())
+            .addOnSuccessListener {
+                try {
+                    val auditEntry = hashMapOf(
+                        "action" to "PUBLISH_THEME",
+                        "themeId" to themeId,
+                        "previousThemeId" to previous,
+                        "forceAdminTheme" to forceAllUsers,
+                        "themeVersion" to updated.themeVersion,
+                        "timestamp" to System.currentTimeMillis()
+                    )
+                    db.collection("audit_logs").document().set(auditEntry)
+                } catch (_: Exception) {}
+                mainViewModel.triggerNotification("🎨 تم اعتماد ونشر ثيم $themeId ومزامنته سحابياً بنجاح")
+            }
+            .addOnFailureListener {
+                mainViewModel.triggerNotification("⚠️ تم تطبيق ثيم $themeId محلياً (سيتم المزامنة عند توفر الشبكة)")
+            }
+    }
+
+    fun revertToPreviousTheme() {
+        val current = _settings.value
+        val target = current.previousThemeId.ifBlank { "EMERALD_YEMEN" }
+        publishTheme(target, current.forceAdminTheme)
+    }
+
+    fun updateTheme(themeId: String) {
+        publishTheme(themeId, _settings.value.forceAdminTheme)
     }
 
 fun saveCustomSettingsState(newSettings: AdminSettingsEntity) {
