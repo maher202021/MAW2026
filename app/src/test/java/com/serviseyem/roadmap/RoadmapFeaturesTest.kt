@@ -112,28 +112,34 @@ class RoadmapFeaturesTest {
     }
 
     @Test
-    fun `resolveThemePalette supports 6 built-in themes and royal blue default`() {
-        val defaultSettings = AdminSettingsEntity() // defaults to royal_blue
+    fun `resolveThemePalette supports built-in themes and EMERALD_YEMEN default`() {
+        val defaultSettings = AdminSettingsEntity() // defaults to EMERALD_YEMEN
         val defaultPalette = resolveThemePalette(defaultSettings)
-        assertEquals("royal_blue", defaultPalette.activeId)
-        assertEquals(Color(0xFF3A6BFF), defaultPalette.primary)
-        assertEquals(Color(0xFFF6F7FB), defaultPalette.background)
-        assertFalse(defaultPalette.isDark)
+        assertEquals("EMERALD_YEMEN", defaultPalette.activeId)
+        assertEquals(Color(0xFF10B981), defaultPalette.primary)
+        assertEquals(Color(0xFF071A14), defaultPalette.background)
+        assertTrue(defaultPalette.isDark)
+
+        val royalBlue = resolveThemePalette(defaultSettings, "royal_blue")
+        assertEquals("royal_blue", royalBlue.activeId)
+        assertEquals(Color(0xFF3A6BFF), royalBlue.primary)
+        assertEquals(Color(0xFF090E21), royalBlue.background)
+        assertTrue(royalBlue.isDark)
 
         val goldBlack = resolveThemePalette(defaultSettings, "gold_black")
         assertEquals("gold_black", goldBlack.activeId)
         assertEquals(Color(0xFFE8B84B), goldBlack.primary)
-        assertEquals(Color(0xFF0D0F14), goldBlack.background)
-        assertEquals(Color(0xFFF5EFE0), goldBlack.textPrimary)
+        assertEquals(Color(0xFF0B0C10), goldBlack.background)
+        assertEquals(Color(0xFFFFFBEB), goldBlack.textPrimary)
         assertTrue(goldBlack.isDark)
 
         val emerald = resolveThemePalette(defaultSettings, "emerald")
-        assertEquals("emerald", emerald.activeId)
-        assertEquals(Color(0xFF10A37F), emerald.primary)
+        assertEquals("EMERALD_YEMEN", emerald.activeId)
+        assertEquals(Color(0xFF10B981), emerald.primary)
 
         val purple = resolveThemePalette(defaultSettings, "royal_purple")
         assertEquals("royal_purple", purple.activeId)
-        assertEquals(Color(0xFF8B5CF6), purple.primary)
+        assertEquals(Color(0xFF9333EA), purple.primary)
 
         val ocean = resolveThemePalette(defaultSettings, "ocean")
         assertEquals("ocean", ocean.activeId)
@@ -141,11 +147,11 @@ class RoadmapFeaturesTest {
 
         val rose = resolveThemePalette(defaultSettings, "rose_gold")
         assertEquals("rose_gold", rose.activeId)
-        assertEquals(Color(0xFFE86A8A), rose.primary)
+        assertEquals(Color(0xFFF43F5E), rose.primary)
 
         val legacyEmerald = resolveThemePalette(defaultSettings, "EMERALD_YEMEN")
         assertEquals("EMERALD_YEMEN", legacyEmerald.activeId)
-        assertEquals(Color(0xFF0A0F0D), legacyEmerald.background)
+        assertEquals(Color(0xFF071A14), legacyEmerald.background)
         assertTrue(legacyEmerald.isDark)
 
         val amoled = resolveThemePalette(defaultSettings, "AMOLED_BLACK")

@@ -11,7 +11,7 @@ data class AdminSettingsEntity(
     val footerMessage: String = "777644",
     val footerBgColorHex: String = "#115E59",
     val footerItemsOrder: String = "INFO,BOOKINGS,TEXT,LANG,ADMIN",
-    val activeThemeId: String = "royal_blue",
+    val activeThemeId: String = "EMERALD_YEMEN",
     val previousThemeId: String = "EMERALD_YEMEN",
     val forceAdminTheme: Boolean = false,
     val themeVersion: Long = 1L,

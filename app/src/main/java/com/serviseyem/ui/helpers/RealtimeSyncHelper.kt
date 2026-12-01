@@ -110,22 +110,11 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                 try {
                     snapshot.toObject(AdminSettingsEntity::class.java)?.let { raw ->
                         val rawTheme = raw.activeThemeId.trim()
-                        val isLegacyUnmigrated = rawTheme.isBlank() || (
-                            (rawTheme.equals("EMERALD_YEMEN", ignoreCase = true) ||
-                                rawTheme.equals("ELITE_EMERALD", ignoreCase = true) ||
-                                rawTheme.equals("YEMEN_RED", ignoreCase = true)) &&
-                                raw.previousThemeId.isBlank() &&
-                                !raw.forceAdminTheme
-                            )
-                        val normalized = if (isLegacyUnmigrated) {
-                            raw.copy(
-                                ownerPassword = "",
-                                activeThemeId = "royal_blue",
-                                previousThemeId = rawTheme.ifBlank { "EMERALD_YEMEN" }
-                            )
-                        } else {
-                            raw.copy(ownerPassword = "")
-                        }
+                        val effectiveTheme = rawTheme.ifBlank { "EMERALD_YEMEN" }
+                        val normalized = raw.copy(
+                            ownerPassword = "",
+                            activeThemeId = effectiveTheme
+                        )
                         appState._settings.value = normalized
                         appState._maxKmRadius.value = normalized.maxSearchRadiusKm
                     }

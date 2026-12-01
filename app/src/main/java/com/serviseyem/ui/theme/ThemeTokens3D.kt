@@ -721,7 +721,7 @@ fun QuickThemePickerDialog(
                                 color = themeColors.textPrimary
                             )
                             Text(
-                                text = "اختر من بين 6 ثيمات فاخرة مع تبديل فوري",
+                                text = "اختر من بين 8 ثيمات فاخرة بتصميم داكن فائق الوضوح",
                                 fontSize = 11.sp,
                                 color = themeColors.textSecondary
                             )

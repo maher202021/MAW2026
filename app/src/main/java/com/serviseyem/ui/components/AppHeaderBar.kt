@@ -203,29 +203,6 @@ fun AppHeaderBar(
                                 }
                             }
                         }
-
-                        IconButton(
-                            onClick = onNotificationsClick,
-                            modifier = Modifier.testTag("header_notifications_button")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Notifications,
-                                    contentDescription = if (isEn) "Notifications" else "الإشعارات",
-                                    tint = themeColors.textPrimary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                if (unreadNotifCount > 0) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = 3.dp, y = (-2).dp)
-                                            .size(8.dp)
-                                            .background(Color(0xFFEF4444), CircleShape)
-                                    )
-                                }
-                            }
-                        }
                     }
 
                     // 2. المنتصف: اسم التطبيق والعلم في Row وسطية بوزن 1f مع Ellipsis
