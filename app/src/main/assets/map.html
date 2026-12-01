@@ -315,11 +315,19 @@
                 <span style="font-size: 9px; color: #00E5FF; font-weight: normal;">مجاني 100%</span>
             </div>
 
+            <div class="sat-menu-item" data-key="streets" onclick="selectSatLayer('streets', 'خريطة الشوارع والمعالم (عربية)')">
+                <span class="sat-item-icon">📍</span>
+                <div class="sat-item-info">
+                    <div class="sat-item-title">خريطة الشوارع والمعالم العربية</div>
+                    <div class="sat-item-desc">مساجد، جولات، شوارع، مدارس، مستشفيات ومباني كاملة</div>
+                </div>
+            </div>
+
             <div class="sat-menu-item active" data-key="default" onclick="selectSatLayer('default', 'افتراضي (هجين)')">
                 <span class="sat-item-icon">🌐</span>
                 <div class="sat-item-info">
-                    <div class="sat-item-title">خريطة هجينة (مع أسماء المدن)</div>
-                    <div class="sat-item-desc">افتراضي عالِ الدقة مع أسماء وتفاصيل عربية</div>
+                    <div class="sat-item-title">خريطة هجينة (مع أسماء المدن والشوارع)</div>
+                    <div class="sat-item-desc">افتراضي عالِ الدقة مع شبكة طرق وتفاصيل عربية</div>
                 </div>
             </div>
 
@@ -953,7 +961,7 @@
         // [نظام خرائط وملاحة عالمي - ملكنا]
         function ensureArabicLabelsLayerObject() {
             if (!arabicLabelsOverlayLayer) {
-                arabicLabelsOverlayLayer = L.tileLayer(
+                var placesLayer = L.tileLayer(
                     'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
                     mergedTileOpts({
                         maxZoom: 22,
@@ -963,6 +971,17 @@
                         attribution: 'Esri World Boundaries and Places'
                     })
                 );
+                var roadsLayer = L.tileLayer(
+                    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+                    mergedTileOpts({
+                        maxZoom: 22,
+                        maxNativeZoom: 19,
+                        opacity: 0.90,
+                        zIndex: 450,
+                        attribution: 'Esri Transportation Roads'
+                    })
+                );
+                arabicLabelsOverlayLayer = L.layerGroup([roadsLayer, placesLayer]);
             }
             return arabicLabelsOverlayLayer;
         }
@@ -1164,7 +1183,9 @@
             toggleRainViewerLayer(false);
             setEumet(false, '');
 
-            if (key === 'sentinel2') {
+            if (key === 'streets' || key === 'osm_ar') {
+                switchLayer('osm_ar');
+            } else if (key === 'sentinel2') {
                 toggleSentinel2HubLayer(true);
             } else if (key === 'rainviewer') {
                 switchLayer('esri_world_imagery');

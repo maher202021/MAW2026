@@ -49,7 +49,7 @@ fun RealLeafletMapView(
     onPanOffsetChange: (Offset) -> Unit = {},
     selectedEntity: Any? = null,
     mapMode: MapMode = MapMode.VELA_3D,
-    currentMapLayer: String = "esri_world_imagery",
+    currentMapLayer: String = "osm_ar",
     maxZoom: Int = 22,
     showSatMenu: Boolean = true,
     showMeasureTool: Boolean = true,
