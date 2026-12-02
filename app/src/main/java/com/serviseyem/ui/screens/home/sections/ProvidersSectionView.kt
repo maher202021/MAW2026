@@ -77,11 +77,12 @@ fun ProvidersSectionView(
         if (effectiveProviders.size > providersLimit) {
             Button(
                 onClick = onLoadMore,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
+                colors = ButtonDefaults.buttonColors(containerColor = themeColors.surface),
+                border = themeColors.borderCard,
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
             ) {
-                Text("عرض المزيد من الفنيين (${effectiveProviders.size - providersLimit} متبقي) ⬇️", color = themeColors.accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Text("عرض المزيد من الفنيين (${effectiveProviders.size - providersLimit} متبقي) ⬇️", color = themeColors.primary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

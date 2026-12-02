@@ -13,6 +13,7 @@ import com.serviseyem.ui.components.isDiamondCrownTier
 import com.serviseyem.ui.dialogs.DailyChallengeManager
 import com.serviseyem.utils.BookingExportHelper
 import com.serviseyem.utils.OfflinePaymentVoucherManager
+import com.serviseyem.utils.BuiltInThemeRegistry
 import com.serviseyem.utils.QrMatrixEncoder
 import com.serviseyem.utils.resolveThemePalette
 import com.serviseyem.widget.YemenServicesWidgetProvider
@@ -162,6 +163,34 @@ class RoadmapFeaturesTest {
         val forcedSettings = AdminSettingsEntity(activeThemeId = "gold_black", forceAdminTheme = true)
         val forcedResult = resolveThemePalette(forcedSettings, "royal_blue")
         assertEquals("gold_black", forcedResult.activeId) // User override overridden by forceAdminTheme
+
+        // New 5 themes added from user screenshots (preserving all previous themes)
+        assertEquals(13, BuiltInThemeRegistry.size)
+
+        val mintBreeze = resolveThemePalette(defaultSettings, "mint_breeze")
+        assertEquals("mint_breeze", mintBreeze.activeId)
+        assertFalse(mintBreeze.isDark)
+        assertEquals(Color(0xFF0F3D3E), mintBreeze.textPrimary)
+
+        val sageOlive = resolveThemePalette(defaultSettings, "sage_olive")
+        assertEquals("sage_olive", sageOlive.activeId)
+        assertFalse(sageOlive.isDark)
+        assertEquals(Color(0xFF1E3A24), sageOlive.textPrimary)
+
+        val royalNavyGold = resolveThemePalette(defaultSettings, "royal_navy_gold")
+        assertEquals("royal_navy_gold", royalNavyGold.activeId)
+        assertTrue(royalNavyGold.isDark)
+        assertEquals(Color(0xFF071D49), royalNavyGold.background)
+
+        val petrolCyan = resolveThemePalette(defaultSettings, "petrol_cyan")
+        assertEquals("petrol_cyan", petrolCyan.activeId)
+        assertTrue(petrolCyan.isDark)
+        assertEquals(Color(0xFF051C2C), petrolCyan.background)
+
+        val emeraldPeacock = resolveThemePalette(defaultSettings, "emerald_peacock")
+        assertEquals("emerald_peacock", emeraldPeacock.activeId)
+        assertTrue(emeraldPeacock.isDark)
+        assertEquals(Color(0xFF041820), emeraldPeacock.background)
     }
 
     @Test

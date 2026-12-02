@@ -155,6 +155,11 @@ fun ClientPersonalAccountDashboard(
                     ) {
                         listOf(
                             "AUTO" to "تلقائي 🔄",
+                            "mint_breeze" to "نعناعي فاتح ❄️",
+                            "sage_olive" to "زيتوني فاتح 🌿",
+                            "royal_navy_gold" to "بحري وذهب 👑",
+                            "petrol_cyan" to "بترولي فاخر 💠",
+                            "emerald_peacock" to "زمردي طاووسي 🦚",
                             "royal_blue" to "ملكي 👑",
                             "gold_black" to "ذهب ⚫",
                             "emerald" to "زمردي 🟢",
@@ -171,12 +176,12 @@ fun ClientPersonalAccountDashboard(
                                     viewModel.setUserThemeOverride(context, mode)
                                 },
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (selected) themeColors.accent else themeColors.background,
-                                border = BorderStroke(1.dp, if (selected) themeColors.accent else themeColors.border)
+                                color = if (selected) themeColors.primary else themeColors.background,
+                                border = BorderStroke(1.dp, if (selected) themeColors.primary else themeColors.border)
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (selected) Color.Black else themeColors.textPrimary,
+                                    color = if (selected) themeColors.onPrimary else themeColors.textPrimary,
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center,

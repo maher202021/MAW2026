@@ -629,16 +629,27 @@ fun ServicesCategoryChips(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        // 3D Glossy Gem Icon Container
-                                        GemSurface3D(
-                                            size = 42.dp,
+                                        // 3D Sculpted Icon Container
+                                        val catIconKind = when {
+                                            cat.id.contains("medical", true) || cat.name.contains("طب") -> com.serviseyem.ui.theme.Icon3DKind.MEDICAL
+                                            cat.id.contains("restaurant", true) || cat.name.contains("مطعم") || cat.name.contains("مطاعم") -> com.serviseyem.ui.theme.Icon3DKind.RESTAURANTS
+                                            cat.id.contains("store", true) || cat.name.contains("متاجر") || cat.name.contains("محلات") -> com.serviseyem.ui.theme.Icon3DKind.STORES
+                                            cat.id.contains("realestate", true) || cat.id.contains("prop", true) || cat.name.contains("عقار") -> com.serviseyem.ui.theme.Icon3DKind.PROPERTIES
+                                            cat.id.contains("job", true) || cat.name.contains("وظائف") -> com.serviseyem.ui.theme.Icon3DKind.JOBS
+                                            cat.id.contains("delivery", true) || cat.name.contains("توصيل") -> com.serviseyem.ui.theme.Icon3DKind.DELIVERY
+                                            cat.id.contains("clean", true) || cat.name.contains("منزل") -> com.serviseyem.ui.theme.Icon3DKind.HOME_SERVICES
+                                            else -> com.serviseyem.ui.theme.Icon3DKind.TECHNICIANS
+                                        }
+                                        com.serviseyem.ui.theme.OrbSurface3D(
+                                            size = 44.dp,
                                             shapeRadius = 13.dp,
                                             themeColors = themeColors
                                         ) {
-                                            Text(
-                                                text = cat.icon,
-                                                fontSize = 20.sp,
-                                                textAlign = TextAlign.Center
+                                            com.serviseyem.ui.theme.Sculpted3DIcon(
+                                                kind = catIconKind,
+                                                themeColors = themeColors,
+                                                size = 30.dp,
+                                                contentDescription = cat.name
                                             )
                                         }
 

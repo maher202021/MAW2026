@@ -67,22 +67,25 @@ fun BoxScope.FloatingIconsOverlay(
                     .align(Alignment.BottomStart)
                     .padding(start = 14.dp, bottom = 12.dp)
             ) {
-                com.serviseyem.ui.theme.GemSurface3D(
-                    size = 52.dp,
-                    shapeRadius = 26.dp,
+                com.serviseyem.ui.theme.OrbSurface3D(
+                    size = 54.dp,
+                    shapeRadius = 27.dp,
                     themeColors = themeColors,
-                    overridePrimary = Color(0xFF0284C7),
-                    overrideLight = Color(0xFF38BDF8),
-                    overrideDark = Color(0xFF0369A1),
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onAssistantClick()
                     },
                     modifier = Modifier
                         .scale(pulseScale)
+                        .border(1.8.dp, Color(0xFF38BDF8).copy(alpha = 0.75f), CircleShape)
                         .testTag("fab_smart_assistant")
                 ) {
-                    Text("🤖", fontSize = 23.sp)
+                    com.serviseyem.ui.theme.Sculpted3DIcon(
+                        kind = com.serviseyem.ui.theme.Icon3DKind.SMART_ASSISTANT,
+                        themeColors = themeColors,
+                        size = 38.dp,
+                        contentDescription = "المساعد الذكي"
+                    )
                 }
                 if (showLabels) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -114,22 +117,25 @@ fun BoxScope.FloatingIconsOverlay(
                     .align(Alignment.BottomEnd)
                     .padding(end = 14.dp, bottom = 12.dp)
             ) {
-                com.serviseyem.ui.theme.GemSurface3D(
-                    size = 52.dp,
-                    shapeRadius = 26.dp,
+                com.serviseyem.ui.theme.OrbSurface3D(
+                    size = 54.dp,
+                    shapeRadius = 27.dp,
                     themeColors = themeColors,
-                    overridePrimary = Color(0xFFE11D48),
-                    overrideLight = Color(0xFFFB7185),
-                    overrideDark = Color(0xFF9F1239),
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onRequestServiceClick()
                     },
                     modifier = Modifier
                         .scale(pulseScale)
+                        .border(1.8.dp, Color(0xFFF43F5E).copy(alpha = 0.75f), CircleShape)
                         .testTag("fab_urgent_request")
                 ) {
-                    Text("⚡", fontSize = 23.sp)
+                    com.serviseyem.ui.theme.Sculpted3DIcon(
+                        kind = com.serviseyem.ui.theme.Icon3DKind.URGENT_REQUEST,
+                        themeColors = themeColors,
+                        size = 36.dp,
+                        contentDescription = "اطلب خدمتك"
+                    )
                 }
                 if (showLabels) {
                     Spacer(modifier = Modifier.height(4.dp))

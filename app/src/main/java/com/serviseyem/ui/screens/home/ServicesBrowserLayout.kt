@@ -355,19 +355,16 @@ fun ServicesBrowserLayout(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        GemSurface3D(
-                            size = 40.dp,
-                            shapeRadius = 12.dp,
-                            themeColors = themeColors,
-                            overridePrimary = Color(0xFFE8B84B),
-                            overrideLight = Color(0xFFF6D77E),
-                            overrideDark = Color(0xFFB8860B)
+                        OrbSurface3D(
+                            size = 44.dp,
+                            shapeRadius = 13.dp,
+                            themeColors = themeColors
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.NotificationsActive,
-                                contentDescription = "تنبيه العروض الحصرية",
-                                tint = Color(0xFF3A2700),
-                                modifier = Modifier.size(20.dp)
+                            Sculpted3DIcon(
+                                kind = Icon3DKind.EXCLUSIVE_OFFERS,
+                                themeColors = themeColors,
+                                size = 30.dp,
+                                contentDescription = "تنبيه العروض الحصرية"
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -451,14 +448,11 @@ fun ServicesBrowserLayout(
                 }
             }
 
-            // 4. Quick Category Grid (3D GemSurface3D Icons + Adaptive Theme Cards)
+            // 4. Quick Category Grid (Real Sculpted 3D Icons + Adaptive Theme Cards)
             item {
                 data class CategoryGridItem(
                     val title: String,
-                    val vectorIcon: androidx.compose.ui.graphics.vector.ImageVector,
-                    val gemLight: Color,
-                    val gemPrimary: Color,
-                    val gemDark: Color,
+                    val icon3DKind: Icon3DKind,
                     val onClick: () -> Unit
                 )
 
@@ -471,62 +465,57 @@ fun ServicesBrowserLayout(
                     visibleOrdered.forEach { sec ->
                         when (sec.routeKey) {
                             "STORES" -> if (settingsState.isStoresEnabled) {
-                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "المتاجر" }, Icons.Default.Storefront, Color(0xFF34D399), Color(0xFF10B981), Color(0xFF047857)) {
+                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "المتاجر" }, Icon3DKind.STORES) {
                                     viewModel.setActiveBrowserTab("المحلات والمتاجر")
                                 })
                             }
                             "COMMERCIAL_CENTERS" -> if (settingsState.isStoresEnabled) {
-                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "المراكز التجارية" }, Icons.Default.Business, Color(0xFF2DD4BF), Color(0xFF0D9488), Color(0xFF115E59)) {
+                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "المراكز التجارية" }, Icon3DKind.COMMERCIAL_CENTERS) {
                                     viewModel.setActiveBrowserTab("المحلات والمتاجر")
                                 })
                             }
                             "RESTAURANTS" -> {
-                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "المطاعم" }, Icons.Default.Restaurant, Color(0xFFFB923C), Color(0xFFF97316), Color(0xFFC2410C)) {
+                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "المطاعم" }, Icon3DKind.RESTAURANTS) {
                                     viewModel.setActiveBrowserTab("المطاعم والكافيهات")
                                 })
                             }
                             "MEDICAL" -> {
-                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "المراكز الطبية" }, Icons.Default.LocalHospital, Color(0xFF38BDF8), Color(0xFF0EA5E9), Color(0xFF0369A1)) {
+                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "المراكز الطبية" }, Icon3DKind.MEDICAL) {
                                     viewModel.setActiveBrowserTab("المراكز الطبية")
                                 })
                             }
                             "PROPERTIES" -> if (settingsState.isPropertiesEnabled) {
-                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "العقارات" }, Icons.Default.HomeWork, Color(0xFFFBBF24), Color(0xFFF59E0B), Color(0xFFB45309)) {
+                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "العقارات" }, Icon3DKind.PROPERTIES) {
                                     viewModel.setActiveBrowserTab("العقارات")
                                 })
                             }
                             "JOBS" -> {
-                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "الوظائف" }, Icons.Default.Work, Color(0xFFA78BFA), Color(0xFF8B5CF6), Color(0xFF6D28D9)) {
+                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "الوظائف" }, Icon3DKind.JOBS) {
                                     viewModel.setActiveBrowserTab("إعلانات الوظائف")
                                 })
                             }
                             "TECHNICIANS", "SERVICES" -> {
-                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "الفنيون" }, Icons.Default.Build, Color(0xFF60A5FA), Color(0xFF3B82F6), Color(0xFF1D4ED8)) {
+                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "الفنيون" }, Icon3DKind.TECHNICIANS) {
                                     viewModel.setActiveBrowserTab("الفنيون")
                                 })
                             }
                             "HOME_SERVICES" -> {
-                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "خدمات منزلية" }, Icons.Default.CleaningServices, Color(0xFFF472B6), Color(0xFFEC4899), Color(0xFFBE185D)) {
+                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "خدمات منزلية" }, Icon3DKind.HOME_SERVICES) {
                                     viewModel.setActiveBrowserTab("خدمات منزلية")
                                 })
                             }
                             "DELIVERY" -> {
-                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "نقل وتوصيل" }, Icons.Default.LocalShipping, Color(0xFF22D3EE), Color(0xFF06B6D4), Color(0xFF0E7490)) {
+                                items.add(CategoryGridItem(sec.titleAr.ifBlank { "نقل وتوصيل" }, Icon3DKind.DELIVERY) {
                                     viewModel.setActiveBrowserTab("نقل وتوصيل")
                                 })
                             }
                             else -> {
-                                val (cLight, cPrim, cDark) = when (sec.sectionType) {
-                                    "DELIVERY" -> Triple(Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFF0369A1))
-                                    "WALLET" -> Triple(Color(0xFFFBBF24), Color(0xFFF59E0B), Color(0xFFD97706))
-                                    else -> Triple(themeColors.primaryLight, themeColors.primary, themeColors.primaryDark)
+                                val customKind = when (sec.sectionType) {
+                                    "DELIVERY" -> Icon3DKind.DELIVERY
+                                    "WALLET" -> Icon3DKind.WALLET_FINANCE
+                                    else -> Icon3DKind.HOME_SERVICES
                                 }
-                                val customVec = when (sec.sectionType) {
-                                    "DELIVERY" -> Icons.Default.LocalShipping
-                                    "WALLET" -> Icons.Default.AccountBalanceWallet
-                                    else -> Icons.Default.AutoAwesome
-                                }
-                                items.add(CategoryGridItem(sec.titleAr, customVec, cLight, cPrim, cDark) {
+                                items.add(CategoryGridItem(sec.titleAr, customKind) {
                                     viewModel.setActiveBrowserTab("CUSTOM_${sec.id}")
                                 })
                             }
@@ -536,17 +525,17 @@ fun ServicesBrowserLayout(
                     // Ensure Technicians/Home Services/Delivery remain available if default built-ins didn't list them separately
                     if (visibleOrdered.any { it.routeKey == "SERVICES_HOME" || it.id == "tab_services" } || platformSections.any { it.routeKey == "SERVICES_HOME" && it.isVisible }) {
                         if (items.none { it.title.contains("الفني") }) {
-                            items.add(CategoryGridItem("الفنيون", Icons.Default.Build, Color(0xFF60A5FA), Color(0xFF3B82F6), Color(0xFF1D4ED8)) {
+                            items.add(CategoryGridItem("الفنيون", Icon3DKind.TECHNICIANS) {
                                 viewModel.setActiveBrowserTab("الفنيون")
                             })
                         }
                         if (items.none { it.title.contains("منزل") }) {
-                            items.add(CategoryGridItem("خدمات منزلية", Icons.Default.CleaningServices, Color(0xFFF472B6), Color(0xFFEC4899), Color(0xFFBE185D)) {
+                            items.add(CategoryGridItem("خدمات منزلية", Icon3DKind.HOME_SERVICES) {
                                 viewModel.setActiveBrowserTab("خدمات منزلية")
                             })
                         }
                         if (items.none { it.title.contains("توصيل") }) {
-                            items.add(CategoryGridItem("نقل وتوصيل", Icons.Default.LocalShipping, Color(0xFF22D3EE), Color(0xFF06B6D4), Color(0xFF0E7490)) {
+                            items.add(CategoryGridItem("نقل وتوصيل", Icon3DKind.DELIVERY) {
                                 viewModel.setActiveBrowserTab("نقل وتوصيل")
                             })
                         }
@@ -563,7 +552,7 @@ fun ServicesBrowserLayout(
                     val columns = (maxWidth / 80.dp).toInt().coerceAtLeast(1)
                     val rows = ((allCategoryItems.size + columns - 1) / columns).coerceAtLeast(1)
                     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
-                    val gridHeight = ((98f * fontScale).dp * rows) + (gridSpacing * (rows - 1))
+                    val gridHeight = ((104f * fontScale).dp * rows) + (gridSpacing * (rows - 1))
 
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 80.dp),
@@ -580,11 +569,11 @@ fun ServicesBrowserLayout(
                                 shape = RoundedCornerShape(16.dp),
                                 color = themeColors.surface,
                                 tonalElevation = 2.dp,
-                                shadowElevation = if (themeColors.isDark) 2.dp else 4.dp,
+                                shadowElevation = if (themeColors.isDark) 3.dp else 4.dp,
                                 border = themeColors.borderCard,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 88.dp)
+                                    .heightIn(min = 94.dp)
                                     .wrapContentHeight()
                             ) {
                                 Column(
@@ -594,19 +583,16 @@ fun ServicesBrowserLayout(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
-                                    GemSurface3D(
-                                        size = 44.dp,
-                                        shapeRadius = 14.dp,
-                                        themeColors = themeColors,
-                                        overridePrimary = item.gemPrimary,
-                                        overrideLight = item.gemLight,
-                                        overrideDark = item.gemDark
+                                    OrbSurface3D(
+                                        size = 48.dp,
+                                        shapeRadius = 15.dp,
+                                        themeColors = themeColors
                                     ) {
-                                        Icon(
-                                            imageVector = item.vectorIcon,
-                                            contentDescription = item.title,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(22.dp)
+                                        Sculpted3DIcon(
+                                            kind = item.icon3DKind,
+                                            themeColors = themeColors,
+                                            size = 34.dp,
+                                            contentDescription = item.title
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
@@ -724,16 +710,16 @@ fun ServicesBrowserLayout(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        GemSurface3D(
-                            size = 28.dp,
-                            shapeRadius = 9.dp,
+                        OrbSurface3D(
+                            size = 32.dp,
+                            shapeRadius = 10.dp,
                             themeColors = themeColors
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Build,
-                                contentDescription = null,
-                                tint = themeColors.onPrimary,
-                                modifier = Modifier.size(15.dp)
+                            Sculpted3DIcon(
+                                kind = Icon3DKind.TECHNICIANS,
+                                themeColors = themeColors,
+                                size = 22.dp,
+                                contentDescription = null
                             )
                         }
                         Text(

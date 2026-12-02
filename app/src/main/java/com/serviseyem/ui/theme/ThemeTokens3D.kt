@@ -50,22 +50,28 @@ fun rememberAnimatedThemePalette(target: VisualThemePalette): VisualThemePalette
     val animPrimary by animateColorAsState(target.primary, animSpec, label = "theme_primary")
     val animPrimaryDark by animateColorAsState(target.primaryDark, animSpec, label = "theme_primary_dark")
     val animPrimaryLight by animateColorAsState(target.primaryLight, animSpec, label = "theme_primary_light")
+    val animAccent by animateColorAsState(target.accent, animSpec, label = "theme_accent")
     val animBg by animateColorAsState(target.background, animSpec, label = "theme_bg")
     val animSurface by animateColorAsState(target.surface, animSpec, label = "theme_surface")
     val animText by animateColorAsState(target.textPrimary, animSpec, label = "theme_text")
     val animMuted by animateColorAsState(target.textSecondary, animSpec, label = "theme_muted")
+    val animBorder by animateColorAsState(target.border, animSpec, label = "theme_border")
     val animTint by animateColorAsState(target.tint, animSpec, label = "theme_tint")
     val animTabBg by animateColorAsState(target.tabBg, animSpec, label = "theme_tab_bg")
+    val animTabItem by animateColorAsState(target.tabItem, animSpec, label = "theme_tab_item")
     return target.copy(
         primary = animPrimary,
         primaryDark = animPrimaryDark,
         primaryLight = animPrimaryLight,
+        accent = animAccent,
         background = animBg,
         surface = animSurface,
         textPrimary = animText,
         textSecondary = animMuted,
+        border = animBorder,
         tint = animTint,
-        tabBg = animTabBg
+        tabBg = animTabBg,
+        tabItem = animTabItem
     )
 }
 
@@ -162,22 +168,41 @@ fun OrbSurface3D(
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val orbGradient = remember(themeColors.isDark, themeColors.tint, themeColors.surface) {
+    val orbGradient = remember(themeColors.isDark, themeColors.tint, themeColors.surface, themeColors.background) {
         if (themeColors.isDark) {
-            Brush.verticalGradient(listOf(Color(0xFF242833), themeColors.surface))
+            Brush.verticalGradient(listOf(themeColors.tint, themeColors.surface))
         } else {
-            Brush.verticalGradient(listOf(Color.White, themeColors.tint))
+            Brush.verticalGradient(listOf(Color.White, themeColors.tint.copy(alpha = 0.72f)))
         }
     }
 
-    val iconColor = if (themeColors.isDark) themeColors.primary else themeColors.primaryDark
     val shape = RoundedCornerShape(shapeRadius)
     var boxModifier = modifier
         .size(size)
-        .shadow(4.dp, shape)
+        .shadow(
+            elevation = if (themeColors.isDark) 5.dp else 4.dp,
+            shape = shape,
+            ambientColor = themeColors.primary.copy(alpha = 0.22f),
+            spotColor = themeColors.primary.copy(alpha = 0.28f)
+        )
         .clip(shape)
         .background(orbGradient)
-        .border(1.dp, if (themeColors.isDark) themeColors.primary.copy(alpha = 0.2f) else themeColors.border, shape)
+        .border(
+            1.dp,
+            if (themeColors.isDark) themeColors.primary.copy(alpha = 0.28f) else themeColors.border,
+            shape
+        )
+        .drawBehind {
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = if (themeColors.isDark) 0.16f else 0.75f), Color.Transparent),
+                    center = Offset(this.size.width * 0.3f, this.size.height * 0.18f),
+                    radius = this.size.width * 0.55f
+                ),
+                topLeft = Offset(0f, -this.size.height * 0.08f),
+                size = Size(this.size.width * 0.8f, this.size.height * 0.48f)
+            )
+        }
 
     if (onClick != null) {
         boxModifier = boxModifier.clickable { onClick() }
@@ -507,7 +532,7 @@ fun AdminThemeManagerDialog(
                             color = themeColors.textPrimary
                         )
                         Text(
-                            text = "التبديل الفوري بين الثيمات الستة مع المزامنة السحابية",
+                            text = "التبديل الفوري بين ${BuiltInThemeRegistry.size} ثيماً فاخراً مع المزامنة السحابية",
                             fontSize = 11.sp,
                             color = themeColors.textSecondary
                         )
@@ -701,16 +726,15 @@ fun QuickThemePickerDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        GemSurface3D(
-                            size = 38.dp,
+                        OrbSurface3D(
+                            size = 40.dp,
                             shapeRadius = 12.dp,
                             themeColors = themeColors
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Palette,
-                                contentDescription = null,
-                                tint = themeColors.onPrimary,
-                                modifier = Modifier.size(20.dp)
+                            Sculpted3DIcon(
+                                kind = Icon3DKind.PALETTE,
+                                themeColors = themeColors,
+                                size = 24.dp
                             )
                         }
                         Column {
@@ -721,7 +745,7 @@ fun QuickThemePickerDialog(
                                 color = themeColors.textPrimary
                             )
                             Text(
-                                text = "اختر من بين 8 ثيمات فاخرة بتصميم داكن فائق الوضوح",
+                                text = "اختر من بين ${BuiltInThemeRegistry.size} ثيماً فاخراً (داكنة وفاتحة) بأيقونات 3D",
                                 fontSize = 11.sp,
                                 color = themeColors.textSecondary
                             )

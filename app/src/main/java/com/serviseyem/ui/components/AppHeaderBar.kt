@@ -25,8 +25,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serviseyem.ui.MainViewModel
 import com.serviseyem.ui.theme.AdminThemeManagerDialog
+import com.serviseyem.ui.theme.Icon3DKind
 import com.serviseyem.ui.theme.OrbSurface3D
 import com.serviseyem.ui.theme.QuickThemePickerDialog
+import com.serviseyem.ui.theme.Sculpted3DIcon
 import com.serviseyem.utils.VisualThemePalette
 
 @Composable
@@ -186,19 +188,19 @@ fun AppHeaderBar(
                             IconButton(
                                 onClick = { showQuickThemePicker = true },
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(48.dp)
                                     .testTag("header_theme_switcher_button")
                             ) {
                                 OrbSurface3D(
                                     themeColors = themeColors,
-                                    size = 34.dp,
-                                    shapeRadius = 11.dp
+                                    size = 36.dp,
+                                    shapeRadius = 12.dp
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Palette,
-                                        contentDescription = if (isEn) "Themes" else "تغيير الثيم",
-                                        tint = themeColors.primary,
-                                        modifier = Modifier.size(18.dp)
+                                    Sculpted3DIcon(
+                                        kind = Icon3DKind.PALETTE,
+                                        themeColors = themeColors,
+                                        size = 24.dp,
+                                        contentDescription = if (isEn) "Themes" else "تغيير الثيم"
                                     )
                                 }
                             }
@@ -254,10 +256,15 @@ fun AppHeaderBar(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             ) {
-                                Text("📋", fontSize = 11.sp)
+                                Sculpted3DIcon(
+                                    kind = Icon3DKind.ORDERS,
+                                    themeColors = themeColors,
+                                    size = 16.dp,
+                                    contentDescription = null
+                                )
                                 Text(
                                     text = if (isEn) "Orders" else "طلباتي",
                                     fontSize = 11.5.sp,
@@ -273,34 +280,50 @@ fun AppHeaderBar(
                         val isRefreshingHeader by viewModel.isRefreshing.collectAsState()
                         IconButton(
                             onClick = { viewModel.refreshData(showNotification = true) },
-                            modifier = Modifier.testTag("header_refresh_button")
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("header_refresh_button")
                         ) {
-                            if (isRefreshingHeader) {
-                                CircularProgressIndicator(
-                                    color = themeColors.primary,
-                                    strokeWidth = 1.5.dp,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.Refresh,
-                                    contentDescription = if (isEn) "Refresh" else "تحديث البيانات",
-                                    tint = themeColors.textPrimary.copy(alpha = 0.85f),
-                                    modifier = Modifier.size(20.dp)
-                                )
+                            OrbSurface3D(
+                                themeColors = themeColors,
+                                size = 34.dp,
+                                shapeRadius = 11.dp
+                            ) {
+                                if (isRefreshingHeader) {
+                                    CircularProgressIndicator(
+                                        color = themeColors.primary,
+                                        strokeWidth = 1.5.dp,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                } else {
+                                    Sculpted3DIcon(
+                                        kind = Icon3DKind.REFRESH,
+                                        themeColors = themeColors,
+                                        size = 20.dp,
+                                        contentDescription = if (isEn) "Refresh" else "تحديث البيانات"
+                                    )
+                                }
                             }
                         }
 
                         IconButton(
                             onClick = { viewModel.navigateToScreen(AppScreens.UNIFIED_SEARCH) },
-                            modifier = Modifier.testTag("header_search_button")
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("header_search_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = if (isEn) "Search" else "بحث",
-                                tint = themeColors.textPrimary,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            OrbSurface3D(
+                                themeColors = themeColors,
+                                size = 34.dp,
+                                shapeRadius = 11.dp
+                            ) {
+                                Sculpted3DIcon(
+                                    kind = Icon3DKind.SEARCH,
+                                    themeColors = themeColors,
+                                    size = 20.dp,
+                                    contentDescription = if (isEn) "Search" else "بحث"
+                                )
+                            }
                         }
                     }
                 }
@@ -337,6 +360,7 @@ fun AppHeaderBar(
                         iconSizeDp = 34,
                         iconStyle = settingsState.topNavIconStyle,
                         themeColors = themeColors,
+                        icon3DKind = Icon3DKind.MAPS,
                         onClick = { viewModel.navigateToScreen(AppScreens.MAP_VIEW) }
                     )
                 }
@@ -353,6 +377,7 @@ fun AppHeaderBar(
                     iconSizeDp = 34,
                     iconStyle = settingsState.topNavIconStyle,
                     themeColors = themeColors,
+                    icon3DKind = Icon3DKind.JOIN,
                     onClick = { viewModel.navigateToScreen(AppScreens.REGISTER_FORM) }
                 )
             }
@@ -369,6 +394,7 @@ fun AppHeaderBar(
                     iconSizeDp = 34,
                     iconStyle = settingsState.topNavIconStyle,
                     themeColors = themeColors,
+                    icon3DKind = Icon3DKind.NOTIFICATIONS,
                     onClick = {
                         onNotificationsClick()
                     }
@@ -387,6 +413,7 @@ fun AppHeaderBar(
                     iconSizeDp = 34,
                     iconStyle = settingsState.topNavIconStyle,
                     themeColors = themeColors,
+                    icon3DKind = Icon3DKind.CHATS,
                     onClick = { onChatsClick() }
                 )
             }

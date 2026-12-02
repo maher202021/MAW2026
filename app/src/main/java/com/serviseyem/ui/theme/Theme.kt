@@ -71,6 +71,57 @@ val YemenShapes = Shapes(
     extraLarge = RoundedCornerShape(24.dp)
 )
 
+private val MintBreezeColorScheme = androidx.compose.material3.lightColorScheme(
+    primary = Color(0xFF14B8A6),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFD6F1F1),
+    onPrimaryContainer = Color(0xFF0F3D3E),
+    secondary = Color(0xFFF97316),
+    onSecondary = Color.White,
+    background = Color(0xFFE8F7F7),
+    onBackground = Color(0xFF0F3D3E),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF0F3D3E),
+    surfaceVariant = Color(0xFFD6F1F1),
+    onSurfaceVariant = Color(0xFF3D6F72),
+    outline = Color(0xFFBCE5E5),
+    error = ErrorCoral
+)
+
+private val SageOliveColorScheme = androidx.compose.material3.lightColorScheme(
+    primary = Color(0xFF557C58),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFDCE8D6),
+    onPrimaryContainer = Color(0xFF1E3A24),
+    secondary = Color(0xFFD97706),
+    onSecondary = Color.White,
+    background = Color(0xFFE7EFE2),
+    onBackground = Color(0xFF1E3A24),
+    surface = Color(0xFFF7FAF4),
+    onSurface = Color(0xFF1E3A24),
+    surfaceVariant = Color(0xFFDCE8D6),
+    onSurfaceVariant = Color(0xFF4A6B50),
+    outline = Color(0xFFC4D7BF),
+    error = ErrorCoral
+)
+
+private val RoyalNavyGoldColorScheme = androidx.compose.material3.darkColorScheme(
+    primary = Color(0xFFE3BE57),
+    onPrimary = Color(0xFF0A1D42),
+    primaryContainer = Color(0xFF14387C),
+    onPrimaryContainer = Color(0xFFFFFBEB),
+    secondary = Color(0xFFB91C1C),
+    onSecondary = Color.White,
+    background = Color(0xFF071D49),
+    onBackground = Color(0xFFFFFBEB),
+    surface = Color(0xFF0E2C66),
+    onSurface = Color(0xFFFFFBEB),
+    surfaceVariant = Color(0xFF14387C),
+    onSurfaceVariant = Color(0xFFE5CC82),
+    outline = Color(0xFF9A7B2C),
+    error = ErrorCoral
+)
+
 @Composable
 fun YemenLuxuryTheme(
     darkTheme: Boolean = false,
@@ -81,6 +132,9 @@ fun YemenLuxuryTheme(
     val scheme = when (themeMode.uppercase()) {
         "AMOLED_BLACK", "AMOLED" -> AmoledBlackColorScheme
         "SEPIA_HERITAGE", "SEPIA" -> SepiaHeritageColorScheme
+        "MINT_BREEZE", "ICE_MINT", "MINT_LIGHT" -> MintBreezeColorScheme
+        "SAGE_OLIVE", "SAGE_CREAM", "OLIVE_SAGE" -> SageOliveColorScheme
+        "ROYAL_NAVY_GOLD", "NAVY_GOLD", "LUXURY_GOLD" -> RoyalNavyGoldColorScheme
         else -> LightLuxuryColorScheme
     }
     MaterialTheme(

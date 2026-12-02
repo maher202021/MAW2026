@@ -52,10 +52,13 @@ fun Luxury3DNavIcon(
     iconStyle: String = "GOLDEN_3D",
     forceWhiteText: Boolean = false,
     themeColors: VisualThemePalette = resolveThemePalette(com.serviseyem.data.AdminSettingsEntity()),
+    icon3DKind: com.serviseyem.ui.theme.Icon3DKind? = null,
     onClick: () -> Unit
 ) {
-    val actualSize = iconSizeDp.coerceIn(28, 38)
-    val orbSize = actualSize.dp
+    val actualSize = iconSizeDp.coerceIn(28, 40)
+    val orbSize = (actualSize + 6).dp
+    val cornerRadius = if (themeColors.activeId.equals("mint_breeze", true)) 13.dp else ((actualSize + 6) / 2).dp
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -66,10 +69,33 @@ fun Luxury3DNavIcon(
             .wrapContentHeight()
     ) {
         Box(contentAlignment = Alignment.Center) {
-            if (isSelected) {
+            if (icon3DKind != null) {
+                val pedestalBorder = if (isSelected) themeColors.primary else if (themeColors.isDark) themeColors.primary.copy(alpha = 0.25f) else themeColors.border
+                val pedestalModifier = Modifier
+                    .then(
+                        if (isSelected) {
+                            Modifier.border(1.8.dp, pedestalBorder, RoundedCornerShape(cornerRadius))
+                        } else {
+                            Modifier
+                        }
+                    )
+                com.serviseyem.ui.theme.OrbSurface3D(
+                    size = orbSize,
+                    shapeRadius = cornerRadius,
+                    themeColors = themeColors,
+                    modifier = pedestalModifier
+                ) {
+                    com.serviseyem.ui.theme.Sculpted3DIcon(
+                        kind = icon3DKind,
+                        themeColors = themeColors,
+                        size = (actualSize * 0.74f).dp,
+                        contentDescription = label
+                    )
+                }
+            } else if (isSelected) {
                 com.serviseyem.ui.theme.GemSurface3D(
-                    size = orbSize + 4.dp,
-                    shapeRadius = (actualSize / 2 + 2).dp,
+                    size = orbSize,
+                    shapeRadius = cornerRadius,
                     themeColors = themeColors
                 ) {
                     if (vectorIcon != null) {
@@ -89,8 +115,8 @@ fun Luxury3DNavIcon(
                 }
             } else {
                 com.serviseyem.ui.theme.OrbSurface3D(
-                    size = orbSize + 4.dp,
-                    shapeRadius = (actualSize / 2 + 2).dp,
+                    size = orbSize,
+                    shapeRadius = cornerRadius,
                     themeColors = themeColors
                 ) {
                     if (vectorIcon != null) {

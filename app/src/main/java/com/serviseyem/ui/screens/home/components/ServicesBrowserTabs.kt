@@ -39,14 +39,14 @@ fun ServicesBrowserTabs(
             Surface(
                 onClick = { onTabSelect(tabName) },
                 shape = RoundedCornerShape(20.dp),
-                color = if (isSelected) themeColors.accent else themeColors.surface,
-                border = BorderStroke(1.dp, if (isSelected) themeColors.accent else Color.White.copy(alpha = 0.1f))
+                color = if (isSelected) themeColors.primary else themeColors.surface,
+                border = BorderStroke(1.dp, if (isSelected) themeColors.primary else themeColors.border)
             ) {
                 Text(
                     text = tabName,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (isSelected) Color.Black else Color.White,
+                    color = if (isSelected) themeColors.onPrimary else themeColors.textPrimary,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }
