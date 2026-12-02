@@ -81,18 +81,28 @@ object CrossFuzzySearchEngine {
                 OsmContributionManager.getPendingLandmarks(context).forEach { node ->
                     val typeAr = when (node.category) {
                         "mosque" -> "مسجد"
+                        "house" -> "منزل / مبنى"
+                        "shop" -> "متجر / محل"
+                        "wedding_hall" -> "صالة أفراح"
+                        "post_office" -> "مكتب بريد"
+                        "police" -> "قسم شرطة"
+                        "school" -> "مدرسة"
+                        "market" -> "سوق شعبي"
                         "water_well" -> "بئر مياه"
-                        "market" -> "سوق"
                         "fuel" -> "محطة وقود"
                         "workshop" -> "ورشة"
                         else -> "معلم مجتمعي"
                     }
+                    val areaDesc = listOfNotNull(
+                        node.ownerName.takeIf { it.isNotBlank() }?.let { "المالك: $it" },
+                        node.notes.takeIf { it.isNotBlank() }
+                    ).joinToString(" • ").ifBlank { "مضاف من المجتمع" }
                     list.add(
                         StreetOrLandmark(
                             name = node.name,
                             type = typeAr,
                             city = node.city.ifBlank { "اليمن" },
-                            area = node.notes.ifBlank { "مضاف من المجتمع" },
+                            area = areaDesc,
                             lat = node.latitude,
                             lng = node.longitude
                         )
@@ -226,40 +236,28 @@ object CrossFuzzySearchEngine {
             }
         }
 
-        // 3. البحث في المعالم اليمنية (مساجد، مدارس، صرافات، مستشفيات، جولات، شوارع)
+        // 3. البحث في المعالم اليمنية (مساجد، مدارس، صرافات، مكاتب بريد، أقسام شرطة، صالات، أسواق، جولات، شوارع، منازل)
         val allLandmarks = getOrLoadLandmarks(context)
-        val looseQuery = ArabicNormalizer.normalizeLoose(rawQuery)
-        val queryTokens = looseQuery.split(' ', '-', '•', '/').map { it.trim() }.filter { it.length >= 2 }
         allLandmarks.forEach { landmark ->
             val rawTarget = "${landmark.name} ${landmark.area} ${landmark.city} ${landmark.type}"
             val combinedTarget = normalizeText(rawTarget)
-            val looseTarget = ArabicNormalizer.normalizeLoose(rawTarget)
             val isDialectMatch = dialectVariants.any { variant -> variant.length >= 2 && combinedTarget.contains(variant) }
-            val scoreName = maxOf(
-                calculateMatchScore(cleanQuery, normalizeText(landmark.name)),
-                calculateMatchScore(looseQuery, ArabicNormalizer.normalizeLoose(landmark.name))
-            )
-            val scoreCombined = if (scoreName >= 70) scoreName else calculateMatchScore(cleanQuery, combinedTarget)
-
-            val tokenMatches = if (queryTokens.isNotEmpty()) queryTokens.count { token -> looseTarget.contains(token) } else 0
-            val allTokensMatch = queryTokens.isNotEmpty() && tokenMatches == queryTokens.size
+            val scoreName = fuzzyTokenMatchScore(rawQuery, landmark.name)
+            val scoreCombined = if (scoreName >= 80) scoreName else fuzzyTokenMatchScore(rawQuery, rawTarget)
 
             val effectiveScore = maxOf(
                 scoreName,
                 scoreCombined,
-                when {
-                    allTokensMatch -> 86
-                    tokenMatches > 0 -> 58 + tokenMatches * 10
-                    else -> 0
-                },
-                if (isDialectMatch) 76 else 0
+                if (isDialectMatch) 74 else 0
             )
 
-            if (effectiveScore > 25) {
+            if (effectiveScore >= 52) {
                 val dist = if (hasGps) computeHaversineKm(userLat, userLng, landmark.lat, landmark.lng) else null
                 val distText = dist?.let { " • يبعد ${formatDistance(it)}" } ?: ""
                 val typeIcon = when {
                     landmark.type.contains("صراف") || landmark.type.contains("بنك") || landmark.name.contains("كريمي", true) || landmark.name.contains("صراف") -> "💱"
+                    landmark.type.contains("بريد") || landmark.name.contains("بريد") -> "📮"
+                    landmark.type.contains("شرط") || landmark.name.contains("شرطة") || landmark.name.contains("مخفر") -> "🚔"
                     landmark.type.contains("جامعة") || landmark.name.contains("جامعة") || landmark.name.contains("كلية") -> "🎓"
                     landmark.type.contains("مسجد") || (landmark.type.contains("جامع") && !landmark.type.contains("جامعة")) || (landmark.name.contains("جامع") && !landmark.name.contains("جامعة")) || landmark.name.contains("مسجد") -> "🕌"
                     landmark.type.contains("مستشفى") || landmark.name.contains("مستشفى") || landmark.name.contains("طبي") -> "🏥"
@@ -267,8 +265,9 @@ object CrossFuzzySearchEngine {
                     landmark.type.contains("جولة") || landmark.type.contains("دوار") || landmark.name.contains("جولة") -> "🔄"
                     landmark.type.contains("شارع") || landmark.name.contains("شارع") || landmark.name.contains("خط") -> "🛣️"
                     landmark.type.contains("مطعم") || landmark.name.contains("مطعم") || landmark.name.contains("كافيه") -> "🍽️"
-                    landmark.type.contains("سوق") || landmark.type.contains("متجر") || landmark.name.contains("متجر") -> "🛍️"
+                    landmark.type.contains("سوق") || landmark.type.contains("متجر") || landmark.type.contains("محل") || landmark.name.contains("سوق") || landmark.name.contains("متجر") -> "🛍️"
                     landmark.type.contains("صالة") || landmark.name.contains("صالة") || landmark.name.contains("قاعة") || landmark.name.contains("افراح") -> "🎊"
+                    landmark.type.contains("منزل") || landmark.type.contains("بيت") || landmark.type.contains("مبنى") || landmark.area.contains("المالك:") -> "🏠"
                     landmark.type.contains("وقود") -> "⛽"
                     else -> "🏛️"
                 }
@@ -291,13 +290,14 @@ object CrossFuzzySearchEngine {
 
         // 4. البحث عن الفنيين ومزودي الخدمات (الأشخاص)
         providers.forEach { p ->
-            val providerTarget = normalizeText("${p.name} ${p.profession} ${p.specialization} ${p.customCategoryName} ${p.area} ${p.localNeighborhood}")
+            val providerRaw = "${p.name} ${p.profession} ${p.specialization} ${p.customCategoryName} ${p.area} ${p.localNeighborhood}"
+            val providerTarget = normalizeText(providerRaw)
             val isDialectMatch = dialectVariants.any { variant -> variant.length >= 2 && providerTarget.contains(variant) }
-            val scoreName = calculateMatchScore(cleanQuery, normalizeText(p.name))
-            val scoreProf = calculateMatchScore(cleanQuery, normalizeText("${p.profession} ${p.specialization} ${p.area}"))
+            val scoreName = fuzzyTokenMatchScore(rawQuery, p.name)
+            val scoreProf = fuzzyTokenMatchScore(rawQuery, providerRaw)
             val maxScore = maxOf(scoreName, scoreProf, if (isDialectMatch) 72 else 0)
 
-            if (maxScore > 30) {
+            if (maxScore >= 52) {
                 val dist = if (hasGps) computeHaversineKm(userLat, userLng, p.latitude, p.longitude) else null
                 val distText = dist?.let { " • يبعد ${formatDistance(it)}" } ?: ""
                 results.add(
@@ -318,13 +318,14 @@ object CrossFuzzySearchEngine {
 
         // 5. البحث في المتاجر والمراكز الطبية والمطاعم
         stores.forEach { s ->
-            val storeTarget = normalizeText("${s.name} ${s.categoryId} ${s.description} ${s.localNeighborhood} ${s.sectionId}")
+            val storeRaw = "${s.name} ${s.categoryId} ${s.description} ${s.localNeighborhood} ${s.sectionId}"
+            val storeTarget = normalizeText(storeRaw)
             val isDialectMatch = dialectVariants.any { variant -> variant.length >= 2 && storeTarget.contains(variant) }
-            val scoreName = calculateMatchScore(cleanQuery, normalizeText(s.name))
-            val scoreCat = calculateMatchScore(cleanQuery, normalizeText("${s.categoryId} ${s.localNeighborhood} ${s.description}"))
+            val scoreName = fuzzyTokenMatchScore(rawQuery, s.name)
+            val scoreCat = fuzzyTokenMatchScore(rawQuery, storeRaw)
             val maxScore = maxOf(scoreName, scoreCat, if (isDialectMatch) 72 else 0)
 
-            if (maxScore > 30) {
+            if (maxScore >= 52) {
                 val dist = if (hasGps) computeHaversineKm(userLat, userLng, s.latitude, s.longitude) else null
                 val distText = dist?.let { " • يبعد ${formatDistance(it)}" } ?: ""
                 val category = when {
@@ -348,30 +349,73 @@ object CrossFuzzySearchEngine {
             }
         }
 
-        // 6. البحث في العقارات
+        // 6. البحث في العقارات والمنازل وأسماء المالكين
         properties.forEach { pr ->
-            val propTarget = normalizeText("${pr.title} ${pr.localNeighborhood} ${pr.propertyType}")
+            val propRaw = "${pr.title} ${pr.ownerName} ${pr.localNeighborhood} ${pr.propertyType} ${pr.description}"
+            val propTarget = normalizeText(propRaw)
             val isDialectMatch = dialectVariants.any { variant -> variant.length >= 2 && propTarget.contains(variant) }
-            val scoreTitle = calculateMatchScore(cleanQuery, normalizeText(pr.title))
-            val scoreLoc = calculateMatchScore(cleanQuery, normalizeText(pr.localNeighborhood))
-            val maxScore = maxOf(scoreTitle, scoreLoc, if (isDialectMatch) 70 else 0)
+            val scoreOwner = if (pr.ownerName.isNotBlank()) fuzzyTokenMatchScore(rawQuery, pr.ownerName) else 0
+            val scoreTitle = fuzzyTokenMatchScore(rawQuery, pr.title)
+            val scoreCombined = fuzzyTokenMatchScore(rawQuery, propRaw)
+            val maxScore = maxOf(scoreOwner, scoreTitle, scoreCombined, if (isDialectMatch) 70 else 0)
 
-            if (maxScore > 30) {
+            if (maxScore >= 52) {
                 val dist = if (hasGps) computeHaversineKm(userLat, userLng, pr.latitude, pr.longitude) else null
                 val distText = dist?.let { " • يبعد ${formatDistance(it)}" } ?: ""
+                val ownerPart = if (pr.ownerName.isNotBlank()) " • المالك: ${pr.ownerName}" else ""
+                val displayTitle = if (scoreOwner > scoreTitle && pr.ownerName.isNotBlank()) {
+                    "${pr.title} (${pr.ownerName})"
+                } else {
+                    pr.title
+                }
                 results.add(
                     SearchResult(
                         id = pr.id,
-                        title = pr.title,
-                        subtitle = "🏠 عقار في ${pr.localNeighborhood}$distText",
+                        title = displayTitle,
+                        subtitle = "🏠 ${pr.localNeighborhood}$ownerPart$distText",
                         type = SearchType.PROPERTY,
                         latitude = pr.latitude,
                         longitude = pr.longitude,
                         originalItem = pr,
-                        score = maxScore,
+                        score = maxScore + if (scoreOwner >= 70) 15 else 0,
                         distanceKm = dist
                     )
                 )
+            }
+        }
+
+        // 7. البحث في العناوين والمنازل المحفوظة محلياً وأسماء أصحابها
+        if (context != null) {
+            try {
+                LandmarkAddressStore(context).all().forEach { addr ->
+                    val rawAddr = "${addr.label} ${addr.landmarkName} ${addr.notes}"
+                    val score = fuzzyTokenMatchScore(rawQuery, rawAddr)
+                    if (score >= 54) {
+                        val dist = if (hasGps) computeHaversineKm(userLat, userLng, addr.pointLat, addr.pointLng) else null
+                        val distText = dist?.let { " • يبعد ${formatDistance(it)}" } ?: ""
+                        results.add(
+                            SearchResult(
+                                id = "saved_addr_${addr.id}",
+                                title = addr.label,
+                                subtitle = "🏠 ${addr.describe()}$distText",
+                                type = SearchType.PROPERTY,
+                                latitude = addr.pointLat,
+                                longitude = addr.pointLng,
+                                originalItem = StreetOrLandmark(
+                                    name = addr.label,
+                                    type = "منزل / عنوان محفوظ",
+                                    city = "محفوظ",
+                                    area = addr.describe(),
+                                    lat = addr.pointLat,
+                                    lng = addr.pointLng
+                                ),
+                                score = score + 15,
+                                distanceKm = dist
+                            )
+                        )
+                    }
+                }
+            } catch (_: Exception) {
             }
         }
 
@@ -381,12 +425,12 @@ object CrossFuzzySearchEngine {
 
         return if (hasGps) {
             distinct.sortedWith(
-                compareByDescending<SearchResult> { it.score >= 80 }
+                compareByDescending<SearchResult> { it.score >= 82 }
                     .thenBy { it.distanceKm ?: Double.MAX_VALUE }
                     .thenByDescending { it.score }
-            ).take(25)
+            ).take(30)
         } else {
-            distinct.sortedByDescending { it.score }.take(25)
+            distinct.sortedByDescending { it.score }.take(30)
         }
     }
 
@@ -434,15 +478,111 @@ object CrossFuzzySearchEngine {
     private fun calculateMatchScore(query: String, target: String): Int {
         if (query.isEmpty() || target.isEmpty()) return 0
         if (target == query) return 100
-        if (target.startsWith(query)) return 90
-        if (target.contains(query)) return 75
+        if (target.startsWith(query)) return 92
+        if (target.contains(query)) return 78
+        return fuzzyTokenMatchScore(query, target)
+    }
 
-        val maxLength = maxOf(query.length, target.length)
-        if (abs(query.length - target.length) > (maxLength * 0.55).toInt() + 1) return 0
+    /**
+     * مطابقة ذكية متسامحة مع الأخطاء الإملائية (حرف أو حرفين) وتدعم الإكمال التلقائي من حرفين فأكثر
+     */
+    fun fuzzyTokenMatchScore(rawQuery: String, rawTarget: String): Int {
+        val q = normalizeText(rawQuery)
+        val t = normalizeText(rawTarget)
+        if (q.isEmpty() || t.isEmpty()) return 0
+        if (t == q) return 100
+        if (t.startsWith(q)) return 94
+        if (t.contains(q)) return 84
 
-        val distance = levenshtein(query, target)
-        val score = ((maxLength - distance).toDouble() / maxLength.toDouble() * 100).toInt()
-        return if (score > 45) score else 0
+        val qSq = ArabicNormalizer.normalizeSquashed(q)
+        val tSq = ArabicNormalizer.normalizeSquashed(t)
+        if (tSq == qSq) return 94
+        if (tSq.startsWith(qSq)) return 88
+        if (qSq.length >= 3 && tSq.contains(qSq)) return 78
+
+        val qTokens = ArabicNormalizer.normalizeLoose(rawQuery)
+            .split(' ', '-', '•', '/', '_', ',')
+            .map { it.trim() }
+            .filter { it.length >= 2 }
+        if (qTokens.isEmpty()) return 0
+
+        val tTokens = ArabicNormalizer.normalizeLoose(rawTarget)
+            .split(' ', '-', '•', '/', '_', ',')
+            .map { it.trim() }
+            .filter { it.length >= 2 }
+        if (tTokens.isEmpty()) return 0
+
+        val tokenScores = IntArray(qTokens.size)
+        for (idx in qTokens.indices) {
+            val qt = qTokens[idx]
+            val qtSq = ArabicNormalizer.normalizeSquashed(qt)
+            var best = 0
+            for (tt in tTokens) {
+                if (tt == qt) {
+                    best = 100
+                    break
+                }
+                if (tt.startsWith(qt)) {
+                    if (88 > best) best = 88
+                    continue
+                }
+                if (qt.length >= 3 && tt.contains(qt)) {
+                    if (78 > best) best = 78
+                }
+                val ttSq = ArabicNormalizer.normalizeSquashed(tt)
+                if (ttSq == qtSq || (qtSq.length >= 2 && ttSq.startsWith(qtSq))) {
+                    if (84 > best) best = 84
+                }
+                if (qt.length >= 3) {
+                    val maxDist = if (qt.length <= 4) 1 else 2
+                    if (abs(qt.length - tt.length) <= maxDist) {
+                        val d = levenshtein(qt, tt)
+                        if (d <= maxDist) {
+                            val s = maxOf(66, 92 - d * 13)
+                            if (s > best) best = s
+                        }
+                    }
+                    if (tt.length >= qt.length && qt.length >= 3) {
+                        val pref = tt.substring(0, qt.length)
+                        val dPref = levenshtein(qt, pref)
+                        if (dPref <= 1) {
+                            val s = 76
+                            if (s > best) best = s
+                        }
+                    }
+                    if (abs(qtSq.length - ttSq.length) <= maxDist) {
+                        val dSq = levenshtein(qtSq, ttSq)
+                        if (dSq <= maxDist) {
+                            val s = maxOf(64, 88 - dSq * 13)
+                            if (s > best) best = s
+                        }
+                    }
+                }
+            }
+            tokenScores[idx] = best
+        }
+
+        val matchedCount = tokenScores.count { it >= 62 }
+        if (matchedCount == 0) return 0
+
+        return when (qTokens.size) {
+            1 -> tokenScores[0]
+            2 -> if (matchedCount == 2) {
+                (tokenScores[0] + tokenScores[1]) / 2
+            } else if (tokenScores.max() >= 88 && qTokens.any { it.length >= 4 }) {
+                54
+            } else {
+                0
+            }
+            else -> {
+                val ratio = (matchedCount * 100) / qTokens.size
+                if (ratio >= 60) {
+                    tokenScores.filter { it >= 62 }.average().toInt()
+                } else {
+                    0
+                }
+            }
+        }
     }
 
     private fun levenshtein(s1: String, s2: String): Int {

@@ -30,4 +30,18 @@ object ArabicNormalizer {
                 if (token.length > 3 && token.startsWith("ال")) token.removePrefix("ال") else token
             }
     }
+
+    fun normalizeSquashed(input: String): String {
+        val base = normalize(input)
+        if (base.length <= 1) return base
+        val sb = StringBuilder(base.length)
+        var prev = '\u0000'
+        for (ch in base) {
+            if (ch != prev || ch == ' ') {
+                sb.append(ch)
+                prev = ch
+            }
+        }
+        return sb.toString()
+    }
 }

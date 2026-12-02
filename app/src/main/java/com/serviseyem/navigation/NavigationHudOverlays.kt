@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,8 +17,11 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +47,7 @@ internal fun NavigationTopHudColumn(
     canDownloadPlacesFromSearch: Boolean,
     nextTurnManeuver: ManeuverType,
     currentInstruction: String,
+    distanceToNextTurnMeters: Double = 0.0,
     targetName: String,
     onBackClick: () -> Unit,
     onOpenValhallaDialog: () -> Unit,
@@ -56,6 +61,9 @@ internal fun NavigationTopHudColumn(
     locationStatus: LocationStatus? = null,
     onLocationStatusAction: () -> Unit = {}
 ) {
+    var isSearchExpanded by remember { mutableStateOf(false) }
+    val showSearchPanel = isSearchExpanded || searchQuery.isNotEmpty() || searchResults.isNotEmpty() || searchMessage != null
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -106,10 +114,28 @@ internal fun NavigationTopHudColumn(
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 IconButton(
+                    onClick = { isSearchExpanded = !showSearchPanel },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(
+                            if (showSearchPanel) Color(0xFF1D4ED8).copy(alpha = 0.94f) else Color(0xFF0B1220).copy(alpha = 0.92f),
+                            RoundedCornerShape(14.dp)
+                        )
+                        .testTag("nav_search_toggle")
+                ) {
+                    Icon(
+                        imageVector = if (showSearchPanel) Icons.Default.SearchOff else Icons.Default.Search,
+                        contentDescription = "البحث عن وجهة",
+                        tint = if (showSearchPanel) Color.White else Color(0xFF00E5FF)
+                    )
+                }
+
+                IconButton(
                     onClick = onOpenDestChooser,
                     modifier = Modifier
                         .size(48.dp)
                         .background(Color(0xFF0B1220).copy(alpha = 0.92f), RoundedCornerShape(14.dp))
+                        .testTag("nav_change_dest_button")
                 ) {
                     Icon(
                         imageVector = Icons.Default.AltRoute,
@@ -123,6 +149,7 @@ internal fun NavigationTopHudColumn(
                     modifier = Modifier
                         .size(48.dp)
                         .background(Color(0xFF0B1220).copy(alpha = 0.92f), RoundedCornerShape(14.dp))
+                        .testTag("nav_mute_toggle")
                 ) {
                     Icon(
                         imageVector = if (isVoiceMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
@@ -197,103 +224,117 @@ internal fun NavigationTopHudColumn(
             }
         }
 
-        // Search Bar
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = Color(0xFF0B1220).copy(alpha = 0.95f),
-            border = BorderStroke(1.dp, Color(0xFF3A6BFF).copy(alpha = 0.45f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchQueryChange,
-                    placeholder = { Text("بحث عن مكان، شارع، أو خدمة لتغيير الوجهة...", color = Color.White.copy(alpha = 0.6f), fontSize = 12.5.sp) },
-                    textStyle = androidx.compose.ui.text.TextStyle(
-                        color = Color.White,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium
-                    ),
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF00E5FF)) },
-                    trailingIcon = {
-                        if (isSearching) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF00E5FF))
-                        } else if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = onClearSearch) {
-                                Icon(Icons.Default.Close, contentDescription = "مسح", tint = Color.Gray)
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        cursorColor = Color(0xFF00E5FF)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 50.dp)
-                )
-
-                if (searchResults.isNotEmpty()) {
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 200.dp)
-                    ) {
-                        items(searchResults) { result ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onSelectSearchResult(result) }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (result.isLocal) Icons.Default.Place else Icons.Default.LocationSearching,
-                                    contentDescription = null,
-                                    tint = if (result.isLocal) Color(0xFF10B981) else Color(0xFF38BDF8),
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = result.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(text = result.subtitle, color = Color.Gray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Collapsible Search Bar
+        AnimatedVisibility(visible = showSearchPanel) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF0B1220).copy(alpha = 0.95f),
+                border = BorderStroke(1.dp, Color(0xFF3A6BFF).copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        placeholder = { Text("ابحث عن جولة، محل، جامع، بريد، أو شخص...", color = Color.White.copy(alpha = 0.6f), fontSize = 12.5.sp) },
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            color = Color.White,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF00E5FF)) },
+                        trailingIcon = {
+                            if (isSearching) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF00E5FF))
+                            } else {
+                                IconButton(
+                                    onClick = {
+                                        if (searchQuery.isNotEmpty()) {
+                                            onClearSearch()
+                                        } else {
+                                            isSearchExpanded = false
+                                        }
+                                    }
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = "إغلاق البحث", tint = Color.Gray)
                                 }
                             }
-                            HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
-                        }
-                    }
-                } else if (searchMessage != null) {
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = searchMessage,
-                            color = Color(0xFFF59E0B),
-                            fontSize = 12.sp
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = onOpenDestChooser,
-                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                            ) {
-                                Text("اختر وجهة بديلة 🎯", color = Color.White, fontSize = 11.5.sp)
+                        },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            cursorColor = Color(0xFF00E5FF)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 50.dp)
+                            .testTag("nav_search_input")
+                    )
+
+                    if (searchResults.isNotEmpty()) {
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 200.dp)
+                        ) {
+                            items(searchResults) { result ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            isSearchExpanded = false
+                                            onSelectSearchResult(result)
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (result.isLocal) Icons.Default.Place else Icons.Default.LocationSearching,
+                                        contentDescription = null,
+                                        tint = if (result.isLocal) Color(0xFF10B981) else Color(0xFF38BDF8),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(text = result.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(text = result.subtitle, color = Color.Gray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
                             }
-                            if (canDownloadPlacesFromSearch) {
-                                Button(
-                                    onClick = onOpenPlacesDownload,
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                        }
+                    } else if (searchMessage != null) {
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = searchMessage,
+                                color = Color(0xFFF59E0B),
+                                fontSize = 12.sp
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = onOpenDestChooser,
                                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                 ) {
-                                    Text("تحميل الأماكن", color = Color.Black, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                    Text("اختر وجهة بديلة 🎯", color = Color.White, fontSize = 11.5.sp)
+                                }
+                                if (canDownloadPlacesFromSearch) {
+                                    Button(
+                                        onClick = onOpenPlacesDownload,
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                                    ) {
+                                        Text("تحميل الأماكن", color = Color.Black, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }
@@ -302,25 +343,32 @@ internal fun NavigationTopHudColumn(
             }
         }
 
-        // Dynamic Turn-by-Turn Card
+        // Dynamic Turn-by-Turn Banner
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = Color(0xFF0B1220).copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, Color(0xFF3A6BFF).copy(alpha = 0.55f)),
-            shadowElevation = 8.dp,
-            modifier = Modifier.fillMaxWidth()
+            color = Color.Transparent,
+            border = BorderStroke(1.2.dp, Color(0xFF10B981).copy(alpha = 0.7f)),
+            shadowElevation = 10.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF064E3B).copy(alpha = 0.96f), Color(0xFF0B1220).copy(alpha = 0.96f))
+                    )
+                )
         ) {
             Row(
-                modifier = Modifier.padding(14.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(52.dp)
+                        .size(54.dp)
                         .background(
-                            Brush.verticalGradient(listOf(Color(0xFF5B86FF), Color(0xFF3A6BFF), Color(0xFF2851D8))),
-                            RoundedCornerShape(14.dp)
+                            Brush.verticalGradient(listOf(Color(0xFF34D399), Color(0xFF10B981), Color(0xFF059669))),
+                            RoundedCornerShape(16.dp)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -339,22 +387,42 @@ internal fun NavigationTopHudColumn(
                     )
                 }
 
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (distanceToNextTurnMeters > 0.0) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color(0xFF10B981).copy(alpha = 0.24f),
+                                border = BorderStroke(1.dp, Color(0xFF34D399))
+                            ) {
+                                Text(
+                                    text = "بعد ${HaversinePrecisionNavigator.formatDistanceArabic(distanceToNextTurnMeters)}",
+                                    color = Color(0xFFA7F3D0),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Black,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "🏁 $targetName",
+                            color = Color(0xFF38BDF8),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                    }
                     Text(
                         text = currentInstruction,
                         color = Color.White,
-                        fontSize = 14.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "الوجهة: $targetName",
-                        color = Color(0xFF38BDF8),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -367,6 +435,9 @@ internal fun NavigationTopHudColumn(
 internal fun NavigationFloatingWidgets(
     speedKmh: Int,
     is3DMode: Boolean = true,
+    navMapStyle: String = "osm_streets",
+    isFollowingUser: Boolean = true,
+    onCycleMapStyle: () -> Unit = {},
     onToggle3D: () -> Unit = {},
     onReportHazardClick: () -> Unit = {},
     onRecenterClick: () -> Unit,
@@ -374,17 +445,55 @@ internal fun NavigationFloatingWidgets(
 ) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Map Style Switcher (Streets -> Satellite Hybrid -> Night)
+        Surface(
+            shape = CircleShape,
+            color = Color(0xFF0F172A).copy(alpha = 0.94f),
+            border = BorderStroke(
+                1.5.dp,
+                when (navMapStyle) {
+                    "satellite_hybrid" -> Color(0xFF10B981)
+                    "night" -> Color(0xFF818CF8)
+                    else -> Color(0xFF38BDF8)
+                }
+            ),
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable { onCycleMapStyle() }
+                .testTag("nav_style_toggle")
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = when (navMapStyle) {
+                        "satellite_hybrid" -> Icons.Default.SatelliteAlt
+                        "night" -> Icons.Default.Bedtime
+                        else -> Icons.Default.Map
+                    },
+                    contentDescription = "تبديل نمط الخريطة",
+                    tint = when (navMapStyle) {
+                        "satellite_hybrid" -> Color(0xFF10B981)
+                        "night" -> Color(0xFF818CF8)
+                        else -> Color(0xFF38BDF8)
+                    },
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+        }
+
         // 3D / 2D Perspective Toggle Button
         Surface(
             shape = CircleShape,
             color = Color(0xFF0F172A).copy(alpha = 0.94f),
             border = BorderStroke(1.5.dp, if (is3DMode) Color(0xFF00E5FF) else Color(0xFF64748B)),
             modifier = Modifier
-                .size(46.dp)
+                .size(48.dp)
+                .clip(CircleShape)
                 .clickable { onToggle3D() }
+                .testTag("nav_3d_toggle")
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(
@@ -400,9 +509,10 @@ internal fun NavigationFloatingWidgets(
         IconButton(
             onClick = onReportHazardClick,
             modifier = Modifier
-                .size(46.dp)
+                .size(48.dp)
                 .background(Color(0xFF7F1D1D).copy(alpha = 0.94f), CircleShape)
                 .clip(CircleShape)
+                .testTag("nav_hazard_button")
         ) {
             Icon(
                 imageVector = Icons.Default.Warning,
@@ -437,10 +547,248 @@ internal fun NavigationFloatingWidgets(
             onClick = onRecenterClick,
             modifier = Modifier
                 .size(48.dp)
-                .background(Color(0xFF0B1220).copy(alpha = 0.92f), CircleShape)
+                .background(
+                    if (isFollowingUser) Color(0xFF0B1220).copy(alpha = 0.92f) else Color(0xFF1D4ED8).copy(alpha = 0.95f),
+                    CircleShape
+                )
                 .clip(CircleShape)
+                .testTag("nav_recenter_fab")
         ) {
-            Icon(imageVector = Icons.Default.MyLocation, contentDescription = "موقعي", tint = Color(0xFF00E5FF))
+            Icon(
+                imageVector = Icons.Default.MyLocation,
+                contentDescription = "إعادة التمركز على موقعي",
+                tint = if (isFollowingUser) Color(0xFF00E5FF) else Color.White
+            )
+        }
+    }
+}
+
+@Composable
+internal fun NavigationCorridorPoiStrip(
+    corridorPois: List<CorridorPoi>,
+    userAlongMeters: Double,
+    selectedPoiId: String?,
+    onFocusPoi: (CorridorPoi) -> Unit,
+    onNavigateToPoi: (CorridorPoi) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (corridorPois.isEmpty()) return
+
+    var isExpanded by remember { mutableStateOf(false) }
+    var filterTab by remember { mutableStateOf("ALL") } // ALL, ROUNDS_AREAS, SHOPS_SERVICES
+
+    val upcomingPois = remember(corridorPois, userAlongMeters, filterTab) {
+        val base = corridorPois.filter { it.alongMeters >= (userAlongMeters - 120.0) }
+            .ifEmpty { corridorPois }
+        when (filterTab) {
+            "ROUNDS_AREAS" -> base.filter {
+                it.category == CorridorPoiCategory.ROUNDABOUT ||
+                    it.category == CorridorPoiCategory.AREA ||
+                    it.category == CorridorPoiCategory.LANDMARK
+            }
+            "SHOPS_SERVICES" -> base.filter {
+                it.category == CorridorPoiCategory.STORE ||
+                    it.category == CorridorPoiCategory.PROVIDER ||
+                    it.category == CorridorPoiCategory.FUEL ||
+                    it.category == CorridorPoiCategory.MEDICAL ||
+                    it.category == CorridorPoiCategory.MOSQUE ||
+                    it.category == CorridorPoiCategory.RESTAURANT
+            }
+            else -> base
+        }
+    }
+
+    val selectedPoi = remember(corridorPois, selectedPoiId) {
+        selectedPoiId?.let { id -> corridorPois.firstOrNull { it.id == id } }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xFF0B1220).copy(alpha = 0.95f),
+        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.4f)),
+        shadowElevation = 10.dp,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clickable { isExpanded = !isExpanded }
+                    .testTag("nav_corridor_strip_toggle"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Signpost,
+                        contentDescription = null,
+                        tint = Color(0xFFF59E0B),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "معالم وجولات على المسار (${upcomingPois.size})",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    imageVector = if (isExpanded) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
+                    contentDescription = if (isExpanded) "طي الشريط" else "توسيع الشريط",
+                    tint = Color(0xFF94A3B8),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            AnimatedVisibility(visible = isExpanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            "ALL" to "الكل (${corridorPois.size})",
+                            "ROUNDS_AREAS" to "🔄 جولات ومناطق",
+                            "SHOPS_SERVICES" to "🛍️ محلات وخدمات"
+                        ).forEach { (key, label) ->
+                            val active = filterTab == key
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (active) Color(0xFF3A6BFF) else Color(0xFF162032),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (active) Color(0xFF93C5FD) else Color.White.copy(alpha = 0.1f)
+                                ),
+                                modifier = Modifier
+                                    .clickable { filterTab = key }
+                                    .defaultMinSize(minHeight = 32.dp)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = Color.White,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (upcomingPois.isEmpty()) {
+                        Text(
+                            text = "لا توجد نقاط مطابقة لهذا التصنيف في الجزء المتبقي من المسار.",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                    } else {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(upcomingPois, key = { it.id }) { poi ->
+                                val aheadM = (poi.alongMeters - userAlongMeters).coerceAtLeast(0.0)
+                                val aheadLabel = if (aheadM < 60.0 && poi.alongMeters < userAlongMeters) {
+                                    "قربك"
+                                } else {
+                                    "بعد ${HaversinePrecisionNavigator.formatDistanceArabic(aheadM)}"
+                                }
+                                val isSel = selectedPoiId == poi.id
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSel) Color(0xFF1E3A8A).copy(alpha = 0.85f) else Color(0xFF14202E),
+                                    border = BorderStroke(
+                                        1.2.dp,
+                                        if (isSel) Color(0xFF00E5FF) else Color.White.copy(alpha = 0.14f)
+                                    ),
+                                    modifier = Modifier
+                                        .widthIn(min = 138.dp, max = 210.dp)
+                                        .clickable { onFocusPoi(poi) }
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Text(text = poi.emoji, fontSize = 13.sp)
+                                            Text(
+                                                text = poi.name,
+                                                color = Color.White,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Text(
+                                            text = "$aheadLabel • ${poi.sideAr}",
+                                            color = Color(0xFF38BDF8),
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (selectedPoi != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFF162032), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = "${selectedPoi.emoji} ${selectedPoi.name}",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = selectedPoi.subtitle,
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            TextButton(
+                                onClick = { onNavigateToPoi(selectedPoi) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                            ) {
+                                Text("توجيه له", color = Color(0xFF10B981), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

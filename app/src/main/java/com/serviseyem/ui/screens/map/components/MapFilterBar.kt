@@ -241,8 +241,8 @@ fun MapFilterBar(
                         onValueChange = onSearchQueryChange,
                         placeholder = {
                             Text(
-                                text = "ابحث عن جولة، صرافة، جامع، شارع...",
-                                fontSize = 12.5.sp,
+                                text = "ابحث عن شارع، محل، جامع، بريد، صالة، مالك...",
+                                fontSize = 12.sp,
                                 color = Color.White.copy(alpha = 0.6f),
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -265,7 +265,10 @@ fun MapFilterBar(
                             imeAction = ImeAction.Search
                         ),
                         keyboardActions = KeyboardActions(
-                            onSearch = { isSearchFocused = false }
+                            onSearch = {
+                                isSearchFocused = false
+                                keyboardController?.hide()
+                            }
                         ),
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
@@ -411,7 +414,7 @@ fun MapFilterBar(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                val icon = when(res.type) {
+                                val icon = when (res.type) {
                                     CrossFuzzySearchEngine.SearchType.CITY -> "🇾🇪"
                                     CrossFuzzySearchEngine.SearchType.AREA -> "📍"
                                     CrossFuzzySearchEngine.SearchType.STREET -> "🛣️"
@@ -419,7 +422,20 @@ fun MapFilterBar(
                                     CrossFuzzySearchEngine.SearchType.PERSON -> "👤"
                                     CrossFuzzySearchEngine.SearchType.STORE -> "🏪"
                                     CrossFuzzySearchEngine.SearchType.PROPERTY -> "🏠"
-                                    CrossFuzzySearchEngine.SearchType.LANDMARK -> "🏛️"
+                                    CrossFuzzySearchEngine.SearchType.LANDMARK -> when {
+                                        res.subtitle.contains("📮") || res.title.contains("بريد") -> "📮"
+                                        res.subtitle.contains("🚔") || res.title.contains("شرطة") -> "🚔"
+                                        res.subtitle.contains("🎊") || res.title.contains("صالة") || res.title.contains("قاعة") -> "🎊"
+                                        res.subtitle.contains("🕌") || res.title.contains("مسجد") -> "🕌"
+                                        res.subtitle.contains("🎓") || res.title.contains("مدرسة") || res.title.contains("جامعة") -> "🎓"
+                                        res.subtitle.contains("🔄") || res.title.contains("جولة") -> "🔄"
+                                        res.subtitle.contains("💱") || res.title.contains("صراف") -> "💱"
+                                        res.subtitle.contains("🏥") || res.title.contains("مستشفى") -> "🏥"
+                                        res.subtitle.contains("🍽️") || res.title.contains("مطعم") -> "🍽️"
+                                        res.subtitle.contains("🛍️") || res.title.contains("سوق") -> "🛍️"
+                                        res.subtitle.contains("🏠") -> "🏠"
+                                        else -> "🏛️"
+                                    }
                                 }
                                 
                                 Box(

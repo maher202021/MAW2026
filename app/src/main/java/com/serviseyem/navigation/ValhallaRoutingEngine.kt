@@ -177,6 +177,7 @@ internal object ValhallaRoutingEngine {
             val instructions = mutableListOf<NavigationInstruction>()
             val legs = route.optJSONArray("legs")
             var remDist = totalDistM
+            var searchStartIdx = 0
             if (legs != null && legs.length() > 0) {
                 val steps = legs.getJSONObject(0).optJSONArray("steps")
                 if (steps != null) {
@@ -191,6 +192,18 @@ internal object ValhallaRoutingEngine {
                         val mLon = locArr?.optDouble(0, endLon) ?: endLon
                         val mLat = locArr?.optDouble(1, endLat) ?: endLat
 
+                        var matchedIdx = searchStartIdx.coerceAtMost((points.size - 1).coerceAtLeast(0))
+                        var bestDist = Double.MAX_VALUE
+                        for (idx in searchStartIdx until points.size) {
+                            val d = HaversinePrecisionNavigator.distanceMeters(mLat, mLon, points[idx].lat, points[idx].lon)
+                            if (d < bestDist) {
+                                bestDist = d
+                                matchedIdx = idx
+                            }
+                            if (bestDist < 15.0 && d > 45.0) break
+                        }
+                        searchStartIdx = matchedIdx
+
                         val (maneuverType, arText) = translateOsrmManeuver(mTypeStr, mModStr, streetName, destinationName)
                         instructions.add(
                             NavigationInstruction(
@@ -200,7 +213,8 @@ internal object ValhallaRoutingEngine {
                                 segmentDistance = stepDist,
                                 streetName = streetName,
                                 maneuverLat = mLat,
-                                maneuverLon = mLon
+                                maneuverLon = mLon,
+                                shapeIndex = matchedIdx
                             )
                         )
                         remDist = (remDist - stepDist).coerceAtLeast(0.0)

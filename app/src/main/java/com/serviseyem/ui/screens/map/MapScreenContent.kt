@@ -120,6 +120,11 @@ fun MapScreenContent(
         }
     }
 
+    val settingsState by viewModel.settings.collectAsState()
+    val adminRole by viewModel.adminRole.collectAsState()
+    val currentUserId by viewModel.currentUserId.collectAsState()
+    val isPrivilegedAdmin = adminRole in setOf("OWNER", "MAIN_ADMIN", "SUPER_ADMIN", "ADMIN", "SUPERVISOR")
+
     BackHandler(enabled = true) {
         when {
             pickingDestination -> {
@@ -130,14 +135,24 @@ fun MapScreenContent(
                 longPressDraftPoint = null
             }
             state.selectedEntity != null -> state.resetSelection()
+            state.currentMapMode == MapMode.AR_VPS -> {
+                state.currentMapMode = MapMode.VELA_3D
+            }
+            state.currentMapMode == MapMode.NAVIGATION -> {
+                val fallbackLayer = settingsState.defaultMapBaseLayer.ifBlank { "esri_world_imagery" }
+                state.currentMapMode = MapMode.VELA_3D
+                state.currentMapLayer = fallbackLayer
+                val quotedFallback = org.json.JSONObject.quote(fallbackLayer)
+                webViewRef?.post {
+                    webViewRef?.evaluateJavascript(
+                        "if (window.clearRoute) { window.clearRoute(); } if (window.switchLayer) { window.switchLayer($quotedFallback); }",
+                        null
+                    )
+                }
+            }
             else -> onBackClick()
         }
     }
-
-    val settingsState by viewModel.settings.collectAsState()
-    val adminRole by viewModel.adminRole.collectAsState()
-    val currentUserId by viewModel.currentUserId.collectAsState()
-    val isPrivilegedAdmin = adminRole in setOf("OWNER", "MAIN_ADMIN", "SUPER_ADMIN", "ADMIN", "SUPERVISOR")
 
     val mapBlockedByAdmin = !settingsState.isMapFeatureEnabled && !isPrivilegedAdmin
     val mapBlockedForGuest = !settingsState.showMapToVisitors && currentUserId == "guest" && !isPrivilegedAdmin
@@ -195,7 +210,7 @@ fun MapScreenContent(
 
     LaunchedEffect(settingsState.defaultMapBaseLayer) {
         val defaultLayer = settingsState.defaultMapBaseLayer.ifBlank { "esri_world_imagery" }
-        if (state.currentMapMode != MapMode.NAVIGATION) {
+        if (state.currentMapMode != MapMode.NAVIGATION && defaultLayer != "osm_ar") {
             state.currentMapLayer = defaultLayer
         }
     }
@@ -366,11 +381,12 @@ fun MapScreenContent(
             gnssDiagnosticsManager.stopMonitoring()
         }
     }
-    LaunchedEffect(userLatState, userLngState) {
+    LaunchedEffect(userLatState, userLngState, hasRealLocation) {
+        if (!hasRealLocation) return@LaunchedEffect
         val loc = android.location.Location("fusion").apply {
             latitude = userLatState
             longitude = userLngState
-            accuracy = 10f
+            accuracy = userAccuracyMeters.coerceAtLeast(5f)
         }
         gpsFusionFilter.onLocationUpdate(loc)
     }
@@ -456,10 +472,6 @@ fun MapScreenContent(
                 themeColors = themeColors
             )
 
-            BackHandler(enabled = state.currentMapMode == MapMode.AR_VPS) {
-                state.currentMapMode = MapMode.VELA_3D
-            }
-
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -485,8 +497,6 @@ fun MapScreenContent(
                     searchQuery = state.searchQuery,
                     onSearchQueryChange = { state.searchQuery = it },
                     onResultSelected = { result ->
-                        state.panOffset = Offset.Zero
-                        state.zoomScale = 1.8f
                         webViewRef?.post {
                             webViewRef?.evaluateJavascript(
                                 "if (window.flyToLocation) { window.flyToLocation(${result.latitude}, ${result.longitude}, 17); }",
@@ -597,13 +607,9 @@ fun MapScreenContent(
                 onOpenDestChooser = { showDestChooser = true },
                 onOpenValhallaDialog = { showValhallaDialog = true },
                 onOpenRegionsDialog = { showRegionsDialog = true },
+                hasBottomOverlay = state.selectedEntity != null || state.currentMapMode == MapMode.NAVIGATION || pickingDestination || longPressDraftPoint != null,
                 modifier = Modifier.fillMaxSize()
             )
-
-            BackHandler(enabled = state.currentMapMode == MapMode.NAVIGATION) {
-                state.currentMapMode = MapMode.VELA_3D
-                webViewRef?.post { webViewRef?.evaluateJavascript("if (window.clearRoute) { window.clearRoute(); }", null) }
-            }
 
             if (pickingDestination) {
                 MapPickDestinationBar(
@@ -651,6 +657,27 @@ fun MapScreenContent(
                         val quotedName = org.json.JSONObject.quote(destName)
                         val script = "if (window.drawRoute) { window.drawRoute($lat1, $lng1, $lat2, $lng2, '#00E5FF', $quotedName); }"
                         webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+                        coroutineScope.launch {
+                            val pois = com.serviseyem.navigation.RouteCorridorPoiFinder.findCorridorPois(
+                                context = context,
+                                routePoints = listOf(
+                                    com.serviseyem.navigation.RoutePoint(lat1, lng1),
+                                    com.serviseyem.navigation.RoutePoint(lat2, lng2)
+                                ),
+                                providers = providers,
+                                stores = stores,
+                                properties = properties,
+                                savedAddresses = savedAddresses,
+                                includeOnlineOverpass = false
+                            )
+                            val poisJson = com.serviseyem.navigation.RouteCorridorPoiFinder.toJsonArray(pois)
+                            webViewRef?.post {
+                                webViewRef?.evaluateJavascript(
+                                    "if (window.setRouteCorridorPois) { window.setRouteCorridorPois($poisJson); }",
+                                    null
+                                )
+                            }
+                        }
                     },
                     onClearRoute = {
                         webViewRef?.post { webViewRef?.evaluateJavascript("if (window.clearRoute) { window.clearRoute(); }", null) }

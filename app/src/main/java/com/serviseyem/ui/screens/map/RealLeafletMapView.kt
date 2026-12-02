@@ -25,6 +25,9 @@ import com.serviseyem.ui.screens.map.utils.MapJsonBuilder
 import com.serviseyem.ui.screens.map.utils.OfflineMapManager
 import com.serviseyem.utils.VisualThemePalette
 import com.serviseyem.utils.resolveThemePalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * 🗺️ RealLeafletMapView (100% Free OpenStreetMap + Offline Tile Cache Engine)
@@ -49,7 +52,8 @@ fun RealLeafletMapView(
     onPanOffsetChange: (Offset) -> Unit = {},
     selectedEntity: Any? = null,
     mapMode: MapMode = MapMode.VELA_3D,
-    currentMapLayer: String = "osm_ar",
+    currentMapLayer: String = "esri_world_imagery",
+    onBaseLayerChanged: ((String) -> Unit)? = null,
     maxZoom: Int = 22,
     showSatMenu: Boolean = true,
     showMeasureTool: Boolean = true,
@@ -75,6 +79,8 @@ fun RealLeafletMapView(
     eumetLayer: String = "",
     onOverlayStatus: ((String, Boolean) -> Unit)? = null,
     isDataSaverActive: Boolean = false,
+    isLabelsOverlayActive: Boolean = true,
+    recenterTrigger: Int = 0,
     pickMode: Boolean = false,
     onMapPicked: ((Double, Double) -> Unit)? = null,
     onMapLongPress: ((Double, Double) -> Unit)? = null,
@@ -85,6 +91,8 @@ fun RealLeafletMapView(
 ) {
     val context = LocalContext.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val coroutineScope = rememberCoroutineScope()
+    var viewportQueryJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var isMapReady by remember { mutableStateOf(false) }
     var hasTilesLoaded by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -104,6 +112,7 @@ fun RealLeafletMapView(
     val latestOnGibsInfo by rememberUpdatedState(onGibsInfo)
     val latestOnOverlayStatus by rememberUpdatedState(onOverlayStatus)
     val latestOnMapLoadFailed by rememberUpdatedState(onMapLoadFailed)
+    val latestOnBaseLayerChanged by rememberUpdatedState(onBaseLayerChanged)
     
     // التحقق المسبق من وجود ملف map.html لتجنب الشاشات السوداء تماماً
     val isAssetAvailable = remember {
@@ -162,6 +171,90 @@ fun RealLeafletMapView(
             val script = "if (window.setMarkers) { window.setMarkers($quoted); }"
             webViewRef?.evaluateJavascript(script, null)
         }
+    }
+
+    // إرسال جميع تسميات المدن والمناطق والشوارع والجولات والمساجد والمدارس والبريد والشرطة وصالات الأفراح والمنازل/المالكين
+    LaunchedEffect(isMapReady, nearbyProperties, selectedCity) {
+        if (!isMapReady || webViewRef == null) return@LaunchedEffect
+        val labelsJson = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val arr = org.json.JSONArray()
+            val landmarks = com.serviseyem.utils.CrossFuzzySearchEngine.getOrLoadLandmarks(context)
+            landmarks.forEach { lm ->
+                val raw = "${lm.type} ${lm.name} ${lm.area}"
+                val (catCode, minZ) = when {
+                    raw.contains("جولة") || raw.contains("دوار") -> "roundabout" to 12
+                    raw.contains("شارع") || raw.contains("طريق") || raw.contains("خط") -> "street" to 13
+                    raw.contains("بريد") -> "post" to 13
+                    raw.contains("شرط") || raw.contains("مخفر") -> "police" to 13
+                    raw.contains("صالة") || raw.contains("قاعة") || raw.contains("افراح") -> "wedding" to 13
+                    raw.contains("مسجد") || (raw.contains("جامع") && !raw.contains("جامعة")) -> "mosque" to 13
+                    raw.contains("جامعة") || raw.contains("كلية") || raw.contains("مدرسة") -> "school" to 13
+                    raw.contains("سوق") || raw.contains("متجر") || raw.contains("محل") -> "market" to 14
+                    raw.contains("صراف") || raw.contains("بنك") || raw.contains("كريمي") -> "exchange" to 14
+                    raw.contains("مستشفى") || raw.contains("مستوصف") -> "medical" to 13
+                    raw.contains("مطعم") || raw.contains("بوفيه") -> "food" to 14
+                    raw.contains("منزل") || raw.contains("بيت") || raw.contains("مبنى") || raw.contains("المالك:") -> "house" to 15
+                    raw.contains("منطقة") || raw.contains("حي") -> "area" to 11
+                    else -> "poi" to 13
+                }
+                val ownerOrArea = lm.area.takeIf { it.isNotBlank() && it != lm.name }.orEmpty()
+                arr.put(
+                    org.json.JSONObject()
+                        .put("n", lm.name)
+                        .put("t", lm.type)
+                        .put("a", ownerOrArea)
+                        .put("c", catCode)
+                        .put("la", lm.lat)
+                        .put("lo", lm.lng)
+                        .put("z", minZ)
+                )
+            }
+            com.serviseyem.ui.screens.map.utils.OfflineMapManager.MAJOR_YEMENI_CITIES.forEach { city ->
+                arr.put(
+                    org.json.JSONObject()
+                        .put("n", city.nameAr)
+                        .put("t", "مدينة")
+                        .put("a", "")
+                        .put("c", "city")
+                        .put("la", city.latitude)
+                        .put("lo", city.longitude)
+                        .put("z", 5)
+                )
+            }
+            try {
+                com.serviseyem.utils.LandmarkAddressStore(context).all().forEach { addr ->
+                    arr.put(
+                        org.json.JSONObject()
+                            .put("n", addr.label)
+                            .put("t", "منزل / عنوان")
+                            .put("a", addr.describe())
+                            .put("c", "house")
+                            .put("la", addr.pointLat)
+                            .put("lo", addr.pointLng)
+                            .put("z", 14)
+                    )
+                }
+            } catch (_: Exception) {
+            }
+            nearbyProperties.forEach { pr ->
+                if (pr.latitude != 0.0 && pr.longitude != 0.0) {
+                    val label = if (pr.ownerName.isNotBlank()) "${pr.title} (${pr.ownerName})" else pr.title
+                    arr.put(
+                        org.json.JSONObject()
+                            .put("n", label)
+                            .put("t", "منزل / عقار")
+                            .put("a", pr.ownerName.ifBlank { pr.localNeighborhood })
+                            .put("c", "house")
+                            .put("la", pr.latitude)
+                            .put("lo", pr.longitude)
+                            .put("z", 15)
+                    )
+                }
+            }
+            arr.toString()
+        }
+        val quotedLabels = org.json.JSONObject.quote(labelsJson)
+        webViewRef?.evaluateJavascript("if (window.setSemanticLandmarks) { window.setSemanticLandmarks($quotedLabels); }", null)
     }
 
     // تحديث موقع المستخدم الفعلي على الخريطة
@@ -266,10 +359,16 @@ fun RealLeafletMapView(
         webViewRef?.evaluateJavascript("if (window.setEumet) { window.setEumet(${eumetEnabled && safe.isNotEmpty()}, $quotedSafe); }", null)
     }
 
-    // [نظام خرائط وملاحة عالمي - ملكنا] مزامنة وضع توفير البيانات
+    // [نظام خرائط وملاحة عالمي - ملكنا] مزامنة وضع توفير البيانات وتسميات الشوارع
     LaunchedEffect(isMapReady, isDataSaverActive) {
         if (isMapReady && webViewRef != null) {
             webViewRef?.evaluateJavascript("if (window.setDataSaver) { window.setDataSaver($isDataSaverActive); }", null)
+        }
+    }
+
+    LaunchedEffect(isMapReady, isLabelsOverlayActive) {
+        if (isMapReady && webViewRef != null) {
+            webViewRef?.evaluateJavascript("if (window.setLabelsOverlay) { window.setLabelsOverlay($isLabelsOverlayActive); }", null)
         }
     }
 
@@ -286,9 +385,9 @@ fun RealLeafletMapView(
         }
     }
 
-    // [تعديل] إعادة التمركز إلى موقع المستخدم عند استدعاء زر موقعي (panOffset = Offset.Zero)
-    LaunchedEffect(panOffset) {
-        if (isMapReady && webViewRef != null && panOffset == Offset.Zero) {
+    // إعادة التمركز الصريح عند الضغط على زر موقعي فقط دون خطف الكاميرا أثناء البحث أو تغيير المدينة
+    LaunchedEffect(isMapReady, recenterTrigger) {
+        if (isMapReady && webViewRef != null && recenterTrigger > 0) {
             webViewRef?.evaluateJavascript("if (window.recenterUser) { window.recenterUser(); }", null)
         }
     }
@@ -327,6 +426,7 @@ fun RealLeafletMapView(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
+                        setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                         setBackgroundColor(android.graphics.Color.parseColor("#14202E"))
                         if (com.serviseyem.utils.OfflineTileInterceptor.migrateCacheIfNeeded(ctx)) {
                             clearCache(true)
@@ -445,6 +545,45 @@ fun RealLeafletMapView(
                             @JavascriptInterface
                             fun onOverlayStatus(name: String, ok: Boolean) {
                                 post { latestOnOverlayStatus?.invoke(name, ok) }
+                            }
+
+                            @JavascriptInterface
+                            fun onLayerChanged(layerKey: String) {
+                                post { latestOnBaseLayerChanged?.invoke(layerKey) }
+                            }
+
+                            @JavascriptInterface
+                            fun onViewportChanged(south: Double, north: Double, west: Double, east: Double, zoom: Int) {
+                                viewportQueryJob?.cancel()
+                                viewportQueryJob = coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                    kotlinx.coroutines.delay(90L)
+                                    val places = com.serviseyem.utils.OfflinePlacesDb.queryInBounds(
+                                        ctx,
+                                        minLat = south,
+                                        maxLat = north,
+                                        minLng = west,
+                                        maxLng = east,
+                                        limit = if (zoom >= 15) 180 else 100
+                                    )
+                                    val arr = org.json.JSONArray()
+                                    places.forEach { p ->
+                                        arr.put(
+                                            org.json.JSONObject()
+                                                .put("n", p.name)
+                                                .put("k", p.kind)
+                                                .put("i", p.importance)
+                                                .put("la", p.lat)
+                                                .put("lo", p.lng)
+                                        )
+                                    }
+                                    val quoted = org.json.JSONObject.quote(arr.toString())
+                                    post {
+                                        webViewRef?.evaluateJavascript(
+                                            "if (window.setViewportDbPlaces) { window.setViewportDbPlaces($quoted); }",
+                                            null
+                                        )
+                                    }
+                                }
                             }
                         }, "AndroidBridge")
 

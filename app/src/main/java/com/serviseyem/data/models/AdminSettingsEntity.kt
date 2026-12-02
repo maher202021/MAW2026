@@ -60,7 +60,7 @@ data class AdminSettingsEntity(
     // Map feature switches
     val isMapFeatureEnabled: Boolean = true,
     val mapProvider: String = "LEAFLET_OSM",
-    val defaultMapBaseLayer: String = "osm_ar",
+    val defaultMapBaseLayer: String = "esri_world_imagery",
     val showMapToVisitors: Boolean = true,
     val showProvidersOnMap: Boolean = true,
     val showStoresOnMap: Boolean = true,

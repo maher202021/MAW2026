@@ -18,11 +18,12 @@ object OsmContributionManager {
 
     data class LandmarkNode(
         val name: String,
-        val category: String, // "mosque", "water_well", "market", "fuel", "workshop"
+        val category: String, // "mosque", "house", "shop", "wedding_hall", "post_office", "police", "school", "market", "water_well", "fuel", "workshop"
         val latitude: Double,
         val longitude: Double,
         val city: String,
         val notes: String = "",
+        val ownerName: String = "",
         val timestamp: Long = System.currentTimeMillis()
     )
 
@@ -39,6 +40,7 @@ object OsmContributionManager {
             put("longitude", node.longitude)
             put("city", node.city)
             put("notes", node.notes)
+            put("ownerName", node.ownerName)
             put("timestamp", node.timestamp)
         }
         array.put(obj)
@@ -62,6 +64,7 @@ object OsmContributionManager {
                         longitude = obj.getDouble("longitude"),
                         city = obj.getString("city"),
                         notes = obj.optString("notes", ""),
+                        ownerName = obj.optString("ownerName", ""),
                         timestamp = obj.optLong("timestamp", System.currentTimeMillis())
                     )
                 )

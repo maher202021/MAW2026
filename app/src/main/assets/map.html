@@ -50,12 +50,59 @@
             pointer-events: none;
             direction: rtl;
         }
-        .mode-3d-tilted { transform: rotateX(25deg) scale(1.05); transform-origin: 50% 80%; transition: transform 0.5s ease; }
+        #map, .leaflet-tile-pane, .leaflet-tile {
+            will-change: transform;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .mode-3d-tilted { transform: rotateX(24deg) scale(1.04); transform-origin: 50% 80%; transition: transform 0.35s ease; }
+        #map.is-gesturing { transition: none !important; }
+        .semantic-label-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 7px;
+            border-radius: 10px;
+            background: rgba(11, 18, 32, 0.86);
+            color: #F8FAFC;
+            font-size: 10.5px;
+            font-weight: 700;
+            white-space: nowrap;
+            max-width: 160px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+            direction: rtl;
+            pointer-events: auto;
+        }
+        .semantic-city-pill {
+            background: rgba(15, 23, 42, 0.92);
+            color: #38BDF8;
+            font-size: 12px;
+            font-weight: 800;
+            border: 1.5px solid rgba(56, 189, 248, 0.72);
+            padding: 3px 9px;
+        }
+        .semantic-street-pill {
+            background: rgba(15, 23, 42, 0.84);
+            color: #FDE68A;
+            border: 1px solid rgba(251, 191, 36, 0.55);
+            font-size: 10px;
+        }
+        .semantic-house-pill {
+            background: rgba(6, 78, 59, 0.88);
+            color: #A7F3D0;
+            border: 1px solid rgba(16, 185, 129, 0.65);
+            font-size: 10px;
+        }
         
         .custom-pin-container { display: flex; flex-direction: column; align-items: center; cursor: pointer; transform: translate(-50%, -100%); }
         .custom-pin-head { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; color: #ffffff; border: 2px solid #ffffff; box-shadow: 0 5px 14px rgba(0,0,0,0.68), inset 0 1px 2px rgba(255,255,255,0.45); z-index: 10; }
         .custom-pin-arrow { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 6px solid #ffffff; margin-top: -1px; }
         .custom-pin-label { background: rgba(11, 18, 32, 0.94); color: #F8FAFC; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 12px; margin-top: 3px; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; border: 1px solid rgba(91,134,255,0.55); box-shadow: 0 4px 10px rgba(0,0,0,0.55); direction: rtl; text-align: right; }
+        .corridor-poi-pill { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 999px; background: rgba(11, 18, 32, 0.92); color: #F8FAFC; font-size: 10.5px; font-weight: 700; white-space: nowrap; max-width: 148px; overflow: hidden; text-overflow: ellipsis; direction: rtl; box-shadow: 0 2px 8px rgba(0,0,0,0.55); }
 
         .user-pulse-marker { position: relative; width: 28px; height: 28px; }
         .user-dot { width: 18px; height: 18px; background: #00E5FF; border: 3px solid #ffffff; border-radius: 50%; position: absolute; top: 5px; left: 5px; box-shadow: 0 0 16px #00E5FF; z-index: 5; }
@@ -301,7 +348,7 @@
         <div class="sat-controls-row">
             <button class="sat-dropdown-btn" onclick="toggleSatelliteMenu(event)">
                 <span class="sat-icon">🛰️</span>
-                <span class="sat-text" id="satCurrentLabel">خريطة فضائية</span>
+                <span class="sat-text" id="satCurrentLabel">فضائية + أسماء</span>
                 <span class="sat-arrow">▾</span>
             </button>
             <button class="measure-pill-btn" id="measureBtn" onclick="toggleMeasureMode(event)">
@@ -315,19 +362,19 @@
                 <span style="font-size: 9px; color: #00E5FF; font-weight: normal;">مجاني 100%</span>
             </div>
 
-            <div class="sat-menu-item" data-key="streets" onclick="selectSatLayer('streets', 'خريطة الشوارع والمعالم (عربية)')">
+            <div class="sat-menu-item active" data-key="default" onclick="selectSatLayer('default', 'فضائية + أسماء')">
+                <span class="sat-item-icon">🛰️</span>
+                <div class="sat-item-info">
+                    <div class="sat-item-title">أقمار صناعية هجينة (الافتراضي)</div>
+                    <div class="sat-item-desc">صور جوية واضحة + أسماء الشوارع والمعالم والمناطق</div>
+                </div>
+            </div>
+
+            <div class="sat-menu-item" data-key="streets" onclick="selectSatLayer('streets', 'الشوارع والمعالم')">
                 <span class="sat-item-icon">📍</span>
                 <div class="sat-item-info">
                     <div class="sat-item-title">خريطة الشوارع والمعالم العربية</div>
                     <div class="sat-item-desc">مساجد، جولات، شوارع، مدارس، مستشفيات ومباني كاملة</div>
-                </div>
-            </div>
-
-            <div class="sat-menu-item active" data-key="default" onclick="selectSatLayer('default', 'افتراضي (هجين)')">
-                <span class="sat-item-icon">🌐</span>
-                <div class="sat-item-info">
-                    <div class="sat-item-title">خريطة هجينة (مع أسماء المدن والشوارع)</div>
-                    <div class="sat-item-desc">افتراضي عالِ الدقة مع شبكة طرق وتفاصيل عربية</div>
                 </div>
             </div>
 
@@ -491,7 +538,7 @@
         var TILE_OPTS = {
             updateWhenIdle: true,
             updateWhenZooming: false,
-            keepBuffer: 4,
+            keepBuffer: 6,
             detectRetina: false,
             crossOrigin: false,
             errorTileUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
@@ -661,7 +708,7 @@
                     markerZoomAnimation: false
                 });
 
-                // Default to Esri World Imagery (free high-res satellite)
+                // Default to crisp Satellite Imagery with semantic Arabic street & landmark labels
                 switchLayer('esri_world_imagery');
 
                 markerClusterGroup = L.markerClusterGroup({ maxClusterRadius: 35, spiderfyOnMaxZoom: true });
@@ -670,6 +717,8 @@
                 deadZoneLayerGroup = L.layerGroup().addTo(map);
                 groupMembersLayerGroup = L.layerGroup().addTo(map);
                 waypointLayerGroup = L.layerGroup().addTo(map);
+                corridorPoiLayerGroup = L.layerGroup().addTo(map);
+                semanticLabelsLayerGroup = L.layerGroup().addTo(map);
 
                 var longPressTimer = null;
                 var tapTimer = null;
@@ -728,6 +777,14 @@
                 map.on('dblclick zoomstart movestart', function() {
                     lastMultiOrZoomAt = Date.now();
                     cancelGestures();
+                    try { mapContainer.classList.add('is-gesturing'); } catch (err) {}
+                });
+
+                map.on('zoomend moveend', function() {
+                    try { mapContainer.classList.remove('is-gesturing'); } catch (err) {}
+                    notifyViewportChanged();
+                    scheduleSemanticRender();
+                    maybeFetchViewportOsmLabels();
                 });
 
                 map.on('click', function(e) {
@@ -752,6 +809,7 @@
                     }, 300);
                 });
 
+                notifyViewportChanged();
                 if (window.AndroidBridge && window.AndroidBridge.onMapReady) window.AndroidBridge.onMapReady();
             } catch(e) {
                 document.body.innerHTML = '<div style="color:white; padding:20px; text-align:center;">خطأ في تحميل الخريطة</div>';
@@ -986,6 +1044,266 @@
             return arabicLabelsOverlayLayer;
         }
 
+        var semanticLabelsLayerGroup = null;
+        var staticSemanticLandmarks = [];
+        var viewportDbPlaces = [];
+        var osmViewportCache = {};
+        var osmViewportCacheKeys = [];
+        var osmFetchTimer = null;
+        var osmAbortCtrl = null;
+        var semanticRenderTimer = null;
+
+        function notifyViewportChanged() {
+            if (!map || !window.AndroidBridge || !window.AndroidBridge.onViewportChanged) return;
+            try {
+                var b = map.getBounds();
+                window.AndroidBridge.onViewportChanged(b.getSouth(), b.getNorth(), b.getWest(), b.getEast(), map.getZoom());
+            } catch (e) {}
+        }
+
+        function setSemanticLandmarks(json) {
+            try {
+                staticSemanticLandmarks = (typeof json === 'string') ? JSON.parse(json) : (json || []);
+            } catch (e) {
+                staticSemanticLandmarks = [];
+            }
+            scheduleSemanticRender();
+        }
+        window.setSemanticLandmarks = setSemanticLandmarks;
+
+        function setViewportDbPlaces(json) {
+            try {
+                viewportDbPlaces = (typeof json === 'string') ? JSON.parse(json) : (json || []);
+            } catch (e) {
+                viewportDbPlaces = [];
+            }
+            scheduleSemanticRender();
+        }
+        window.setViewportDbPlaces = setViewportDbPlaces;
+
+        function iconForSemanticCategory(cat, name) {
+            var n = name || '';
+            if (cat === 'city') return '🏙️';
+            if (cat === 'area') return '📍';
+            if (cat === 'roundabout' || n.indexOf('جولة') > -1 || n.indexOf('دوار') > -1) return '🔄';
+            if (cat === 'street' || n.indexOf('شارع') > -1) return '🛣️';
+            if (cat === 'post' || n.indexOf('بريد') > -1) return '📮';
+            if (cat === 'police' || n.indexOf('شرطة') > -1 || n.indexOf('مخفر') > -1) return '🚔';
+            if (cat === 'wedding' || n.indexOf('صالة') > -1 || n.indexOf('قاعة') > -1) return '🎊';
+            if (cat === 'mosque' || n.indexOf('مسجد') > -1 || (n.indexOf('جامع') > -1 && n.indexOf('جامعة') === -1)) return '🕌';
+            if (cat === 'school' || n.indexOf('مدرسة') > -1 || n.indexOf('جامعة') > -1) return '🎓';
+            if (cat === 'medical' || n.indexOf('مستشفى') > -1) return '🏥';
+            if (cat === 'exchange' || n.indexOf('صراف') > -1 || n.indexOf('كريمي') > -1) return '💱';
+            if (cat === 'food' || n.indexOf('مطعم') > -1) return '🍽️';
+            if (cat === 'market' || n.indexOf('سوق') > -1 || n.indexOf('متجر') > -1) return '🛍️';
+            if (cat === 'fuel') return '⛽';
+            if (cat === 'house') return '🏠';
+            return '📌';
+        }
+
+        function priorityForCategory(cat) {
+            if (cat === 'city') return 100;
+            if (cat === 'area') return 90;
+            if (cat === 'roundabout') return 85;
+            if (cat === 'post' || cat === 'police' || cat === 'wedding' || cat === 'medical') return 80;
+            if (cat === 'mosque' || cat === 'school') return 75;
+            if (cat === 'house') return 72;
+            if (cat === 'street') return 68;
+            if (cat === 'market' || cat === 'exchange' || cat === 'food') return 60;
+            return 50;
+        }
+
+        function scheduleSemanticRender() {
+            if (semanticRenderTimer) clearTimeout(semanticRenderTimer);
+            semanticRenderTimer = setTimeout(renderSemanticLabels, 45);
+        }
+
+        function renderSemanticLabels() {
+            if (!map || !semanticLabelsLayerGroup) return;
+            semanticLabelsLayerGroup.clearLayers();
+            if (!isLabelsOverlayActive) return;
+
+            var z = map.getZoom();
+            var bounds = map.getBounds().pad(0.12);
+            var candidates = [];
+            var seen = {};
+
+            function pushCandidate(name, typeLabel, areaOrOwner, cat, lat, lng, minZoom, extraPriority) {
+                if (!name || !isFinite(lat) || !isFinite(lng) || z < minZoom) return;
+                if (!bounds.contains([lat, lng])) return;
+                var key = name.trim() + '_' + lat.toFixed(3) + '_' + lng.toFixed(3);
+                if (seen[key]) return;
+                seen[key] = true;
+                candidates.push({
+                    n: name,
+                    t: typeLabel || '',
+                    a: areaOrOwner || '',
+                    c: cat || 'poi',
+                    la: lat,
+                    lo: lng,
+                    prio: priorityForCategory(cat) + (extraPriority || 0)
+                });
+            }
+
+            // 1) Bundled landmarks, community contributions, houses & owners
+            for (var i = 0; i < staticSemanticLandmarks.length; i++) {
+                var lm = staticSemanticLandmarks[i];
+                pushCandidate(lm.n, lm.t, lm.a, lm.c, lm.la, lm.lo, lm.z || 13, 12);
+            }
+
+            // 2) Spatial places.db viewport records
+            for (var j = 0; j < viewportDbPlaces.length; j++) {
+                var dp = viewportDbPlaces[j];
+                var dCat = dp.k === 'city' ? 'city'
+                    : (dp.k === 'town' || dp.k === 'suburb' || dp.k === 'neighbourhood') ? 'area'
+                    : (dp.k === 'road') ? 'street' : 'poi';
+                var minZ = dCat === 'city' ? 5 : dCat === 'area' ? 10 : dCat === 'street' ? 13 : 14;
+                pushCandidate(dp.n, dp.k, '', dCat, dp.la, dp.lo, minZ, Math.min(10, Math.floor((dp.i || 0) / 10)));
+            }
+
+            // 3) Cached Overpass viewport POIs/streets/houses
+            var c = map.getCenter();
+            var cLat = Math.floor(c.lat / 0.008);
+            var cLng = Math.floor(c.lng / 0.008);
+            for (var dLat = -1; dLat <= 1; dLat++) {
+                for (var dLng = -1; dLng <= 1; dLng++) {
+                    var ck = (cLat + dLat) + '_' + (cLng + dLng);
+                    var cachedList = osmViewportCache[ck];
+                    if (cachedList && cachedList.length) {
+                        for (var k = 0; k < cachedList.length; k++) {
+                            var op = cachedList[k];
+                            pushCandidate(op.n, op.t, op.a, op.c, op.la, op.lo, op.z || 15, 2);
+                        }
+                    }
+                }
+            }
+
+            candidates.sort(function(a, b) { return b.prio - a.prio; });
+
+            var placedBoxes = [];
+            var maxLabels = z >= 16 ? 42 : z >= 13 ? 30 : 18;
+            var placed = 0;
+            for (var idx = 0; idx < candidates.length && placed < maxLabels; idx++) {
+                var item = candidates[idx];
+                var pt = map.latLngToContainerPoint([item.la, item.lo]);
+                var estW = Math.min(165, Math.max(66, item.n.length * 7 + 28));
+                var estH = 24;
+                var box = { x1: pt.x - estW / 2, y1: pt.y - estH / 2, x2: pt.x + estW / 2, y2: pt.y + estH / 2 };
+                var overlaps = false;
+                for (var bIdx = 0; bIdx < placedBoxes.length; bIdx++) {
+                    var o = placedBoxes[bIdx];
+                    if (!(box.x2 < o.x1 - 4 || box.x1 > o.x2 + 4 || box.y2 < o.y1 - 4 || box.y1 > o.y2 + 4)) {
+                        overlaps = true;
+                        break;
+                    }
+                }
+                if (overlaps) continue;
+                placedBoxes.push(box);
+                placed++;
+
+                var extraClass = item.c === 'city' ? ' semantic-city-pill'
+                    : item.c === 'street' ? ' semantic-street-pill'
+                    : item.c === 'house' ? ' semantic-house-pill'
+                    : '';
+                var emoji = iconForSemanticCategory(item.c, item.n);
+                var html = '<div class="semantic-label-pill' + extraClass + '">' +
+                    '<span>' + escapeHtml(emoji) + '</span>' +
+                    '<span style="overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(item.n) + '</span></div>';
+                var m = L.marker([item.la, item.lo], {
+                    icon: L.divIcon({ className: '', html: html, iconSize: [estW, estH], iconAnchor: [estW / 2, estH / 2] }),
+                    zIndexOffset: item.c === 'city' ? 600 : 350
+                });
+                var pop = '<div style="direction:rtl;text-align:right;font-family:sans-serif;min-width:140px;">' +
+                    '<b>' + escapeHtml(emoji + ' ' + item.n) + '</b>' +
+                    (item.t ? '<br><small style="color:#475569;">' + escapeHtml(item.t) + '</small>' : '') +
+                    (item.a ? '<br><small style="color:#0F766E;font-weight:700;">' + escapeHtml(item.a) + '</small>' : '') +
+                    '</div>';
+                m.bindPopup(pop);
+                semanticLabelsLayerGroup.addLayer(m);
+            }
+        }
+
+        function maybeFetchViewportOsmLabels() {
+            if (!map || !isLabelsOverlayActive || isDataSaverActive || navigator.onLine === false) return;
+            var z = map.getZoom();
+            if (z < 15) return;
+            var c = map.getCenter();
+            var cLat = Math.floor(c.lat / 0.008);
+            var cLng = Math.floor(c.lng / 0.008);
+            var ck = cLat + '_' + cLng;
+            if (osmViewportCache[ck]) return;
+
+            if (osmFetchTimer) clearTimeout(osmFetchTimer);
+            osmFetchTimer = setTimeout(function() {
+                if (!map || isDataSaverActive || !isLabelsOverlayActive) return;
+                var s = cLat * 0.008 - 0.002;
+                var n = (cLat + 1) * 0.008 + 0.002;
+                var w = cLng * 0.008 - 0.002;
+                var e = (cLng + 1) * 0.008 + 0.002;
+                var bbox = s.toFixed(4) + ',' + w.toFixed(4) + ',' + n.toFixed(4) + ',' + e.toFixed(4);
+                var ql = '[out:json][timeout:4];(' +
+                    'way["highway"]["name"](' + bbox + ');' +
+                    'nwr["amenity"~"place_of_worship|school|university|college|post_office|police|events_venue|hospital|clinic|bureau_de_change|bank|fuel|restaurant|cafe|marketplace"](' + bbox + ');' +
+                    'nwr["shop"]["name"](' + bbox + ');' +
+                    'nwr["junction"="roundabout"](' + bbox + ');' +
+                    'nwr["addr:housename"](' + bbox + ');' +
+                    'nwr["building"]["name"](' + bbox + ');' +
+                    ');out center 85;';
+
+                if (osmAbortCtrl) { try { osmAbortCtrl.abort(); } catch (err) {} }
+                osmAbortCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+                var opts = osmAbortCtrl ? { signal: osmAbortCtrl.signal } : {};
+                fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(ql), opts)
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        var els = (data && data.elements) ? data.elements : [];
+                        var list = [];
+                        for (var i = 0; i < els.length; i++) {
+                            var el = els[i];
+                            var ctr = el.center || el;
+                            var la = ctr.lat, lo = ctr.lon;
+                            if (!isFinite(la) || !isFinite(lo)) continue;
+                            var tags = el.tags || {};
+                            var nm = tags['name:ar'] || tags.name || tags['addr:housename'] || '';
+                            if (!nm && tags.junction === 'roundabout') nm = 'جولة مرورية';
+                            if (!nm) continue;
+                            var am = tags.amenity || '';
+                            var cat = tags.junction === 'roundabout' ? 'roundabout'
+                                : tags.highway ? 'street'
+                                : am === 'post_office' ? 'post'
+                                : am === 'police' ? 'police'
+                                : am === 'events_venue' ? 'wedding'
+                                : am === 'place_of_worship' ? 'mosque'
+                                : (am === 'school' || am === 'university' || am === 'college') ? 'school'
+                                : (am === 'hospital' || am === 'clinic') ? 'medical'
+                                : (am === 'bureau_de_change' || am === 'bank') ? 'exchange'
+                                : (am === 'restaurant' || am === 'cafe') ? 'food'
+                                : (am === 'marketplace' || tags.shop) ? 'market'
+                                : am === 'fuel' ? 'fuel'
+                                : (tags['addr:housename'] || tags.building) ? 'house' : 'poi';
+                            var owner = tags.owner || tags.operator || '';
+                            list.push({
+                                n: nm,
+                                t: am || tags.shop || (tags.highway ? 'شارع' : 'معلم'),
+                                a: owner ? ('المالك: ' + owner) : (tags['addr:street'] || ''),
+                                c: cat,
+                                la: la,
+                                lo: lo,
+                                z: (cat === 'street' || cat === 'roundabout' || cat === 'mosque' || cat === 'school' || cat === 'post' || cat === 'police' || cat === 'wedding') ? 14 : 15
+                            });
+                        }
+                        if (osmViewportCacheKeys.length >= 24) {
+                            var oldest = osmViewportCacheKeys.shift();
+                            delete osmViewportCache[oldest];
+                        }
+                        osmViewportCache[ck] = list;
+                        osmViewportCacheKeys.push(ck);
+                        scheduleSemanticRender();
+                    })
+                    .catch(function() {});
+            }, 450);
+        }
+
         function syncLabelsOverlayForCurrentBase(baseKey) {
             if (!map) return;
             var satelliteKeys = ['esri_world_imagery', 'eox_cloudless', 'esri_wayback', 'imagery', 'eox', 'esri', 'default'];
@@ -1005,6 +1323,10 @@
             }
             if (itemEl) {
                 itemEl.classList.toggle('active', isLabelsOverlayActive && !isDataSaverActive);
+            }
+            scheduleSemanticRender();
+            if (isLabelsOverlayActive && !isDataSaverActive) {
+                maybeFetchViewportOsmLabels();
             }
         }
 
@@ -1185,8 +1507,8 @@
 
             if (key === 'streets' || key === 'osm_ar') {
                 switchLayer('osm_ar');
-            } else if (key === 'sentinel2') {
-                toggleSentinel2HubLayer(true);
+            } else if (key === 'sentinel2' || key === 'eox') {
+                switchLayer('eox_cloudless');
             } else if (key === 'rainviewer') {
                 switchLayer('esri_world_imagery');
                 toggleRainViewerLayer(true);
@@ -1197,13 +1519,11 @@
                 switchLayer('esri_world_imagery');
                 toggleNasaGibsLayer(true);
             } else if (key === 'esri') {
-                toggleEsriWorldImageryLayer(true);
+                switchLayer('esri_world_imagery');
             } else if (key === 'esri_wayback') {
-                toggleEsriWaybackLayer(true);
+                switchLayer('esri_wayback');
             } else if (key === 'opentopomap') {
-                toggleOpenTopoLayer(true);
-            } else if (key === 'eox') {
-                toggleEoxCloudlessLayer(true);
+                switchLayer('opentopomap');
             } else {
                 switchLayer('esri_world_imagery');
             }
@@ -1334,6 +1654,25 @@
             map.fitBounds(gpxTrackLayer.getBounds(), { padding: [40, 40] });
         }
 
+        function syncDropdownUiForLayer(targetKey) {
+            var mapToMenu = {
+                'osm_ar': ['streets', 'الشوارع والمعالم'],
+                'esri_world_imagery': ['default', 'فضائية + أسماء'],
+                'eox_cloudless': ['eox', 'EOX 2023 بلا غيوم'],
+                'esri_wayback': ['esri_wayback', 'أرشيف Esri الفضائي'],
+                'opentopomap': ['opentopomap', 'جبال وتضاريس اليمن']
+            };
+            var pair = mapToMenu[targetKey];
+            if (pair) {
+                var labelEl = document.getElementById('satCurrentLabel');
+                if (labelEl) labelEl.textContent = pair[1];
+                var items = document.querySelectorAll('.sat-menu-item[data-key]');
+                items.forEach(function(item) {
+                    item.classList.toggle('active', item.getAttribute('data-key') === pair[0]);
+                });
+            }
+        }
+
         function switchLayer(key) {
             if (currentTileLayer) {
                 if (Array.isArray(currentTileLayer)) {
@@ -1360,7 +1699,11 @@
                 bindTileStatusListeners(tileProviders['esri_world_imagery']);
                 currentTileLayer = tileProviders['esri_world_imagery'].addTo(map);
             }
+            syncDropdownUiForLayer(currentLayerKey);
             syncLabelsOverlayForCurrentBase(currentLayerKey);
+            if (window.AndroidBridge && window.AndroidBridge.onLayerChanged && currentLayerKey !== 'navigation') {
+                try { window.AndroidBridge.onLayerChanged(currentLayerKey); } catch (e) {}
+            }
         }
 
         function setVelaMode(mode) {
@@ -1422,12 +1765,17 @@
         var activeRouteLine = null;
         var activeRouteGlowLine = null;
         var destinationMarker = null;
+        var corridorPoiLayerGroup = null;
+        var routeRequestSeq = 0;
+        var activeRouteAbortCtrl = null;
 
         function drawRoute(lat1, lng1, lat2, lng2, color, destName) {
             drawRealRoute(lat1, lng1, lat2, lng2, color, destName);
         }
 
         function addStyledRoutePolyline(latLngs, routeColor, dashed) {
+            if (activeRouteGlowLine) { map.removeLayer(activeRouteGlowLine); activeRouteGlowLine = null; }
+            if (activeRouteLine) { map.removeLayer(activeRouteLine); activeRouteLine = null; }
             activeRouteGlowLine = L.polyline(latLngs, {
                 color: '#1D4ED8',
                 weight: 10,
@@ -1445,6 +1793,57 @@
             }).addTo(map);
         }
 
+        function setRouteCorridorPois(poisJson) {
+            if (!map) return;
+            if (!corridorPoiLayerGroup) corridorPoiLayerGroup = L.layerGroup().addTo(map);
+            corridorPoiLayerGroup.clearLayers();
+            var list = (typeof poisJson === 'string') ? JSON.parse(poisJson) : poisJson;
+            if (!list || !Array.isArray(list)) return;
+            list.forEach(function(p) {
+                if (!isFinite(p.lat) || !isFinite(p.lng)) return;
+                var borderCol = safeColor(p.color, '#38BDF8');
+                var html = '<div class="corridor-poi-pill" style="border:1.5px solid ' + borderCol + ';">' +
+                    '<span>' + escapeHtml(p.emoji || '📍') + '</span>' +
+                    '<span style="overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(p.name) + '</span></div>';
+                var m = L.marker([p.lat, p.lng], {
+                    icon: L.divIcon({ className: '', html: html, iconSize: [120, 24], iconAnchor: [60, 12] }),
+                    zIndexOffset: (p.category === 'ROUNDABOUT' || p.category === 'AREA') ? 1300 : 900
+                });
+                m.bindPopup(
+                    '<div style="direction:rtl;text-align:right;font-family:sans-serif;min-width:140px;">' +
+                    '<b>' + escapeHtml((p.emoji || '📍') + ' ' + p.name) + '</b><br>' +
+                    '<small style="color:#475569;">' + escapeHtml((p.categoryLabel || '') + (p.sideAr ? ' • ' + p.sideAr : '')) + '</small>' +
+                    (p.subtitle ? '<br><small style="color:#64748B;">' + escapeHtml(p.subtitle) + '</small>' : '') +
+                    '</div>'
+                );
+                corridorPoiLayerGroup.addLayer(m);
+            });
+        }
+        window.setRouteCorridorPois = setRouteCorridorPois;
+
+        function startOsrmFetch(osrmUrl, onSuccess, onFailure) {
+            var mySeq = ++routeRequestSeq;
+            if (activeRouteAbortCtrl) {
+                try { activeRouteAbortCtrl.abort(); } catch (e) {}
+            }
+            var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            activeRouteAbortCtrl = ctrl;
+            var timer = ctrl ? setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, 6500) : null;
+            var opts = ctrl ? { signal: ctrl.signal } : {};
+            fetch(osrmUrl, opts)
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    if (timer) clearTimeout(timer);
+                    if (mySeq !== routeRequestSeq) return;
+                    onSuccess(data);
+                })
+                .catch(function() {
+                    if (timer) clearTimeout(timer);
+                    if (mySeq !== routeRequestSeq) return;
+                    onFailure();
+                });
+        }
+
         function drawRealRoute(lat1, lng1, lat2, lng2, color, destName) {
             clearRoute();
             var routeColor = safeColor(color, '#00E5FF');
@@ -1458,12 +1857,12 @@
                 destinationMarker.bindTooltip(escapeHtml(destName), { permanent: true, direction: 'top', className: 'custom-pin-label' });
             }
 
-            // Real Road Routing via OSRM Demo API
+            // Real Road Routing via OSRM API
             var osrmUrl = 'https://router.project-osrm.org/route/v1/driving/' + lng1 + ',' + lat1 + ';' + lng2 + ',' + lat2 + '?overview=full&geometries=geojson';
 
-            fetch(osrmUrl)
-                .then(function(res) { return res.json(); })
-                .then(function(data) {
+            startOsrmFetch(
+                osrmUrl,
+                function(data) {
                     if (data && data.routes && data.routes.length > 0) {
                         var coordinates = data.routes[0].geometry.coordinates;
                         var latLngs = coordinates.map(function(pt) { return [pt[1], pt[0]]; });
@@ -1472,10 +1871,11 @@
                     } else {
                         drawFallbackStraightRoute(lat1, lng1, lat2, lng2, routeColor);
                     }
-                })
-                .catch(function(e) {
+                },
+                function() {
                     drawFallbackStraightRoute(lat1, lng1, lat2, lng2, routeColor);
-                });
+                }
+            );
         }
 
         function drawMultiStopRoute(waypointsJson, color) {
@@ -1486,9 +1886,9 @@
             setWaypointMarkers(pts);
             var coordParam = pts.map(function(p) { return p.lng + ',' + p.lat; }).join(';');
             var osrmUrl = 'https://router.project-osrm.org/route/v1/driving/' + coordParam + '?overview=full&geometries=geojson';
-            fetch(osrmUrl)
-                .then(function(res) { return res.json(); })
-                .then(function(data) {
+            startOsrmFetch(
+                osrmUrl,
+                function(data) {
                     if (data && data.routes && data.routes.length > 0) {
                         var latLngs = data.routes[0].geometry.coordinates.map(function(pt) { return [pt[1], pt[0]]; });
                         addStyledRoutePolyline(latLngs, routeColor, false);
@@ -1497,11 +1897,12 @@
                         addStyledRoutePolyline(pts.map(function(p) { return [p.lat, p.lng]; }), routeColor, true);
                         map.fitBounds(activeRouteLine.getBounds(), { padding: [60, 60], maxZoom: 16 });
                     }
-                })
-                .catch(function() {
+                },
+                function() {
                     addStyledRoutePolyline(pts.map(function(p) { return [p.lat, p.lng]; }), routeColor, true);
                     map.fitBounds(activeRouteLine.getBounds(), { padding: [60, 60], maxZoom: 16 });
-                });
+                }
+            );
         }
         window.drawMultiStopRoute = drawMultiStopRoute;
 
@@ -1518,6 +1919,10 @@
         }
 
         function clearRoute() {
+            if (activeRouteAbortCtrl) {
+                try { activeRouteAbortCtrl.abort(); } catch (e) {}
+                activeRouteAbortCtrl = null;
+            }
             if (activeRouteGlowLine) {
                 map.removeLayer(activeRouteGlowLine);
                 activeRouteGlowLine = null;
@@ -1529,6 +1934,9 @@
             if (destinationMarker) {
                 map.removeLayer(destinationMarker);
                 destinationMarker = null;
+            }
+            if (corridorPoiLayerGroup) {
+                corridorPoiLayerGroup.clearLayers();
             }
         }
 

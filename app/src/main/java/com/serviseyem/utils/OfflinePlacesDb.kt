@@ -49,13 +49,24 @@ object OfflinePlacesDb {
 
     private fun likeEsc(s: String) = s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
-    private fun iconFor(kind: String) = when (kind) {
-        "city" -> "🏙️"
-        "town" -> "🏘️"
-        "village", "hamlet" -> "🏡"
-        "road" -> "🛣️"
-        "poi" -> "📌"
-        else -> "📍"
+    private fun iconFor(kind: String, name: String = ""): String {
+        val n = name
+        return when {
+            n.contains("بريد") -> "📮"
+            n.contains("شرطة") || n.contains("مخفر") -> "🚔"
+            n.contains("صالة") || n.contains("قاعة") -> "🎊"
+            n.contains("جامعة") || n.contains("كلية") || n.contains("مدرسة") -> "🎓"
+            n.contains("مسجد") || (n.contains("جامع") && !n.contains("جامعة")) -> "🕌"
+            n.contains("جولة") || n.contains("دوار") -> "🔄"
+            n.contains("سوق") -> "🛍️"
+            n.contains("مستشفى") || n.contains("مستوصف") -> "🏥"
+            kind == "city" -> "🏙️"
+            kind == "town" -> "🏘️"
+            kind == "village" || kind == "hamlet" -> "🏡"
+            kind == "road" -> "🛣️"
+            kind == "poi" -> "📌"
+            else -> "📍"
+        }
     }
 
     private fun arabicKind(kind: String) = when (kind) {
@@ -131,6 +142,37 @@ object OfflinePlacesDb {
             )
         }
 
+        // 3) Typo-tolerant fallback via bounded 2-char prefix scan when strict LIKE returns too few rows
+        if (rows.size < 8 && normQuery.length >= 3) {
+            val looseTokens = ArabicNormalizer.normalizeLoose(query)
+                .split(' ')
+                .filter { it.length >= 3 }
+                .take(2)
+            for (tk in looseTokens) {
+                val p2 = likeEsc(tk.take(2))
+                for (prefixArg in listOf("%$p2%", "%ال$p2%")) {
+                    try {
+                        database.rawQuery(
+                            "SELECT name, name_norm, kind, importance, lat, lng FROM places WHERE name_norm LIKE ? ESCAPE '\\' ORDER BY importance DESC LIMIT 220",
+                            arrayOf(prefixArg)
+                        ).use { c ->
+                            while (c.moveToNext()) {
+                                val r = Row(c.getString(0), c.getString(1), c.getString(2), c.getInt(3), c.getDouble(4), c.getDouble(5))
+                                val fScore = CrossFuzzySearchEngine.fuzzyTokenMatchScore(query, r.name)
+                                if (fScore >= 64) {
+                                    val k = "${r.norm}_${"%.3f".format(Locale.US, r.lat)}_${"%.3f".format(Locale.US, r.lng)}"
+                                    val rankQ = if (fScore >= 82) 2 else 1
+                                    val prev = rows[k]
+                                    if (prev == null || prev.second < rankQ) rows[k] = r to rankQ
+                                }
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        }
+
         val hasUser = LandmarkAddress.isValid(userLat, userLng)
         return rows.values.sortedWith(
             compareByDescending<Pair<Row, Int>> { it.second }
@@ -146,7 +188,7 @@ object OfflinePlacesDb {
                 latitude = r.lat,
                 longitude = r.lng,
                 category = "offline",
-                icon = iconFor(r.kind)
+                icon = iconFor(r.kind, r.name)
             )
         }
     }
@@ -194,6 +236,53 @@ object OfflinePlacesDb {
                             longitude = c.getDouble(3),
                             category = "offline",
                             icon = iconFor(c.getString(1))
+                        )
+                    )
+                }
+                out
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    data class SpatialPlace(
+        val name: String,
+        val kind: String,
+        val importance: Int,
+        val lat: Double,
+        val lng: Double
+    )
+
+    fun queryInBounds(
+        context: Context,
+        minLat: Double,
+        maxLat: Double,
+        minLng: Double,
+        maxLng: Double,
+        limit: Int = 160
+    ): List<SpatialPlace> {
+        val database = open(context) ?: return emptyList()
+        return try {
+            database.rawQuery(
+                "SELECT name, kind, importance, lat, lng FROM places WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? ORDER BY importance DESC LIMIT ?",
+                arrayOf(
+                    minLat.toString(),
+                    maxLat.toString(),
+                    minLng.toString(),
+                    maxLng.toString(),
+                    limit.toString()
+                )
+            ).use { c ->
+                val out = mutableListOf<SpatialPlace>()
+                while (c.moveToNext()) {
+                    out.add(
+                        SpatialPlace(
+                            name = c.getString(0),
+                            kind = c.getString(1),
+                            importance = c.getInt(2),
+                            lat = c.getDouble(3),
+                            lng = c.getDouble(4)
                         )
                     )
                 }

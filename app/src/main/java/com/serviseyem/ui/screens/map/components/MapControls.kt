@@ -36,7 +36,7 @@ fun MapControls(
     onToggleRadarMode: () -> Unit,
     isHeatmapActive: Boolean,
     onToggleHeatmap: () -> Unit,
-    currentLayer: String = "satellite",
+    currentLayer: String = "esri_world_imagery",
     onSwitchLayer: (String) -> Unit,
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,

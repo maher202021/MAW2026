@@ -461,16 +461,19 @@ object OfflineTileInterceptor {
         val fullUrl = uri.toString()
         val cacheFile = runCatching { cacheFileForUrl(context, fullUrl) }.getOrNull()
 
-        // 2. Serve valid cached tile from disk if fresh
+        // 2. Serve valid cached tile from disk if fresh; keep stale bytes as fallback on failed online fetch
+        var staleCachedBytes: ByteArray? = null
         if (cacheFile != null && cacheFile.exists() && cacheFile.length() >= 64L) {
             val isFresh = (System.currentTimeMillis() - cacheFile.lastModified()) <= TILE_TTL_MS
-            if (isFresh || !NetworkUtils.hasInternetTransport(context)) {
-                val cachedBytes = runCatching { cacheFile.readBytes() }.getOrNull()
-                if (cachedBytes != null && isCacheable(host, null, cachedBytes)) {
+            val cachedBytes = runCatching { cacheFile.readBytes() }.getOrNull()
+            if (cachedBytes != null && isCacheable(host, null, cachedBytes)) {
+                if (isFresh || !NetworkUtils.hasInternetTransport(context)) {
                     return image(mimeOf(cachedBytes), cachedBytes)
                 } else {
-                    runCatching { cacheFile.delete() }
+                    staleCachedBytes = cachedBytes
                 }
+            } else {
+                runCatching { cacheFile.delete() }
             }
         }
 
@@ -497,6 +500,9 @@ object OfflineTileInterceptor {
                 setRequestProperty("User-Agent", "AlYemenServicesApp/1.2 (Android; OpenStreetMap)")
             }
             if (conn.responseCode !in 200..299) {
+                if (staleCachedBytes != null) {
+                    return image(mimeOf(staleCachedBytes), staleCachedBytes)
+                }
                 if (coords != null && isBaseVectorOrSatellite) {
                     val (z, x, y) = coords
                     readFromRegions(context, z, x, y, includeBundledLowZoom = true)?.let {
@@ -508,7 +514,7 @@ object OfflineTileInterceptor {
             val ct = conn.contentType
             val bytes = conn.inputStream.use { it.readBytes() }
             if (!isCacheable(host, ct, bytes)) {
-                return null
+                return staleCachedBytes?.let { image(mimeOf(it), it) }
             }
             if (cacheFile != null) {
                 runCatching {
@@ -523,6 +529,9 @@ object OfflineTileInterceptor {
             }
             image(mimeOf(bytes), bytes)
         } catch (_: Exception) {
+            if (staleCachedBytes != null) {
+                return image(mimeOf(staleCachedBytes), staleCachedBytes)
+            }
             if (coords != null && isBaseVectorOrSatellite) {
                 val (z, x, y) = coords
                 readFromRegions(context, z, x, y, includeBundledLowZoom = true)?.let {

@@ -29,15 +29,18 @@ internal object ValhallaPlaceSearchHelper {
         val t = "$type $category $name".lowercase(Locale.US)
         return when {
             t.contains("bureau_de_change") || t.contains("bank") || t.contains("صراف") || t.contains("كريمي") || t.contains("عمقي") -> "💱"
+            t.contains("post_office") || t.contains("بريد") -> "📮"
+            t.contains("police") || t.contains("شرط") || t.contains("مخفر") -> "🚔"
             t.contains("university") || t.contains("college") || t.contains("جامعة") || t.contains("كلية") -> "🎓"
             t.contains("mosque") || t.contains("place_of_worship") || t.contains("مسجد") || (t.contains("جامع") && !t.contains("جامعة")) -> "🕌"
             t.contains("school") || t.contains("مدرس") || t.contains("معهد") -> "🎓"
             t.contains("hospital") || t.contains("clinic") || t.contains("pharmacy") || t.contains("مستشف") || t.contains("صيدلي") -> "🏥"
             t.contains("restaurant") || t.contains("cafe") || t.contains("fast_food") || t.contains("مطعم") || t.contains("كافيه") || t.contains("بوفيه") -> "🍽️"
-            t.contains("shop") || t.contains("marketplace") || t.contains("supermarket") || t.contains("متجر") || t.contains("سوق") || t.contains("بقالة") -> "🛍️"
+            t.contains("shop") || t.contains("marketplace") || t.contains("supermarket") || t.contains("متجر") || t.contains("سوق") || t.contains("بقالة") || t.contains("محل") -> "🛍️"
             t.contains("events_venue") || t.contains("wedding") || t.contains("صالة") || t.contains("قاعة") || t.contains("عرس") -> "🎊"
             t.contains("roundabout") || t.contains("جول") || t.contains("دوار") -> "🔄"
             t.contains("fuel") || t.contains("وقود") || t.contains("بترول") -> "⛽"
+            t.contains("house") || t.contains("building") || t.contains("منزل") || t.contains("بيت") || t.contains("عمارة") || t.contains("مبنى") -> "🏠"
             t.contains("city") || t.contains("town") -> "🏙️"
             t.contains("village") || t.contains("hamlet") -> "🏡"
             t.contains("road") || t.contains("street") || t.contains("شارع") -> "🛣️"
@@ -58,7 +61,7 @@ internal object ValhallaPlaceSearchHelper {
             val viewboxParam = if (useViewbox && isValidLatLng(anchorLat, anchorLng)) {
                 "&viewbox=${anchorLng - 0.6},${anchorLat + 0.6},${anchorLng + 0.6},${anchorLat - 0.6}&bounded=0"
             } else ""
-            val url = URL("https://nominatim.openstreetmap.org/search?format=json&q=$encoded&countrycodes=ye&limit=15&addressdetails=1&accept-language=ar$viewboxParam")
+            val url = URL("https://nominatim.openstreetmap.org/search?format=json&q=$encoded&limit=25&addressdetails=1&accept-language=ar$viewboxParam")
             conn = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 4500
                 readTimeout = 4500
@@ -172,19 +175,23 @@ internal object ValhallaPlaceSearchHelper {
     private fun buildOverpassCategoryFilter(normQuery: String): String? {
         return when {
             normQuery.contains("صراف") || normQuery.contains("حوال") || normQuery.contains("بنك") || normQuery.contains("مصرف") || normQuery.contains("كريمي") || normQuery.contains("عمقي") ->
-                """node["amenity"~"bureau_de_change|bank|atm"]"""
-            normQuery.contains("جامعة") || normQuery.contains("كلية") || normQuery.contains("اكاديمية") ->
-                """nwr["amenity"~"college|university"]"""
-            normQuery.contains("جامع") || normQuery.contains("مسجد") || normQuery.contains("مصلى") ->
+                """nwr["amenity"~"bureau_de_change|bank|atm"]"""
+            normQuery.contains("بريد") || normQuery.contains("مكتب بريد") ->
+                """nwr["amenity"="post_office"]"""
+            normQuery.contains("شرط") || normQuery.contains("مخفر") || normQuery.contains("امن") ->
+                """nwr["amenity"="police"]"""
+            normQuery.contains("جامع") && !normQuery.contains("جامعه") || normQuery.contains("مسجد") || normQuery.contains("مصلي") ->
                 """nwr["amenity"="place_of_worship"]"""
+            normQuery.contains("جامعه") || normQuery.contains("كليه") || normQuery.contains("اكاديميه") ->
+                """nwr["amenity"~"college|university"]"""
             normQuery.contains("مدرس") || normQuery.contains("ثانوي") || normQuery.contains("معهد") ->
                 """nwr["amenity"="school"]"""
             normQuery.contains("مطعم") || normQuery.contains("كافيه") || normQuery.contains("بوفيه") || normQuery.contains("اكل") ->
                 """nwr["amenity"~"restaurant|cafe|fast_food"]"""
-            normQuery.contains("محل") || normQuery.contains("متجر") || normQuery.contains("سوق") || normQuery.contains("بقالة") || normQuery.contains("سوبرماركت") ->
-                """nwr["shop"~"supermarket|convenience|general|mall|marketplace"]"""
-            normQuery.contains("صالة") || normQuery.contains("قاعة") || normQuery.contains("افراح") || normQuery.contains("عرس") ->
-                """nwr["amenity"~"events_venue|community_centre|social_centre"]"""
+            normQuery.contains("سوق") || normQuery.contains("محل") || normQuery.contains("متجر") || normQuery.contains("بقاله") || normQuery.contains("سوبرماركت") ->
+                """(nwr["amenity"="marketplace"];nwr["shop"];)"""
+            normQuery.contains("صاله") || normQuery.contains("قاعه") || normQuery.contains("افراح") || normQuery.contains("السمو") || normQuery.contains("الفخامه") ->
+                """nwr["amenity"~"events_venue|social_centre|community_centre"]"""
             normQuery.contains("جول") || normQuery.contains("دوار") ->
                 """nwr["junction"="roundabout"]"""
             normQuery.contains("مستشف") || normQuery.contains("مستوصف") || normQuery.contains("صيدلي") || normQuery.contains("عياد") ->
@@ -193,9 +200,9 @@ internal object ValhallaPlaceSearchHelper {
                 """nwr["amenity"="fuel"]"""
             normQuery.contains("شارع") || normQuery.contains("طريق") || normQuery.contains("خط") ->
                 """way["highway"]["name"]"""
-            normQuery.contains("بيت") || normQuery.contains("منزل") || normQuery.contains("عماره") || normQuery.contains("حاره") ->
-                """nwr["addr:housenumber"]"""
-            else -> null
+            normQuery.contains("بيت") || normQuery.contains("منزل") || normQuery.contains("عماره") || normQuery.contains("مبنى") || normQuery.contains("مالك") ->
+                """(nwr["addr:housename"];nwr["building"]["name"];)"""
+            else -> """nwr["name"]"""
         }
     }
 
@@ -210,7 +217,15 @@ internal object ValhallaPlaceSearchHelper {
         val lng = if (isValidLatLng(anchorLat, anchorLng)) anchorLng else 44.2067
         var conn: HttpURLConnection? = null
         return try {
-            val ql = "[out:json][timeout:4];(${filter}(around:12000,$lat,$lng););out center 15;"
+            val innerQl = if (filter.startsWith("(")) {
+                filter.removePrefix("(").removeSuffix(";)")
+                    .split(";")
+                    .filter { it.isNotBlank() }
+                    .joinToString(";") { "${it.trim()}(around:22000,$lat,$lng)" } + ";"
+            } else {
+                "${filter}(around:22000,$lat,$lng);"
+            }
+            val ql = "[out:json][timeout:5];($innerQl);out center 20;"
             val url = URL("https://overpass-api.de/api/interpreter?data=" + URLEncoder.encode(ql, "UTF-8"))
             conn = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 4500
@@ -221,7 +236,7 @@ internal object ValhallaPlaceSearchHelper {
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             val elements = JSONObject(body).optJSONArray("elements") ?: return emptyList()
             val out = mutableListOf<RealValhallaNavigator.SearchAddressResult>()
-            val tokens = normQuery.split(' ').filter { it.length >= 3 }
+            val tokens = normQuery.split(' ').filter { it.length >= 2 }
             for (i in 0 until elements.length()) {
                 val el = elements.optJSONObject(i) ?: continue
                 val center = el.optJSONObject("center")
@@ -229,11 +244,17 @@ internal object ValhallaPlaceSearchHelper {
                 val pLon = center?.optDouble("lon") ?: el.optDouble("lon", Double.NaN)
                 if (pLat.isNaN() || pLon.isNaN() || !isValidLatLng(pLat, pLon)) continue
                 val tags = el.optJSONObject("tags") ?: continue
-                val nameAr = tags.optString("name:ar", "").ifBlank { tags.optString("name", "") }
+                val nameAr = tags.optString("name:ar", "").ifBlank {
+                    tags.optString("name", "").ifBlank { tags.optString("addr:housename", "") }
+                }
                 val fallbackLabel = when {
                     tags.optString("junction") == "roundabout" -> "جولة / تقاطع مروري"
                     tags.optString("amenity") == "bureau_de_change" -> "مركز صرافة وتحويلات"
                     tags.optString("amenity") == "bank" -> "مصرف / بنك"
+                    tags.optString("amenity") == "post_office" -> "مكتب بريد"
+                    tags.optString("amenity") == "police" -> "قسم شرطة"
+                    tags.optString("amenity") == "events_venue" -> "صالة أفراح ومناسبات"
+                    tags.optString("amenity") == "marketplace" -> "سوق شعبي"
                     tags.optString("amenity") == "place_of_worship" -> "مسجد / جامع"
                     tags.optString("amenity") == "school" -> "مدرسة"
                     tags.optString("amenity") == "fuel" -> "محطة وقود"
@@ -241,13 +262,18 @@ internal object ValhallaPlaceSearchHelper {
                 }
                 val title = nameAr.ifBlank { fallbackLabel }
                 if (title.isBlank()) continue
+                val ownerTag = tags.optString("owner", "").ifBlank { tags.optString("operator", "") }
                 val street = tags.optString("addr:street", "")
-                val display = if (street.isNotBlank() && street != title) "$title — $street" else title
-                val normTitle = ArabicNormalizer.normalize(display)
-                // Rank exact keyword match higher if user included a specific brand like "الكريمي"
-                val hasSpecificToken = tokens.any { t ->
-                    t !in setOf("صرافه", "صراف", "جامع", "مسجد", "مدرسه", "جوله", "دوار", "بنك", "محطه", "مستشفى") &&
-                        normTitle.contains(t)
+                val displayParts = listOfNotNull(
+                    title,
+                    ownerTag.takeIf { it.isNotBlank() && it != title }?.let { "المالك/المشغّل: $it" },
+                    street.takeIf { it.isNotBlank() && it != title }
+                )
+                val display = displayParts.joinToString(" — ")
+                val fuzzyScore = com.serviseyem.utils.CrossFuzzySearchEngine.fuzzyTokenMatchScore(rawQuery, "$title $ownerTag $street")
+                val hasSpecificToken = fuzzyScore >= 72 || tokens.any { t ->
+                    t !in setOf("صرافه", "صراف", "جامع", "مسجد", "مدرسه", "جوله", "دوار", "بنك", "محطه", "مستشفى", "بريد", "شرطه") &&
+                        ArabicNormalizer.normalize(display).contains(t)
                 }
                 val item = RealValhallaNavigator.SearchAddressResult(
                     displayName = display,
@@ -280,11 +306,8 @@ internal object ValhallaPlaceSearchHelper {
         val q = query.trim()
         if (q.length < 2) return@withContext emptyList()
         val normQ = ArabicNormalizer.normalize(q)
-        val looseTokens = ArabicNormalizer.normalizeLoose(q).split(' ').filter { it.length >= 2 }
-        fun matchesTokens(text: String): Boolean {
-            val looseTarget = ArabicNormalizer.normalizeLoose(text)
-            return looseTarget.contains(normQ) || (looseTokens.isNotEmpty() && looseTokens.all { looseTarget.contains(it) })
-        }
+        fun matchesTokens(text: String): Boolean =
+            com.serviseyem.utils.CrossFuzzySearchEngine.fuzzyTokenMatchScore(q, text) >= 58
 
         val localResults = mutableListOf<RealValhallaNavigator.SearchAddressResult>()
 

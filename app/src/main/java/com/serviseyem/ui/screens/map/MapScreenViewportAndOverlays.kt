@@ -124,6 +124,11 @@ internal fun MapMainViewport(
                 selectedEntity = state.selectedEntity,
                 mapMode = state.currentMapMode,
                 currentMapLayer = state.currentMapLayer,
+                onBaseLayerChanged = { layerKey ->
+                    if (state.currentMapMode != MapMode.NAVIGATION) {
+                        state.currentMapLayer = layerKey
+                    }
+                },
                 maxZoom = maxZoom,
                 showSatMenu = showSatMenu,
                 showMeasureTool = showMeasureTool,
@@ -195,6 +200,8 @@ internal fun MapMainViewport(
                     }
                 },
                 isDataSaverActive = state.isDataSaverActive,
+                isLabelsOverlayActive = state.isLabelsOverlayActive,
+                recenterTrigger = state.recenterTrigger,
                 pickMode = pickingDestination,
                 onMapPicked = { la, lo ->
                     if (pickingDestination) onPickedPointChange(la to lo)

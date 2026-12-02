@@ -98,7 +98,6 @@ fun MoreLayersSheet(
     themeColors: VisualThemePalette
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var labelsOverlayEnabled by remember { mutableStateOf(true) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -196,9 +195,9 @@ fun MoreLayersSheet(
             Row3(
                 title = "تسميات الشوارع والمدن فوق الأقمار",
                 subtitle = "إظهار أسماء الشوارع والأحياء والمعالم بوضوح فوق الصور الفضائية",
-                checked = labelsOverlayEnabled
+                checked = state.isLabelsOverlayActive
             ) { enabled ->
-                labelsOverlayEnabled = enabled
+                state.isLabelsOverlayActive = enabled
                 onToggleLabelsOverlay(enabled)
             }
 

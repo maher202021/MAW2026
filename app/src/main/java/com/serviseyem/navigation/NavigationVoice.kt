@@ -42,6 +42,9 @@ class NavigationVoice(private val context: Context) : UtteranceProgressListener(
     private val _isArabicSupported = MutableStateFlow(true)
     val isArabicSupported: StateFlow<Boolean> = _isArabicSupported.asStateFlow()
 
+    private val _isTtsInitialized = MutableStateFlow(false)
+    val isTtsInitialized: StateFlow<Boolean> = _isTtsInitialized.asStateFlow()
+
     private var lastAnnouncedKey = ""
     private var lastAnnouncedDistanceBucket = -1
 
@@ -99,6 +102,7 @@ class NavigationVoice(private val context: Context) : UtteranceProgressListener(
                         toSpeak = pendingQueue.toList()
                         pendingQueue.clear()
                     }
+                    _isTtsInitialized.value = true
                     toSpeak.forEach { (text, mode) ->
                         if (!_isMuted.value) {
                             dispatchSpeak(text, mode)
@@ -107,11 +111,13 @@ class NavigationVoice(private val context: Context) : UtteranceProgressListener(
                 } else {
                     Log.e(TAG, "Failed to initialize TextToSpeech engine: status=$status")
                     _isArabicSupported.value = false
+                    _isTtsInitialized.value = true
                 }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Exception creating TextToSpeech", e)
             _isArabicSupported.value = false
+            _isTtsInitialized.value = true
         }
     }
 

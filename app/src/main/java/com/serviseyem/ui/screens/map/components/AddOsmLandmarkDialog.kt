@@ -34,10 +34,23 @@ fun AddOsmLandmarkDialog(
     onDismiss: () -> Unit
 ) {
     var landmarkName by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf("مسجد 🕌") }
+    var selectedCategory by remember { mutableStateOf("منزل / مبنى 🏠") }
+    var ownerName by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
 
-    val categories = listOf("مسجد 🕌", "سبيل / ماء 💧", "سوق شعبي 🛒", "محطة وقود ⛽", "ورشة / بنشر 🔧")
+    val categories = listOf(
+        "منزل / مبنى 🏠",
+        "محل / متجر 🛍️",
+        "مسجد 🕌",
+        "صالة أفراح 🎊",
+        "مكتب بريد 📮",
+        "قسم شرطة 🚔",
+        "مدرسة 🎓",
+        "سوق شعبي 🛒",
+        "محطة وقود ⛽",
+        "ورشة / بنشر 🔧",
+        "سبيل / ماء 💧"
+    )
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -49,7 +62,7 @@ fun AddOsmLandmarkDialog(
         ) {
             Column(
                 modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -68,13 +81,13 @@ fun AddOsmLandmarkDialog(
                         )
                         Column {
                             Text(
-                                text = "إضافة معلم يمني للخريطة 🗺️",
+                                text = "إضافة معلم أو مبنى للخريطة 🗺️",
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )
                             Text(
-                                text = "مساهمة مفتوحة المصدر بدون إنترنت أو قيود",
+                                text = "أضف محلاً أو منزلاً أو مسجداً أو اسم مالك مباشرة",
                                 color = Color.LightGray,
                                 fontSize = 10.sp
                             )
@@ -85,12 +98,12 @@ fun AddOsmLandmarkDialog(
                     }
                 }
 
-                Divider(color = Color.White.copy(alpha = 0.15f))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
 
                 OutlinedTextField(
                     value = landmarkName,
                     onValueChange = { landmarkName = it },
-                    label = { Text("اسم المعلم (مثلاً: جامع التقوى، بئر الخير)") },
+                    label = { Text("اسم المكان أو المبنى (مثلاً: عمارة السلام، بقالة النور)") },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF10B981),
@@ -100,7 +113,20 @@ fun AddOsmLandmarkDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("نوع المعلم:", color = Color.LightGray, fontSize = 11.sp)
+                OutlinedTextField(
+                    value = ownerName,
+                    onValueChange = { ownerName = it },
+                    label = { Text("اسم المالك أو الشخص المسؤول (اختياري)") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFF38BDF8),
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("نوع المكان:", color = Color.LightGray, fontSize = 11.sp)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -124,7 +150,7 @@ fun AddOsmLandmarkDialog(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("ملاحظات إضافية (اختياري)") },
+                    label = { Text("وصف الشارع أو الحي (اختياري)") },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF10B981),
@@ -142,15 +168,17 @@ fun AddOsmLandmarkDialog(
 
                 Button(
                     onClick = {
-                        if (landmarkName.isNotBlank()) {
+                        if (landmarkName.isNotBlank() || ownerName.isNotBlank()) {
+                            val resolvedName = landmarkName.trim().ifBlank { "منزل ${ownerName.trim()}" }
                             onSaveLandmark(
                                 OsmContributionManager.LandmarkNode(
-                                    name = landmarkName.trim(),
+                                    name = resolvedName,
                                     category = selectedCategory,
                                     latitude = userLat,
                                     longitude = userLng,
                                     city = currentCity,
-                                    notes = notes.trim()
+                                    notes = notes.trim(),
+                                    ownerName = ownerName.trim()
                                 )
                             )
                             onDismiss()
@@ -160,7 +188,7 @@ fun AddOsmLandmarkDialog(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text("حفظ المعلم والمساهمة في الخريطة 🌟", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("حفظ وإظهار على الخريطة 🌟", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
         }

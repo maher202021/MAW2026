@@ -9,6 +9,7 @@ import android.view.WindowManager
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -63,6 +64,7 @@ fun NavigationScreen(
     val navigationVoice = remember { NavigationVoice(context) }
     val isVoiceMuted by navigationVoice.isMuted.collectAsState()
     val isArabicVoiceSupported by navigationVoice.isArabicSupported.collectAsState()
+    val isTtsInitialized by navigationVoice.isTtsInitialized.collectAsState()
 
     // Screen-on and Foreground Service management
     DisposableEffect(Unit) {
@@ -99,8 +101,17 @@ fun NavigationScreen(
 
     val providersList = viewModel?.providers?.collectAsState()?.value ?: emptyList()
     val storesList = viewModel?.stores?.collectAsState()?.value ?: emptyList()
+    val propertiesList = viewModel?.properties?.collectAsState()?.value ?: emptyList()
     val addressStore = remember { LandmarkAddressStore(context) }
     var savedAddresses by remember { mutableStateOf(addressStore.all()) }
+
+    // Corridor POIs, map style, and camera-follow state
+    var corridorPois by remember { mutableStateOf<List<CorridorPoi>>(emptyList()) }
+    var userAlongMeters by remember { mutableDoubleStateOf(0.0) }
+    var selectedCorridorPoiId by remember { mutableStateOf<String?>(null) }
+    var navMapStyle by remember { mutableStateOf("osm_streets") }
+    var isFollowingUser by remember { mutableStateOf(true) }
+    var corridorLookupJob by remember { mutableStateOf<Job?>(null) }
 
     // Offline / Valhalla State
     var hasValhallaFiles by remember { mutableStateOf(OfflineMapLifecycleManager.getInstance(context).isOfflineDataAvailable()) }
@@ -111,6 +122,7 @@ fun NavigationScreen(
     var activeInstructionIndex by remember { mutableIntStateOf(0) }
     var currentInstruction by remember { mutableStateOf("انطلق نحو مسار الرحلة") }
     var nextTurnManeuver by remember { mutableStateOf(ManeuverType.START) }
+    var distanceToNextTurnMeters by remember { mutableDoubleStateOf(0.0) }
     var remainingDistanceText by remember { mutableStateOf("جاري الحساب...") }
     var estimatedTimeText by remember { mutableStateOf("جاري الحساب...") }
     var estimatedArrivalClock by remember { mutableStateOf("--:--") }
@@ -156,6 +168,31 @@ fun NavigationScreen(
             perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         ) {
             locationEngine.startNavigationTracking()
+            NavigationForegroundService.startService(
+                context,
+                currentInstruction,
+                remainingDistanceText,
+                estimatedArrivalClock
+            )
+        }
+    }
+
+    BackHandler(enabled = true) {
+        when {
+            showReportHazardDialog -> showReportHazardDialog = false
+            showDestChooser -> showDestChooser = false
+            showValhallaDialog -> showValhallaDialog = false
+            showPlacesDownload -> showPlacesDownload = false
+            pickingOnNavMap -> {
+                pickingOnNavMap = false
+                pickedNavPoint = null
+            }
+            searchQuery.isNotEmpty() -> {
+                searchQuery = ""
+                searchResults = emptyList()
+                searchMessage = null
+            }
+            else -> onBackClick()
         }
     }
 
@@ -187,8 +224,8 @@ fun NavigationScreen(
         }
     }
 
-    LaunchedEffect(isArabicVoiceSupported) {
-        if (!isArabicVoiceSupported && statusBannerText == null) {
+    LaunchedEffect(isTtsInitialized, isArabicVoiceSupported) {
+        if (isTtsInitialized && !isArabicVoiceSupported && statusBannerText == null) {
             statusBannerText = "تنبيه: صوت اللغة العربية غير مثبّت في محرك النطق بالهاتف — فعّله من إعدادات إمكانية الوصول/النطق."
         }
     }
@@ -235,10 +272,13 @@ fun NavigationScreen(
                     val first = result.instructions.first()
                     currentInstruction = first.text
                     nextTurnManeuver = first.maneuverType
+                    distanceToNextTurnMeters = first.segmentDistance
 
                     if (announce) {
                         navigationVoice.speak("بدء الملاحة إلى $targetName. ${first.text}", queueMode = android.speech.tts.TextToSpeech.QUEUE_FLUSH)
                     }
+                } else {
+                    distanceToNextTurnMeters = 0.0
                 }
 
                 NavigationForegroundService.updateNotification(
@@ -257,6 +297,34 @@ fun NavigationScreen(
                     }
                 }.toString()
 
+                val maneuversJson = JSONArray().apply {
+                    result.instructions
+                        .asSequence()
+                        .mapNotNull { step ->
+                            val pt = when {
+                                isValidGps(step.maneuverLat, step.maneuverLon) ->
+                                    RoutePoint(step.maneuverLat, step.maneuverLon)
+                                step.shapeIndex in result.points.indices ->
+                                    result.points[step.shapeIndex]
+                                else -> null
+                            } ?: return@mapNotNull null
+                            if (step.maneuverType == ManeuverType.START && step.streetName.isBlank()) {
+                                return@mapNotNull null
+                            }
+                            Triple(step, pt.lat, pt.lon)
+                        }
+                        .take(24)
+                        .forEach { (step, la, lo) ->
+                            put(org.json.JSONObject().apply {
+                                put("lat", la)
+                                put("lng", lo)
+                                put("type", step.maneuverType.name)
+                                put("street", step.streetName)
+                                put("text", step.text)
+                            })
+                        }
+                }.toString()
+
                 val argsObj = org.json.JSONObject().apply {
                     put("sLat", locationFix.latitude)
                     put("sLng", locationFix.longitude)
@@ -265,8 +333,31 @@ fun NavigationScreen(
                     put("coords", JSONArray(coordsJson))
                     put("title", targetName)
                 }.toString()
-                val script = "if (window.renderNavigationRouteSafe) { window.renderNavigationRouteSafe($argsObj); } else if (window.renderNavigationRoute) { window.renderNavigationRoute(${locationFix.latitude}, ${locationFix.longitude}, $targetLat, $targetLng, $coordsJson, ${org.json.JSONObject.quote(targetName)}); }"
+                val script = "if (window.renderNavigationRouteSafe) { window.renderNavigationRouteSafe($argsObj); } else if (window.renderNavigationRoute) { window.renderNavigationRoute(${locationFix.latitude}, ${locationFix.longitude}, $targetLat, $targetLng, $coordsJson, ${org.json.JSONObject.quote(targetName)}); } if (window.renderNavigationManeuvers) { window.renderNavigationManeuvers($maneuversJson); }"
                 webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+
+                userAlongMeters = 0.0
+                selectedCorridorPoiId = null
+                corridorLookupJob?.cancel()
+                corridorLookupJob = coroutineScope.launch {
+                    val found = RouteCorridorPoiFinder.findCorridorPois(
+                        context = context,
+                        routePoints = result.points,
+                        instructions = result.instructions,
+                        providers = providersList,
+                        stores = storesList,
+                        properties = propertiesList,
+                        savedAddresses = savedAddresses
+                    )
+                    corridorPois = found
+                    val poisJson = RouteCorridorPoiFinder.toJsonArray(found)
+                    webViewRef?.post {
+                        webViewRef?.evaluateJavascript(
+                            "if (window.renderCorridorPois) { window.renderCorridorPois($poisJson); }",
+                            null
+                        )
+                    }
+                }
             }
             isRerouting = false
         }
@@ -281,16 +372,35 @@ fun NavigationScreen(
         val res = routeResult
         var distToNextTurn = 999.0
         if (res is NavigationRouteResult.Success) {
-            // 1) تحديث المسافة المتبقية والتقدم والوقت المتوقع للوصول لحظياً
+            // 1) تحديث المسافة المتبقية والتقدم والوقت المتوقع للوصول لحظياً عبر الإسقاط الهندسي على المسار
             val directRemaining = HaversinePrecisionNavigator.distanceMeters(
                 locationFix.latitude, locationFix.longitude,
                 targetLat, targetLng
             )
-            remainingDistanceText = HaversinePrecisionNavigator.formatDistanceArabic(directRemaining)
-            tripProgressFraction = HaversinePrecisionNavigator.calculateTripProgress(totalTripDistanceMeters, directRemaining)
+            val projection = if (res.points.size >= 2) {
+                HaversinePrecisionNavigator.projectOntoRoute(
+                    locationFix.latitude, locationFix.longitude,
+                    res.points
+                )
+            } else null
 
-            val speedMps = (locationFix.speedKmh.coerceAtLeast(25f) * 1000.0) / 3600.0
-            val estRemainingSeconds = (directRemaining / speedMps).toInt().coerceAtLeast(15)
+            val remainingMeters = if (res.points.size > 2 && projection != null) {
+                projection.remainingRouteMeters
+            } else {
+                directRemaining
+            }
+            userAlongMeters = projection?.alongMeters
+                ?: (totalTripDistanceMeters - directRemaining).coerceAtLeast(0.0)
+
+            remainingDistanceText = HaversinePrecisionNavigator.formatDistanceArabic(remainingMeters)
+            tripProgressFraction = HaversinePrecisionNavigator.calculateTripProgress(totalTripDistanceMeters, remainingMeters)
+
+            val estRemainingSeconds = if (res.points.size > 2 && res.totalDistanceMeters > 1.0 && locationFix.speedKmh < 8f) {
+                ((res.estimatedDurationSeconds * (remainingMeters / res.totalDistanceMeters)).toInt()).coerceAtLeast(15)
+            } else {
+                val speedMps = (locationFix.speedKmh.coerceAtLeast(22f) * 1000.0) / 3600.0
+                (remainingMeters / speedMps).toInt().coerceAtLeast(15)
+            }
             estimatedTimeText = HaversinePrecisionNavigator.formatDurationArabic(estRemainingSeconds)
             val arrivalMillis = System.currentTimeMillis() + (estRemainingSeconds * 1000L)
             estimatedArrivalClock = java.text.SimpleDateFormat("hh:mm a", Locale("ar")).format(java.util.Date(arrivalMillis))
@@ -351,6 +461,7 @@ fun NavigationScreen(
                 } else {
                     directRemaining.coerceAtMost(currentStep.segmentDistance.coerceAtLeast(30.0))
                 }
+                distanceToNextTurnMeters = distToNextTurn
 
                 navigationVoice.processTurnAnnouncement(
                     instructionKey = "${activeInstructionIndex}_${currentStep.maneuverType}",
@@ -368,7 +479,8 @@ fun NavigationScreen(
             )
 
             // 4) إعلان الوصول في كافة أوضاع الملاحة
-            if (directRemaining <= 35.0 && !hasAnnouncedArrival) {
+            val arrivalCheckDist = minOf(directRemaining, remainingMeters)
+            if (arrivalCheckDist <= 35.0 && !hasAnnouncedArrival) {
                 hasAnnouncedArrival = true
                 currentInstruction = "وصلت إلى وجهتك: $targetName"
                 nextTurnManeuver = ManeuverType.DESTINATION
@@ -480,12 +592,14 @@ fun NavigationScreen(
                 factory = { ctx ->
                     WebView(ctx).apply {
                         webViewRef = this
+                        setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                         setBackgroundColor(android.graphics.Color.parseColor("#14202E"))
                         if (com.serviseyem.utils.OfflineTileInterceptor.migrateCacheIfNeeded(ctx)) {
                             clearCache(true)
                         }
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.useWideViewPort = true
                         settings.cacheMode = WebSettings.LOAD_DEFAULT
                         settings.allowFileAccess = true
                         settings.allowContentAccess = false
@@ -513,6 +627,11 @@ fun NavigationScreen(
                                         }
                                     }
                                 }
+
+                                @android.webkit.JavascriptInterface
+                                fun onFollowStateChanged(following: Boolean) {
+                                    post { isFollowingUser = following }
+                                }
                             },
                             "NavBridge"
                         )
@@ -529,6 +648,11 @@ fun NavigationScreen(
                                 super.onPageFinished(view, url)
                                 view?.evaluateJavascript("if (window.setPickMode) { window.setPickMode($pickingOnNavMap); }", null)
                                 view?.evaluateJavascript("if (window.set3DNavigationMode) { window.set3DNavigationMode($is3DModeActive); }", null)
+                                view?.evaluateJavascript("if (window.setNavMapStyle) { window.setNavMapStyle('$navMapStyle'); }", null)
+                                if (corridorPois.isNotEmpty()) {
+                                    val poisJson = RouteCorridorPoiFinder.toJsonArray(corridorPois)
+                                    view?.evaluateJavascript("if (window.renderCorridorPois) { window.renderCorridorPois($poisJson); }", null)
+                                }
                                 coroutineScope.launch {
                                     val hazards = com.serviseyem.utils.RoadHazardManager.getActiveHazards(ctx)
                                     if (hazards.isNotEmpty()) {
@@ -594,6 +718,7 @@ fun NavigationScreen(
             canDownloadPlacesFromSearch = canDownloadPlacesFromSearch,
             nextTurnManeuver = nextTurnManeuver,
             currentInstruction = currentInstruction,
+            distanceToNextTurnMeters = distanceToNextTurnMeters,
             targetName = targetName,
             onBackClick = onBackClick,
             onOpenValhallaDialog = { showValhallaDialog = true },
@@ -636,6 +761,19 @@ fun NavigationScreen(
         NavigationFloatingWidgets(
             speedKmh = locationFix.speedKmh.toInt(),
             is3DMode = is3DModeActive,
+            navMapStyle = navMapStyle,
+            isFollowingUser = isFollowingUser,
+            onCycleMapStyle = {
+                navMapStyle = when (navMapStyle) {
+                    "osm_streets" -> "satellite_hybrid"
+                    "satellite_hybrid" -> "night"
+                    else -> "osm_streets"
+                }
+                com.serviseyem.utils.HapticFeedbackHelper.tick(context)
+                webViewRef?.post {
+                    webViewRef?.evaluateJavascript("if (window.setNavMapStyle) { window.setNavMapStyle('$navMapStyle'); }", null)
+                }
+            },
             onToggle3D = {
                 is3DModeActive = !is3DModeActive
                 com.serviseyem.utils.HapticFeedbackHelper.tick(context)
@@ -648,6 +786,7 @@ fun NavigationScreen(
             },
             onRecenterClick = {
                 com.serviseyem.utils.HapticFeedbackHelper.click(context)
+                isFollowingUser = true
                 if (hasValidStartGps) {
                     val script = "if (window.centerOnUser) { window.centerOnUser(${locationFix.latitude}, ${locationFix.longitude}); }"
                     webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
@@ -684,31 +823,62 @@ fun NavigationScreen(
                     .fillMaxWidth()
             )
         } else {
-            RealtimeNavigationProgressComponent(
-                isOfflineMode = hasValhallaFiles,
-                progressPercentage = tripProgressFraction,
-                remainingDistanceText = remainingDistanceText,
-                estimatedDurationText = estimatedTimeText,
-                estimatedArrivalTimeText = estimatedArrivalClock,
-                currentSpeedKmh = locationFix.speedKmh.toInt(),
-                currentInstruction = currentInstruction,
-                nextManeuver = nextTurnManeuver,
-                destinationName = targetName,
-                isVoiceMuted = isVoiceMuted,
-                onToggleVoice = { navigationVoice.toggleMute() },
-                onRecenterClick = {
-                    val script = "if (window.centerOnUser) { window.centerOnUser(${locationFix.latitude}, ${locationFix.longitude}); }"
-                    webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
-                },
-                onEndNavigationClick = {
-                    navigationVoice.speak("تم إنهاء رحلة الملاحة بنجاح")
-                    onBackClick()
-                },
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
-            )
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                NavigationCorridorPoiStrip(
+                    corridorPois = corridorPois,
+                    userAlongMeters = userAlongMeters,
+                    selectedPoiId = selectedCorridorPoiId,
+                    onFocusPoi = { poi ->
+                        selectedCorridorPoiId = poi.id
+                        isFollowingUser = false
+                        val quotedId = org.json.JSONObject.quote(poi.id)
+                        val script = "if (window.focusCorridorPoi) { window.focusCorridorPoi(${poi.lat}, ${poi.lng}, $quotedId); }"
+                        webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+                    },
+                    onNavigateToPoi = { poi ->
+                        selectedCorridorPoiId = null
+                        RecentDestinations(context).add(poi.name, poi.lat, poi.lng)
+                        targetLat = poi.lat
+                        targetLng = poi.lng
+                        targetName = poi.name
+                        isFollowingUser = true
+                        recalculateRoute(announce = true)
+                    }
+                )
+
+                RealtimeNavigationProgressComponent(
+                    isOfflineMode = hasValhallaFiles,
+                    progressPercentage = tripProgressFraction,
+                    remainingDistanceText = remainingDistanceText,
+                    estimatedDurationText = estimatedTimeText,
+                    estimatedArrivalTimeText = estimatedArrivalClock,
+                    currentSpeedKmh = locationFix.speedKmh.toInt(),
+                    currentInstruction = currentInstruction,
+                    nextManeuver = nextTurnManeuver,
+                    destinationName = targetName,
+                    isVoiceMuted = isVoiceMuted,
+                    onToggleVoice = { navigationVoice.toggleMute() },
+                    onRecenterClick = {
+                        isFollowingUser = true
+                        if (hasValidStartGps) {
+                            val script = "if (window.centerOnUser) { window.centerOnUser(${locationFix.latitude}, ${locationFix.longitude}); }"
+                            webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+                        } else {
+                            locationEngine.startNavigationTracking()
+                        }
+                    },
+                    onEndNavigationClick = {
+                        navigationVoice.speak("تم إنهاء رحلة الملاحة بنجاح")
+                        onBackClick()
+                    }
+                )
+            }
         }
     }
 

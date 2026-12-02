@@ -46,17 +46,16 @@ object PlaceSearch {
         val localTask = async(Dispatchers.Default) {
             val out = mutableListOf<RealValhallaNavigator.SearchAddressResult>()
             val exp = DialectSynonyms.expand(q).map { ArabicNormalizer.normalizeLoose(it) }.filter { it.isNotEmpty() }
-            val queryTokens = ArabicNormalizer.normalizeLoose(q).split(' ').filter { it.length >= 2 }
             // [نظام خرائط وملاحة عالمي - ملكنا]
             fun hit(text: String): Boolean {
+                if (CrossFuzzySearchEngine.fuzzyTokenMatchScore(q, text) >= 56) return true
                 val t = ArabicNormalizer.normalizeLoose(text)
-                return exp.any { t.contains(it) } ||
-                    (queryTokens.isNotEmpty() && queryTokens.all { t.contains(it) })
+                return exp.any { t.contains(it) }
             }
             providers.filter {
                 it.latitude != 0.0 && it.longitude != 0.0 &&
                     hit("${it.name} ${it.area} ${it.localNeighborhood} ${it.profession} ${it.specialization} ${it.customCategoryName}")
-            }.take(8).forEach {
+            }.take(10).forEach {
                 out.add(
                     RealValhallaNavigator.SearchAddressResult(
                         displayName = "${it.name} - ${it.area.ifBlank { it.localNeighborhood }}",
@@ -71,7 +70,7 @@ object PlaceSearch {
             stores.filter {
                 it.latitude != 0.0 && it.longitude != 0.0 &&
                     hit("${it.name} ${it.localNeighborhood} ${it.description} ${it.categoryId} ${it.sectionId}")
-            }.take(8).forEach {
+            }.take(10).forEach {
                 out.add(
                     RealValhallaNavigator.SearchAddressResult(
                         displayName = if (it.localNeighborhood.isNotBlank()) "${it.name} - ${it.localNeighborhood}" else it.name,
@@ -91,11 +90,13 @@ object PlaceSearch {
                 userLat = userLat,
                 userLng = userLng,
                 context = context
-            ).take(12).forEach { res ->
+            ).take(20).forEach { res ->
                 val icon = when (res.type) {
                     CrossFuzzySearchEngine.SearchType.CITY -> "🏙️"
                     CrossFuzzySearchEngine.SearchType.AREA -> "📍"
                     CrossFuzzySearchEngine.SearchType.STREET -> "🛣️"
+                    CrossFuzzySearchEngine.SearchType.PROPERTY -> "🏠"
+                    CrossFuzzySearchEngine.SearchType.PERSON -> "👤"
                     else -> res.subtitle.take(2).ifBlank { "📌" }
                 }
                 out.add(

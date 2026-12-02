@@ -33,8 +33,8 @@ class MapScreenState(
 ) {
     var currentMapMode by mutableStateOf(initialMode)
     var isRadarMode by mutableStateOf(isRadarMode)
-    var isSatelliteMode by mutableStateOf(false)
-    var currentMapLayer by mutableStateOf("osm_ar")
+    var isSatelliteMode by mutableStateOf(true)
+    var currentMapLayer by mutableStateOf("esri_world_imagery")
     var isHeatmapActive by mutableStateOf(isHeatmapActive)
     var selectedCategory by mutableStateOf(selectedCategory)
     var selectedCity by mutableStateOf(selectedCity)
@@ -43,8 +43,10 @@ class MapScreenState(
 
     var zoomScale by mutableFloatStateOf(1.0f)
     var panOffset by mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
+    var recenterTrigger by mutableIntStateOf(0)
     var tiltAngle by mutableFloatStateOf(30f)
     var is3DBuildingsActive by mutableStateOf(true)
+    var isLabelsOverlayActive by mutableStateOf(true)
 
     // New Local Map Feature States
     var isGnssPanelOpen by mutableStateOf(false)
@@ -116,7 +118,8 @@ class MapScreenState(
                     it.isReliabilityLayerActive,
                     it.isRoadSafetyActive,
                     it.isContextualSuggestionVisible,
-                    it.isDataSaverActive
+                    it.isDataSaverActive,
+                    it.isLabelsOverlayActive
                 )
             },
             restore = { saved ->
@@ -130,7 +133,7 @@ class MapScreenState(
                     maxRangeKm = (saved[5] as Number).toFloat(),
                     initialMode = mode
                 ).apply {
-                    currentMapLayer = (saved.getOrNull(7) as? String) ?: "osm_ar"
+                    currentMapLayer = (saved.getOrNull(7) as? String) ?: "esri_world_imagery"
                     tiltAngle = (saved.getOrNull(8) as? Number)?.toFloat() ?: 30f
                     is3DBuildingsActive = (saved.getOrNull(9) as? Boolean) ?: true
                     isNightModeActive = (saved.getOrNull(10) as? Boolean) ?: false
@@ -146,6 +149,7 @@ class MapScreenState(
                     isRoadSafetyActive = (saved.getOrNull(20) as? Boolean) ?: false
                     isContextualSuggestionVisible = (saved.getOrNull(21) as? Boolean) ?: true
                     isDataSaverActive = (saved.getOrNull(22) as? Boolean) ?: false
+                    isLabelsOverlayActive = (saved.getOrNull(23) as? Boolean) ?: true
                 }
             }
         )

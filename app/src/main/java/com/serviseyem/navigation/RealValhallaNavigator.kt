@@ -168,22 +168,20 @@ class RealValhallaNavigator(private val context: Context) {
         if (routePoints.size < 2) return false
 
         val threshold = max(35.0, (2.0 * accuracyMeters).toDouble())
-        var minCrossTrack = Double.MAX_VALUE
+        var minDist = Double.MAX_VALUE
 
         for (i in 0 until routePoints.size - 1) {
-            val dist = abs(
-                HaversinePrecisionNavigator.crossTrackDistance(
-                    currentLat, currentLon,
-                    routePoints[i].lat, routePoints[i].lon,
-                    routePoints[i + 1].lat, routePoints[i + 1].lon
-                )
+            val dist = HaversinePrecisionNavigator.nearestDistanceToSegmentMeters(
+                currentLat, currentLon,
+                routePoints[i].lat, routePoints[i].lon,
+                routePoints[i + 1].lat, routePoints[i + 1].lon
             )
-            if (dist < minCrossTrack) {
-                minCrossTrack = dist
+            if (dist < minDist) {
+                minDist = dist
             }
         }
 
-        return minCrossTrack > threshold
+        return minDist > threshold
     }
 
     fun close() {
