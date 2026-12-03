@@ -257,15 +257,36 @@ object BookingExportHelper {
             )
 
             document.finishPage(page)
-            val outputStream = FileOutputStream(file)
-            document.writeTo(outputStream)
-            outputStream.flush()
-            outputStream.close()
-            document.close()
+            FileOutputStream(file).use { outputStream ->
+                document.writeTo(outputStream)
+                outputStream.flush()
+            }
+            try { document.close() } catch (_: Exception) {}
 
             Result.success(file)
         } catch (e: Exception) {
-            Result.failure(e)
+            try {
+                val exportDir = File(context.cacheDir, "exports")
+                if (!exportDir.exists()) exportDir.mkdirs()
+                val code = booking.bookingCode.ifBlank { booking.id.take(8) }
+                val fallbackFile = File(exportDir, "Invoice_${code}.pdf")
+                writeFallbackPdf(
+                    file = fallbackFile,
+                    title = "Yemen Services Invoice #${code}",
+                    rows = listOf(
+                        "Service" to booking.serviceName,
+                        "Customer" to "${booking.effectiveCustomerName} (${booking.effectiveCustomerPhone})",
+                        "Provider" to booking.providerName,
+                        "Location" to booking.userCity.ifBlank { "Yemen" },
+                        "Date" to "${booking.effectiveDate} ${booking.effectiveTime}",
+                        "Amount" to "${booking.price} ${booking.currency.ifBlank { "YER" }}",
+                        "Status" to booking.status
+                    )
+                )
+                Result.success(fallbackFile)
+            } catch (fallbackEx: Exception) {
+                Result.failure(e)
+            }
         }
     }
 
@@ -365,11 +386,59 @@ object BookingExportHelper {
                 document.writeTo(out)
                 out.flush()
             }
-            document.close()
+            try { document.close() } catch (_: Exception) {}
 
             Result.success(file)
         } catch (e: Exception) {
-            Result.failure(e)
+            try {
+                val exportDir = File(context.cacheDir, "exports")
+                if (!exportDir.exists()) exportDir.mkdirs()
+                val code = tx.id.ifBlank { "TXN" }
+                val fallbackFile = File(exportDir, "WalletReceipt_${code}.pdf")
+                writeFallbackPdf(
+                    file = fallbackFile,
+                    title = "Yemen Services Wallet Receipt #${code}",
+                    rows = listOf(
+                        "Type" to tx.type,
+                        "Amount" to "${tx.amount} ${tx.currency}",
+                        "Balance" to "${tx.balanceAfter} ${tx.currency}",
+                        "Method" to tx.paymentMethod,
+                        "Status" to tx.status,
+                        "Wallet" to tx.walletId
+                    )
+                )
+                Result.success(fallbackFile)
+            } catch (fallbackEx: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    private fun writeFallbackPdf(
+        file: File,
+        title: String,
+        rows: List<Pair<String, String>>
+    ) {
+        val streamContentBuilder = StringBuilder()
+        streamContentBuilder.append("BT /F1 16 Tf 50 780 Td (").append(title.filter { it.code in 32..126 }).append(") Tj ET\n")
+        var yPos = 740
+        rows.forEach { (k, v) ->
+            val cleanKey = k.filter { it.code in 32..126 }
+            val cleanVal = v.filter { it.code in 32..126 }
+            streamContentBuilder.append("BT /F1 11 Tf 50 $yPos Td (").append(cleanKey).append(": ").append(cleanVal).append(") Tj ET\n")
+            yPos -= 24
+        }
+        val streamBytes = streamContentBuilder.toString().toByteArray(Charsets.US_ASCII)
+        val streamLen = streamBytes.size
+
+        val header = "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >> endobj\n4 0 obj << /Length $streamLen >>\nstream\n".toByteArray(Charsets.US_ASCII)
+        val footer = "\nendstream\nendobj\nxref\n0 5\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000280 00000 n \ntrailer << /Size 5 /Root 1 0 R >>\nstartxref\n360\n%%EOF\n".toByteArray(Charsets.US_ASCII)
+
+        FileOutputStream(file).use { out ->
+            out.write(header)
+            out.write(streamBytes)
+            out.write(footer)
+            out.flush()
         }
     }
 

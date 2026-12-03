@@ -44,7 +44,7 @@ fun ClientPersonalAccountDashboard(
     currentUserId: String = viewModel.currentUserId.collectAsState().value,
     bookings: List<BookingEntity> = viewModel.bookings.collectAsState().value,
     onShowRegistrationFormsAnyway: () -> Unit = { viewModel.navigateToScreen(AppScreens.REGISTER_FORM) },
-    onNavigateToSupportChat: () -> Unit = { viewModel.navigateTo("CHAT_SUPPORT") }
+    onNavigateToSupportChat: () -> Unit = { viewModel.openSupportChat() }
 ) {
     var showOfflineWalletDialog by remember { mutableStateOf(false) }
     var showDailyChallengeDialog by remember { mutableStateOf(false) }

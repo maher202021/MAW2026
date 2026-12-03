@@ -243,15 +243,16 @@ object CrossFuzzySearchEngine {
             val combinedTarget = normalizeText(rawTarget)
             val isDialectMatch = dialectVariants.any { variant -> variant.length >= 2 && combinedTarget.contains(variant) }
             val scoreName = fuzzyTokenMatchScore(rawQuery, landmark.name)
-            val scoreCombined = if (scoreName >= 80) scoreName else fuzzyTokenMatchScore(rawQuery, rawTarget)
+            val scoreCombined = fuzzyTokenMatchScore(rawQuery, rawTarget)
+            val nameBonus = if (scoreName >= 80) 35 else if (scoreName >= 60) 20 else 0
 
             val effectiveScore = maxOf(
-                scoreName,
+                scoreName + nameBonus,
                 scoreCombined,
-                if (isDialectMatch) 74 else 0
+                if (isDialectMatch && scoreCombined >= 50) scoreCombined + 15 else 0
             )
 
-            if (effectiveScore >= 52) {
+            if (effectiveScore >= 50) {
                 val dist = if (hasGps) computeHaversineKm(userLat, userLng, landmark.lat, landmark.lng) else null
                 val distText = dist?.let { " • يبعد ${formatDistance(it)}" } ?: ""
                 val typeIcon = when {
@@ -423,15 +424,13 @@ object CrossFuzzySearchEngine {
             "${normalizeText(it.title)}_${it.type.name}_${String.format(Locale.US, "%.3f_%.3f", it.latitude, it.longitude)}"
         }
 
-        return if (hasGps) {
-            distinct.sortedWith(
-                compareByDescending<SearchResult> { it.score >= 82 }
-                    .thenBy { it.distanceKm ?: Double.MAX_VALUE }
-                    .thenByDescending { it.score }
-            ).take(30)
-        } else {
-            distinct.sortedByDescending { it.score }.take(30)
-        }
+        val hasYemenGps = hasGps && userLat in 11.5..19.5 && userLng in 41.5..54.5
+        return distinct.sortedWith(
+            compareByDescending<SearchResult> { it.score }
+                .thenBy {
+                    if (hasYemenGps && it.distanceKm != null && it.distanceKm < 80.0) it.distanceKm else Double.MAX_VALUE
+                }
+        ).take(40)
     }
 
     fun search(

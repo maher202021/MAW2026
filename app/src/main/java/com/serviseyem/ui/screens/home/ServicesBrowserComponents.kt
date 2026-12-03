@@ -214,8 +214,8 @@ fun ServicesFilterBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color(0xFF0F172A),
-        contentColor = Color.White
+        containerColor = if (themeColors.isDark) Color(0xFF0F172A) else themeColors.surface,
+        contentColor = themeColors.textPrimary
     ) {
         Column(
             modifier = Modifier
@@ -231,14 +231,14 @@ fun ServicesFilterBottomSheet(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Default.Settings, contentDescription = null, tint = themeColors.accent, modifier = Modifier.size(18.dp))
-                    Text("معايير التصفية والبحث المتقدم", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("معايير التصفية والبحث المتقدم", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                 }
                 IconButton(onClick = onDismissRequest, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Default.Clear, contentDescription = "إغلاق", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Clear, contentDescription = "إغلاق", tint = themeColors.textPrimary, modifier = Modifier.size(18.dp))
                 }
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
+            HorizontalDivider(color = themeColors.textSecondary.copy(alpha = 0.2f))
 
             OutlinedTextField(
                 value = phoneOrNameFilter,
@@ -246,12 +246,12 @@ fun ServicesFilterBottomSheet(
                 placeholder = { Text("البحث بالاسم أو رقم الهاتف...", fontSize = 11.sp, color = themeColors.textSecondary) },
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
+                    focusedTextColor = themeColors.textPrimary,
+                    unfocusedTextColor = themeColors.textPrimary,
                     focusedBorderColor = themeColors.accent,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
-                    focusedContainerColor = Color(0xFF1E293B),
-                    unfocusedContainerColor = Color(0xFF1E293B)
+                    unfocusedBorderColor = themeColors.textSecondary.copy(alpha = 0.3f),
+                    focusedContainerColor = if (themeColors.isDark) Color(0xFF1E293B) else themeColors.background,
+                    unfocusedContainerColor = if (themeColors.isDark) Color(0xFF1E293B) else themeColors.background
                 ),
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp)
@@ -270,7 +270,7 @@ fun ServicesFilterBottomSheet(
                             modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF1E293B))
+                                    .background(if (themeColors.isDark) Color(0xFF1E293B) else themeColors.background)
                                     .border(1.dp, themeColors.accent.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
                                     .clickable { isCityDropdownOpen = true }
                                     .padding(horizontal = 10.dp, vertical = 10.dp),
@@ -284,7 +284,7 @@ fun ServicesFilterBottomSheet(
                                 Text(
                                     text = selectedCityName,
                                     fontSize = 11.sp,
-                                    color = Color.White,
+                                    color = themeColors.textPrimary,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Icon(Icons.Default.ArrowDropDown, null, tint = themeColors.accent, modifier = Modifier.size(18.dp))
@@ -295,7 +295,7 @@ fun ServicesFilterBottomSheet(
                             expanded = isCityDropdownOpen,
                             onDismissRequest = { isCityDropdownOpen = false },
                             modifier = Modifier
-                                    .background(Color(0xFF0F172A))
+                                    .background(if (themeColors.isDark) Color(0xFF0F172A) else themeColors.surface)
                                     .border(1.dp, themeColors.accent, RoundedCornerShape(8.dp))
                                     .width(220.dp)
                                     .heightIn(max = 280.dp)
@@ -314,15 +314,15 @@ fun ServicesFilterBottomSheet(
                                         .fillMaxWidth()
                                         .padding(horizontal = 8.dp, vertical = 4.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White,
-                                    focusedContainerColor = Color(0xFF1E293B),
-                                    unfocusedContainerColor = Color(0xFF1E293B)
+                                    focusedTextColor = themeColors.textPrimary,
+                                    unfocusedTextColor = themeColors.textPrimary,
+                                    focusedContainerColor = if (themeColors.isDark) Color(0xFF1E293B) else themeColors.background,
+                                    unfocusedContainerColor = if (themeColors.isDark) Color(0xFF1E293B) else themeColors.background
                                 )
                             )
 
                             DropdownMenuItem(
-                                text = { Text("🌍 كل المدن", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                text = { Text("🌍 كل المدن", color = themeColors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                                 onClick = {
                                     onCityIdFilterChange(null)
                                     citySearchQuery = ""
@@ -340,7 +340,7 @@ fun ServicesFilterBottomSheet(
 
                             filteredCityNames.forEach { cityName ->
                                 DropdownMenuItem(
-                                    text = { Text("📍 $cityName", color = Color.White, fontSize = 11.sp) },
+                                    text = { Text("📍 $cityName", color = themeColors.textPrimary, fontSize = 11.sp) },
                                     onClick = {
                                         val matchingId = citiesList.firstOrNull { it.nameAr == cityName }?.id ?: cityName
                                         onCityIdFilterChange(matchingId)
@@ -362,12 +362,12 @@ fun ServicesFilterBottomSheet(
                         placeholder = { Text("مثال: حدة، الحصبة...", fontSize = 11.sp, color = themeColors.textSecondary) },
                         modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
+                            focusedTextColor = themeColors.textPrimary,
+                            unfocusedTextColor = themeColors.textPrimary,
                             focusedBorderColor = themeColors.accent,
-                            unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
-                            focusedContainerColor = Color(0xFF1E293B),
-                            unfocusedContainerColor = Color(0xFF1E293B)
+                            unfocusedBorderColor = themeColors.textSecondary.copy(alpha = 0.3f),
+                            focusedContainerColor = if (themeColors.isDark) Color(0xFF1E293B) else themeColors.background,
+                            unfocusedContainerColor = if (themeColors.isDark) Color(0xFF1E293B) else themeColors.background
                         ),
                         singleLine = true,
                         shape = RoundedCornerShape(8.dp)
@@ -380,7 +380,7 @@ fun ServicesFilterBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("نطاق البحث الجغرافي:", fontSize = 11.sp, color = Color.White)
+                    Text("نطاق البحث الجغرافي:", fontSize = 11.sp, color = themeColors.textPrimary)
                     Text("$radiusKm كم", fontSize = 11.sp, color = themeColors.accent, fontWeight = FontWeight.Bold)
                 }
                 Slider(
@@ -402,7 +402,7 @@ fun ServicesFilterBottomSheet(
                         onCheckedChange = { onVipOnlyChange() },
                         colors = CheckboxDefaults.colors(checkedColor = themeColors.accent)
                     )
-                    Text("الذهبيون VIP", fontSize = 11.sp, color = Color.White)
+                    Text("الذهبيون VIP", fontSize = 11.sp, color = themeColors.textPrimary)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
@@ -410,7 +410,7 @@ fun ServicesFilterBottomSheet(
                         onCheckedChange = { onAvailableOnlyChange() },
                         colors = CheckboxDefaults.colors(checkedColor = Color(0xFF10B981))
                     )
-                    Text("المتاحون الآن ⚡", fontSize = 11.sp, color = Color.White)
+                    Text("المتاحون الآن ⚡", fontSize = 11.sp, color = themeColors.textPrimary)
                 }
             }
 

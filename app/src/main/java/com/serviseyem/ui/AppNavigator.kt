@@ -199,7 +199,7 @@ fun AppNavigator(
                                 AppScreens.GALLERY_MGMT_VIEW -> if (route == AppScreens.PROVIDER_DASHBOARD) 3 else 0
                                 else -> 0
                             }
-                            viewModel.navigateToScreen(route)
+                            viewModel.navigateAndRemoveScreens(route, listOf(currentScreen, AppScreens.OWNER_PANEL))
                         }
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = themeColors.accent)
@@ -332,27 +332,30 @@ fun AppNavigator(
                     onBackClick = { viewModel.navigateToScreen(AppScreens.USER_BROWSE) },
                     onStartSupportChat = { viewModel.openSupportChat() }
                 )
-                AppScreens.CHAT_DIRECT -> ChatScreen(
-                    currentUserId = currentUserId,
-                    currentUserName = currentUserName,
-                    themeColors = themeColors,
-                    channelId = viewModel.targetChatChannelId,
-                    targetUserId = viewModel.targetChatUserId,
-                    targetUserName = viewModel.targetChatUserName,
-                    targetUserPhoto = viewModel.targetChatUserPhoto,
-                    relatedEntityId = viewModel.targetChatRelatedEntityId,
-                    relatedEntityType = viewModel.targetChatRelatedEntityType,
-                    showClientIdentityToProviders = viewModel.settings.value.showClientIdentityToProviders,
-                    onBackClick = {
-                        viewModel.targetChatChannelId = null
-                        viewModel.targetChatUserId = null
-                        viewModel.targetChatUserName = null
-                        viewModel.targetChatUserPhoto = null
-                        viewModel.targetChatRelatedEntityId = null
-                        viewModel.targetChatRelatedEntityType = null
-                        viewModel.navigateToScreen(AppScreens.USER_BROWSE)
-                    }
-                )
+                AppScreens.CHAT_DIRECT, AppScreens.CHAT_SUPPORT -> {
+                    val isSupport = currentScreen == AppScreens.CHAT_SUPPORT
+                    ChatScreen(
+                        currentUserId = currentUserId,
+                        currentUserName = currentUserName,
+                        themeColors = themeColors,
+                        channelId = if (isSupport) (viewModel.targetChatChannelId ?: "support_channel_id") else viewModel.targetChatChannelId,
+                        targetUserId = if (isSupport) (viewModel.targetChatUserId ?: "admin_support") else viewModel.targetChatUserId,
+                        targetUserName = if (isSupport) (viewModel.targetChatUserName ?: "الدعم الفني المباشر") else viewModel.targetChatUserName,
+                        targetUserPhoto = viewModel.targetChatUserPhoto,
+                        relatedEntityId = viewModel.targetChatRelatedEntityId,
+                        relatedEntityType = if (isSupport) "SUPPORT" else viewModel.targetChatRelatedEntityType,
+                        showClientIdentityToProviders = viewModel.settings.value.showClientIdentityToProviders,
+                        onBackClick = {
+                            viewModel.targetChatChannelId = null
+                            viewModel.targetChatUserId = null
+                            viewModel.targetChatUserName = null
+                            viewModel.targetChatUserPhoto = null
+                            viewModel.targetChatRelatedEntityId = null
+                            viewModel.targetChatRelatedEntityType = null
+                            viewModel.navigateToScreen(AppScreens.USER_BROWSE)
+                        }
+                    )
+                }
                 AppScreens.CREATE_BOOKING -> {
                     val pId = viewModel.selectedProvider?.id
                         ?: viewModel.selectedStore?.id

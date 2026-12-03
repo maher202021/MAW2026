@@ -2,9 +2,13 @@
 <resources>
 
     <!-- APP INFO -->
-    <!-- [FIX-CRITICAL] تم إزالة app_name المكرر — القيمة في strings.xml الأساسي -->
+    <string name="app_name">Yemen Services</string>
     <string name="app_description">The comprehensive app for services, bookings, technicians, stores, and properties in Yemen</string>
     <string name="app_version_format">Version %1$s</string>
+
+    <string name="location_permission_granted">Location permission granted</string>
+    <string name="location_permission_denied">Location permission denied</string>
+    <string name="location_fetched_successfully">Location fetched successfully</string>
 
     <!-- Legacy Compatibility Strings -->
     <string name="home_tab">Home</string>

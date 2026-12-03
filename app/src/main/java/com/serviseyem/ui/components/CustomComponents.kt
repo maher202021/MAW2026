@@ -397,10 +397,10 @@ fun OptionCheckboxCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                 if (!subtitle.isNullOrEmpty()) {
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(subtitle, fontSize = 10.sp, color = Color.LightGray)
+                    Text(subtitle, fontSize = 10.sp, color = themeColors.textSecondary)
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))

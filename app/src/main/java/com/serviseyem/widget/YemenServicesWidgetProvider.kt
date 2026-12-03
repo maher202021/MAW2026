@@ -52,7 +52,11 @@ class YemenServicesWidgetProvider : AppWidgetProvider() {
                 createDeepLinkIntent(context, 1004, AppScreens.COMMUNITY_HUB)
             )
 
-            appWidgetManager.updateAppWidget(appWidgetId, views)
+            try {
+                appWidgetManager.updateAppWidget(appWidgetId, views)
+            } catch (e: Throwable) {
+                android.util.Log.w("YemenWidget", "RemoteViews update skipped or unbound: ${e.message}")
+            }
         }
 
         private fun createDeepLinkIntent(

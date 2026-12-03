@@ -68,14 +68,15 @@ fun JobsSectionView(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(com.serviseyem.ui.theme.AppBackground)
+            .background(themeColors.background)
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 0. Top Back Header
         com.serviseyem.ui.components.BespokePremiumSystem.SectionBackHeader(
             title = "إعلانات الوظائف",
-            onBackClick = { viewModel.setActiveBrowserTab("الرئيسية") }
+            onBackClick = { viewModel.setActiveBrowserTab("الرئيسية") },
+            themeColors = themeColors
         )
 
         // Section Header
@@ -88,7 +89,8 @@ fun JobsSectionView(
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                 onCreateJobClick()
             },
-            actionLabel = "نشر وظيفة +"
+            actionLabel = "نشر وظيفة +",
+            themeColors = themeColors
         )
 
         // Subcategory Micro-Pills
@@ -106,8 +108,8 @@ fun JobsSectionView(
                         selectedSubCat = subCat 
                     },
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) Color(0xFF4F46E5) else Color(0xFF1E293B),
-                    border = BorderStroke(1.dp, if (isSelected) Color.Transparent else Color(0xFF334155)),
+                    color = if (isSelected) Color(0xFF4F46E5) else if (themeColors.isDark) Color(0xFF1E293B) else themeColors.surface,
+                    border = BorderStroke(1.dp, if (isSelected) Color.Transparent else if (themeColors.isDark) Color(0xFF334155) else Color(0xFFE2E8F0)),
                     shadowElevation = if (isSelected) 3.dp else 1.dp
                 ) {
                     Row(
@@ -120,7 +122,7 @@ fun JobsSectionView(
                             subCat.label,
                             fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
-                            color = if (isSelected) Color.White else Color(0xFFCBD5E1)
+                            color = if (isSelected) Color.White else themeColors.textPrimary
                         )
                     }
                 }
@@ -129,7 +131,8 @@ fun JobsSectionView(
 
         if (filteredList.isEmpty()) {
             com.serviseyem.ui.components.BespokePremiumSystem.GlassmorphicSurface(
-                modifier = Modifier.fillMaxWidth().padding(top = 20.dp)
+                modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+                themeColors = themeColors
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
@@ -140,7 +143,7 @@ fun JobsSectionView(
                     Text(
                         "لا توجد وظائف معروضة في هذا القسم حالياً.",
                         fontSize = 13.sp,
-                        color = Color.LightGray,
+                        color = themeColors.textSecondary,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -156,7 +159,8 @@ fun JobsSectionView(
                     onApply = { 
                         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                         onJobClick(job) 
-                    }
+                    },
+                    themeColors = themeColors
                 )
             }
         }

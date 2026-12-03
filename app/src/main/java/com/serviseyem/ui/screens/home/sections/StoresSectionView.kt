@@ -76,13 +76,14 @@ fun StoresSectionView(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(com.serviseyem.ui.theme.AppBackground)
+            .background(themeColors.background)
             .padding(bottom = 20.dp)
     ) {
         // 0. Top Back Header
         BespokePremiumSystem.SectionBackHeader(
             title = "المحلات والمتاجر",
-            onBackClick = { viewModel.setActiveBrowserTab("الرئيسية") }
+            onBackClick = { viewModel.setActiveBrowserTab("الرئيسية") },
+            themeColors = themeColors
         )
 
         // 1. TechHub Section Header
@@ -92,15 +93,16 @@ fun StoresSectionView(
             icon = Icons.Default.Storefront,
             accentColor = Color(0xFF059669),
             actionLabel = "إضافة متجر +",
-            onActionClick = onCreateStoreClick
+            onActionClick = onCreateStoreClick,
+            themeColors = themeColors
         )
 
         // 2. Promotional Carousel (Simulated with a prominent Box)
         Surface(
             modifier = Modifier.fillMaxWidth().height(160.dp).padding(horizontal = 8.dp),
             shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF1E293B),
-            border = BorderStroke(1.dp, Color(0xFF334155)),
+            color = themeColors.surface,
+            border = BorderStroke(1.dp, if (themeColors.isDark) Color(0xFF334155) else Color(0xFFE2E8F0)),
             shadowElevation = 3.dp
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -144,8 +146,8 @@ fun StoresSectionView(
                         selectedSubCat = if (label == "الكل") "الكل" else label
                     },
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) Color(0xFF059669) else Color.White,
-                    border = BorderStroke(1.dp, if (isSelected) Color.Transparent else Color(0xFFE2E8F0)),
+                    color = if (isSelected) Color(0xFF059669) else themeColors.surface,
+                    border = BorderStroke(1.dp, if (isSelected) Color.Transparent else if (themeColors.isDark) Color(0xFF334155) else Color(0xFFE2E8F0)),
                     shadowElevation = if (isSelected) 3.dp else 1.dp
                 ) {
                     Row(
@@ -156,7 +158,7 @@ fun StoresSectionView(
                         Text(emoji, fontSize = 14.sp)
                         Text(
                             label,
-                            color = if (isSelected) Color.White else Color(0xFF1E293B),
+                            color = if (isSelected) Color.White else themeColors.textPrimary,
                             fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold
                         )
@@ -179,7 +181,8 @@ fun StoresSectionView(
                             rating = store.rating,
                             priceRange = "$$$",
                             onCartClick = { onStoreClick(store) },
-                            onClick = { onStoreClick(store) }
+                            onClick = { onStoreClick(store) },
+                            themeColors = themeColors
                         )
                     }
                 }

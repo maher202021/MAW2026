@@ -24,10 +24,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import coil.compose.AsyncImage
 import com.serviseyem.ui.theme.*
+import com.serviseyem.utils.VisualThemePalette
 
 /**
  * 💎 BespokePremiumSystem
- * World-Class Clean Design System with High Contrast (#FFFFFF cards on #F8FAFC background).
+ * World-Class Clean Design System with High Contrast and Full Multi-Theme Support.
  * Sector-specific accents highlight actions without causing contrast fatigue.
  */
 object BespokePremiumSystem {
@@ -57,13 +58,37 @@ object BespokePremiumSystem {
     val ButtonLightText = Color(0xFFFFFFFF)
 
     @Composable
-    fun SectionBackHeader(title: String, onBackClick: () -> Unit) {
+    fun resolveCardSurface(themeColors: VisualThemePalette?): Color =
+        themeColors?.surface ?: MaterialTheme.colorScheme.surface
+
+    @Composable
+    fun resolveCardTitle(themeColors: VisualThemePalette?): Color =
+        themeColors?.textPrimary ?: MaterialTheme.colorScheme.onSurface
+
+    @Composable
+    fun resolveCardMuted(themeColors: VisualThemePalette?): Color =
+        themeColors?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant
+
+    @Composable
+    fun resolveCardBorder(themeColors: VisualThemePalette?): Color =
+        themeColors?.border ?: MaterialTheme.colorScheme.outline
+
+    @Composable
+    fun SectionBackHeader(
+        title: String,
+        onBackClick: () -> Unit,
+        themeColors: VisualThemePalette? = null
+    ) {
         androidx.activity.compose.BackHandler { onBackClick() }
+        val surfaceColor = resolveCardSurface(themeColors)
+        val titleColor = resolveCardTitle(themeColors)
+        val borderColor = resolveCardBorder(themeColors)
+        val pillBg = if (themeColors?.isDark == false) Color(0xFFE2E8F0) else Color(0xFF0F172A)
         Surface(
             onClick = onBackClick,
             shape = RoundedCornerShape(14.dp),
-            color = Color(0xFF1E293B),
-            border = BorderStroke(1.dp, CardBorderLight),
+            color = surfaceColor,
+            border = BorderStroke(1.dp, borderColor),
             shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
@@ -73,26 +98,30 @@ object BespokePremiumSystem {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = ElectricBlue, modifier = Modifier.size(20.dp))
-                    Text(text = "العودة للرئيسية", color = CardDarkTitle, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع", tint = themeColors?.accent ?: ElectricBlue, modifier = Modifier.size(20.dp))
+                    Text(text = "العودة للرئيسية", color = titleColor, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF0F172A),
-                    border = BorderStroke(0.8.dp, Color(0xFF334155))
+                    color = pillBg,
+                    border = BorderStroke(0.8.dp, borderColor)
                 ) {
-                    Text(text = title, color = ElectricBlue, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                    Text(text = title, color = themeColors?.accent ?: ElectricBlue, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                 }
             }
         }
     }
 
     @Composable
-    fun TrustStatisticsBar() {
+    fun TrustStatisticsBar(themeColors: VisualThemePalette? = null) {
+        val surfaceColor = resolveCardSurface(themeColors)
+        val mutedColor = resolveCardMuted(themeColors)
+        val borderColor = resolveCardBorder(themeColors)
+        val dividerColor = if (themeColors?.isDark == false) Color(0xFFE2E8F0) else Color(0xFF334155)
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = Color(0xFF1E293B),
-            border = BorderStroke(1.dp, CardBorderLight),
+            color = surfaceColor,
+            border = BorderStroke(1.dp, borderColor),
             shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)
         ) {
@@ -103,24 +132,32 @@ object BespokePremiumSystem {
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("1,500+", color = EmeraldAccent, fontSize = 14.sp, fontWeight = FontWeight.Black)
-                    Text("مزود خدمة", color = CardMutedText, fontSize = 9.5.sp)
+                    Text("مزود خدمة", color = mutedColor, fontSize = 9.5.sp)
                 }
-                Box(modifier = Modifier.height(24.dp).width(1.dp).background(Color(0xFF334155)))
+                Box(modifier = Modifier.height(24.dp).width(1.dp).background(dividerColor))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("12", color = ElectricBlue, fontSize = 14.sp, fontWeight = FontWeight.Black)
-                    Text("مدينة", color = CardMutedText, fontSize = 9.5.sp)
+                    Text("مدينة", color = mutedColor, fontSize = 9.5.sp)
                 }
-                Box(modifier = Modifier.height(24.dp).width(1.dp).background(Color(0xFF334155)))
+                Box(modifier = Modifier.height(24.dp).width(1.dp).background(dividerColor))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("45,000+", color = Color(0xFFF59E0B), fontSize = 14.sp, fontWeight = FontWeight.Black)
-                    Text("حجز وطلب", color = CardMutedText, fontSize = 9.5.sp)
+                    Text("حجز وطلب", color = mutedColor, fontSize = 9.5.sp)
                 }
             }
         }
     }
 
     @Composable
-    fun JoinAsProviderBanner(onJoinClick: () -> Unit) {
+    fun JoinAsProviderBanner(onJoinClick: () -> Unit, themeColors: VisualThemePalette? = null) {
+        val isDark = themeColors?.isDark != false
+        val bgBrush = if (isDark) {
+            Brush.horizontalGradient(listOf(Color(0xFF1E293B), Color(0xFF0F172A)))
+        } else {
+            Brush.horizontalGradient(listOf(Color(0xFFFEF3C7), Color(0xFFFDE68A)))
+        }
+        val titleColor = if (isDark) Color(0xFFFFC93C) else Color(0xFF92400E)
+        val descColor = if (isDark) Color(0xFFCBD5E1) else Color(0xFF78350F)
         Surface(
             onClick = onJoinClick,
             shape = RoundedCornerShape(18.dp),
@@ -132,13 +169,13 @@ object BespokePremiumSystem {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.horizontalGradient(listOf(Color(0xFF1E293B), Color(0xFF0F172A))))
+                    .background(bgBrush)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("👑 انضم كمزوّد خدمة معتمد", color = Color(0xFFFFC93C), fontSize = 14.sp, fontWeight = FontWeight.Black)
-                        Text("سجّل نشاطك التجاري الآن واستقبل الطلبات مباشرة", color = Color(0xFFCBD5E1), fontSize = 10.5.sp)
+                        Text("👑 انضم كمزوّد خدمة معتمد", color = titleColor, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                        Text("سجّل نشاطك التجاري الآن واستقبل الطلبات مباشرة", color = descColor, fontSize = 10.5.sp)
                     }
                     Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFD4A017), modifier = Modifier.padding(start = 8.dp)) {
                         Text(text = "سجّل الآن ✨", color = Color(0xFF0F172A), fontSize = 11.5.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
@@ -149,14 +186,31 @@ object BespokePremiumSystem {
     }
 
     @Composable
-    fun GlassmorphicSurface(modifier: Modifier = Modifier, shape: RoundedCornerShape = RoundedCornerShape(20.dp), content: @Composable ColumnScope.() -> Unit) {
-        Surface(modifier = modifier, shape = shape, color = Color(0xFF1E293B), border = BorderStroke(1.dp, CardBorderLight), shadowElevation = 2.dp) {
+    fun GlassmorphicSurface(
+        modifier: Modifier = Modifier,
+        shape: RoundedCornerShape = RoundedCornerShape(20.dp),
+        themeColors: VisualThemePalette? = null,
+        content: @Composable ColumnScope.() -> Unit
+    ) {
+        val surfaceColor = resolveCardSurface(themeColors)
+        val borderColor = resolveCardBorder(themeColors)
+        Surface(modifier = modifier, shape = shape, color = surfaceColor, border = BorderStroke(1.dp, borderColor), shadowElevation = 2.dp) {
             Column(modifier = Modifier.padding(12.dp)) { content() }
         }
     }
 
     @Composable
-    fun SectionHeader(title: String, subtitle: String, icon: ImageVector, accentColor: Color, onActionClick: (() -> Unit)? = null, actionLabel: String = "") {
+    fun SectionHeader(
+        title: String,
+        subtitle: String,
+        icon: ImageVector,
+        accentColor: Color,
+        onActionClick: (() -> Unit)? = null,
+        actionLabel: String = "",
+        themeColors: VisualThemePalette? = null
+    ) {
+        val titleColor = resolveCardTitle(themeColors)
+        val mutedColor = resolveCardMuted(themeColors)
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -167,8 +221,8 @@ object BespokePremiumSystem {
                     Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(20.dp)) }
                 }
                 Column {
-                    Text(title, color = CardDarkTitle, fontSize = 16.sp, fontWeight = FontWeight.Black)
-                    Text(subtitle, color = CardMutedText, fontSize = 11.sp)
+                    Text(title, color = titleColor, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                    Text(subtitle, color = mutedColor, fontSize = 11.sp)
                 }
             }
             if (onActionClick != null && actionLabel.isNotBlank()) {
@@ -184,14 +238,25 @@ object BespokePremiumSystem {
         }
     }
 
-    // 🏪 بطاقة المتجر والمحلات (#1E293B + Emerald Green CTA)
+    // 🏪 بطاقة المتجر والمحلات
     @Composable
-    fun TechHubStoreCard(title: String, imageUrl: String, rating: Float, priceRange: String, onCartClick: () -> Unit, onClick: () -> Unit) {
+    fun TechHubStoreCard(
+        title: String,
+        imageUrl: String,
+        rating: Float,
+        priceRange: String,
+        onCartClick: () -> Unit,
+        onClick: () -> Unit,
+        themeColors: VisualThemePalette? = null
+    ) {
+        val surfaceColor = resolveCardSurface(themeColors)
+        val titleColor = resolveCardTitle(themeColors)
+        val borderColor = resolveCardBorder(themeColors)
         Surface(
             onClick = onClick,
             shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF1E293B),
-            border = BorderStroke(1.dp, CardBorderLight),
+            color = surfaceColor,
+            border = BorderStroke(1.dp, borderColor),
             shadowElevation = 3.dp,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
         ) {
@@ -204,7 +269,7 @@ object BespokePremiumSystem {
                 )
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(title, color = CardDarkTitle, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f))
+                        Text(title, color = titleColor, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f))
                         Surface(shape = CircleShape, color = Color(0xFF064E3B), modifier = Modifier.size(18.dp)) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(Icons.Filled.Check, contentDescription = "موثق", tint = EmeraldAccent, modifier = Modifier.size(12.dp))
@@ -215,7 +280,7 @@ object BespokePremiumSystem {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(13.dp))
-                            Text(rating.toString(), color = CardDarkTitle, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            Text(rating.toString(), color = titleColor, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
                         Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFF064E3B)) {
                             Text(priceRange, color = EmeraldAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
@@ -238,14 +303,26 @@ object BespokePremiumSystem {
         }
     }
 
-    // 🍔 بطاقة المطعم والكافيهات (#1E293B + Warm Orange CTA)
+    // 🍔 بطاقة المطعم والكافيهات
     @Composable
-    fun FoodieRestaurantCard(title: String, imageUrl: String, deliveryTime: String, price: String, onClick: () -> Unit, onAddClick: () -> Unit) {
+    fun FoodieRestaurantCard(
+        title: String,
+        imageUrl: String,
+        deliveryTime: String,
+        price: String,
+        onClick: () -> Unit,
+        onAddClick: () -> Unit,
+        themeColors: VisualThemePalette? = null
+    ) {
+        val surfaceColor = resolveCardSurface(themeColors)
+        val titleColor = resolveCardTitle(themeColors)
+        val mutedColor = resolveCardMuted(themeColors)
+        val borderColor = resolveCardBorder(themeColors)
         Surface(
             onClick = onClick,
             shape = RoundedCornerShape(18.dp),
-            color = Color(0xFF1E293B),
-            border = BorderStroke(1.dp, CardBorderLight),
+            color = surfaceColor,
+            border = BorderStroke(1.dp, borderColor),
             shadowElevation = 3.dp,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
@@ -253,11 +330,11 @@ object BespokePremiumSystem {
                 AsyncImage(model = imageUrl, contentDescription = title, modifier = Modifier.size(86.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(title, color = CardDarkTitle, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    Text(title, color = titleColor, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(Icons.Filled.Timer, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(13.dp))
-                        Text(deliveryTime, color = CardMutedText, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                        Text(deliveryTime, color = mutedColor, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(price, color = WarmOrange, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold)
@@ -276,13 +353,26 @@ object BespokePremiumSystem {
         }
     }
 
-    // 🏥 بطاقة المركز الطبي والعيادات (#1E293B + Medical Teal CTA)
+    // 🏥 بطاقة المركز الطبي والعيادات
     @Composable
-    fun MedicalClinicalCard(name: String, specialty: String, isOpen: Boolean, onBook: () -> Unit, onCall: () -> Unit, onNav: () -> Unit) {
+    fun MedicalClinicalCard(
+        name: String,
+        specialty: String,
+        isOpen: Boolean,
+        onBook: () -> Unit,
+        onCall: () -> Unit,
+        onNav: () -> Unit,
+        themeColors: VisualThemePalette? = null
+    ) {
+        val surfaceColor = resolveCardSurface(themeColors)
+        val titleColor = resolveCardTitle(themeColors)
+        val mutedColor = resolveCardMuted(themeColors)
+        val borderColor = resolveCardBorder(themeColors)
+        val pillBg = if (themeColors?.isDark == false) Color(0xFFF1F5F9) else Color(0xFF0F172A)
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = Color(0xFF1E293B),
-            border = BorderStroke(1.dp, CardBorderLight),
+            color = surfaceColor,
+            border = BorderStroke(1.dp, borderColor),
             shadowElevation = 3.dp,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
@@ -293,8 +383,8 @@ object BespokePremiumSystem {
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(name, color = CardDarkTitle, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(specialty, color = CardMutedText, fontSize = 11.5.sp)
+                        Text(name, color = titleColor, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(specialty, color = mutedColor, fontSize = 11.5.sp)
                     }
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -323,10 +413,10 @@ object BespokePremiumSystem {
                     ) {
                         Text("حجز موعد الآن", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                     }
-                    Surface(onClick = onCall, shape = RoundedCornerShape(10.dp), color = Color(0xFF0F172A), modifier = Modifier.size(44.dp)) {
+                    Surface(onClick = onCall, shape = RoundedCornerShape(10.dp), color = pillBg, modifier = Modifier.size(44.dp)) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Phone, contentDescription = "اتصال", tint = CyanMedical, modifier = Modifier.size(18.dp)) }
                     }
-                    Surface(onClick = onNav, shape = RoundedCornerShape(10.dp), color = Color(0xFF0F172A), modifier = Modifier.size(44.dp)) {
+                    Surface(onClick = onNav, shape = RoundedCornerShape(10.dp), color = pillBg, modifier = Modifier.size(44.dp)) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Directions, contentDescription = "الموقع", tint = ElectricBlue, modifier = Modifier.size(18.dp)) }
                     }
                 }
@@ -334,13 +424,25 @@ object BespokePremiumSystem {
         }
     }
 
-    // 💼 بطاقة الوظائف والفرص (#1E293B + Royal Indigo CTA)
+    // 💼 بطاقة الوظائف والفرص
     @Composable
-    fun LinkedInJobCard(title: String, company: String, type: String, salary: String, logoUrl: String, onApply: () -> Unit) {
+    fun LinkedInJobCard(
+        title: String,
+        company: String,
+        type: String,
+        salary: String,
+        logoUrl: String,
+        onApply: () -> Unit,
+        themeColors: VisualThemePalette? = null
+    ) {
+        val surfaceColor = resolveCardSurface(themeColors)
+        val titleColor = resolveCardTitle(themeColors)
+        val mutedColor = resolveCardMuted(themeColors)
+        val borderColor = resolveCardBorder(themeColors)
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = Color(0xFF1E293B),
-            border = BorderStroke(1.dp, CardBorderLight),
+            color = surfaceColor,
+            border = BorderStroke(1.dp, borderColor),
             shadowElevation = 3.dp,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
@@ -350,12 +452,12 @@ object BespokePremiumSystem {
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(title, color = CardDarkTitle, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(company, color = CardMutedText, fontSize = 11.5.sp)
+                    Text(title, color = titleColor, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(company, color = mutedColor, fontSize = 11.5.sp)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(type, color = Color(0xFF818CF8), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
                         if (salary.isNotBlank()) {
-                            Text("•", color = CardMutedText)
+                            Text("•", color = mutedColor)
                             Text(salary, color = EmeraldAccent, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -374,7 +476,7 @@ object BespokePremiumSystem {
         }
     }
 
-    // 🏢 بطاقة العقارات الفخمة (#1E293B + Crisp Typography)
+    // 🏢 بطاقة العقارات الفخمة
     @Composable
     fun EstateLuxuryCard(
         title: String,
@@ -385,13 +487,19 @@ object BespokePremiumSystem {
         imageUrl: String,
         onBookmark: () -> Unit,
         onShare: () -> Unit,
-        onClick: () -> Unit
+        onClick: () -> Unit,
+        themeColors: VisualThemePalette? = null
     ) {
+        val surfaceColor = resolveCardSurface(themeColors)
+        val titleColor = resolveCardTitle(themeColors)
+        val mutedColor = resolveCardMuted(themeColors)
+        val borderColor = resolveCardBorder(themeColors)
+        val pillBg = if (themeColors?.isDark == false) Color(0xFFF1F5F9) else Color(0xFF0F172A)
         Surface(
             onClick = onClick,
             shape = RoundedCornerShape(18.dp),
-            color = Color(0xFF1E293B),
-            border = BorderStroke(1.dp, CardBorderLight),
+            color = surfaceColor,
+            border = BorderStroke(1.dp, borderColor),
             shadowElevation = 3.dp,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
@@ -399,22 +507,22 @@ object BespokePremiumSystem {
                 AsyncImage(model = imageUrl, contentDescription = title, modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)), contentScale = ContentScale.Crop)
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, color = CardDarkTitle, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                        Text(title, color = titleColor, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                         Text(price, color = Color(0xFF38BDF8), fontSize = 14.sp, fontWeight = FontWeight.Black)
                     }
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(location, color = CardMutedText, fontSize = 11.5.sp)
+                    Text(location, color = mutedColor, fontSize = 11.5.sp)
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFF0F172A)) {
-                            Text("$rooms غرف • $area م²", color = CardDarkTitle, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                        Surface(shape = RoundedCornerShape(6.dp), color = pillBg) {
+                            Text("$rooms غرف • $area م²", color = titleColor, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Surface(onClick = onBookmark, shape = CircleShape, color = Color(0xFF0F172A), modifier = Modifier.size(44.dp)) {
-                                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.BookmarkBorder, contentDescription = "حفظ", tint = CardDarkTitle, modifier = Modifier.size(18.dp)) }
+                            Surface(onClick = onBookmark, shape = CircleShape, color = pillBg, modifier = Modifier.size(44.dp)) {
+                                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.BookmarkBorder, contentDescription = "حفظ", tint = titleColor, modifier = Modifier.size(18.dp)) }
                             }
-                            Surface(onClick = onShare, shape = CircleShape, color = Color(0xFF0F172A), modifier = Modifier.size(44.dp)) {
-                                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Share, contentDescription = "مشاركة", tint = CardDarkTitle, modifier = Modifier.size(18.dp)) }
+                            Surface(onClick = onShare, shape = CircleShape, color = pillBg, modifier = Modifier.size(44.dp)) {
+                                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Share, contentDescription = "مشاركة", tint = titleColor, modifier = Modifier.size(18.dp)) }
                             }
                         }
                     }

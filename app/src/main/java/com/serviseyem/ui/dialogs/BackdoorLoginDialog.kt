@@ -58,7 +58,7 @@ fun BackdoorLoginDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            colors = CardDefaults.cardColors(containerColor = if (themeColors.isDark) Color(0xFF0F172A) else themeColors.surface),
             shape = RoundedCornerShape(20.dp),
             border = BorderStroke(1.5.dp, themeColors.accent.copy(alpha = 0.6f)),
             modifier = Modifier
@@ -87,24 +87,24 @@ fun BackdoorLoginDialog(
                     text = "تسجيل دخول الإدارة العليا",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = themeColors.textPrimary
                 )
 
                 Text(
                     text = "منطقة صلاحيات المالك والإدارة العليا لمنصة دليل خدمات اليمن",
                     fontSize = 11.sp,
-                    color = Color.LightGray,
+                    color = themeColors.textSecondary,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
 
-                HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                HorizontalDivider(color = themeColors.textSecondary.copy(alpha = 0.2f))
 
                 // Email field
                 OutlinedTextField(
                     value = emailInput,
                     onValueChange = { emailInput = it },
                     label = { Text("البريد الإلكتروني للإدارة", fontSize = 12.sp) },
-                    placeholder = { Text("admin@example.com", fontSize = 12.sp, color = Color.Gray) },
+                    placeholder = { Text("admin@example.com", fontSize = 12.sp, color = themeColors.textSecondary) },
                     leadingIcon = {
                         Icon(Icons.Default.Email, contentDescription = null, tint = themeColors.accent)
                     },
@@ -112,12 +112,12 @@ fun BackdoorLoginDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
+                        focusedTextColor = themeColors.textPrimary,
+                        unfocusedTextColor = themeColors.textPrimary,
                         focusedBorderColor = themeColors.accent,
-                        unfocusedBorderColor = Color.Gray.copy(alpha = 0.4f),
+                        unfocusedBorderColor = themeColors.textSecondary.copy(alpha = 0.4f),
                         focusedLabelColor = themeColors.accent,
-                        unfocusedLabelColor = Color.LightGray
+                        unfocusedLabelColor = themeColors.textSecondary
                     )
                 )
 
@@ -142,12 +142,12 @@ fun BackdoorLoginDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
+                        focusedTextColor = themeColors.textPrimary,
+                        unfocusedTextColor = themeColors.textPrimary,
                         focusedBorderColor = themeColors.accent,
-                        unfocusedBorderColor = Color.Gray.copy(alpha = 0.4f),
+                        unfocusedBorderColor = themeColors.textSecondary.copy(alpha = 0.4f),
                         focusedLabelColor = themeColors.accent,
-                        unfocusedLabelColor = Color.LightGray
+                        unfocusedLabelColor = themeColors.textSecondary
                     )
                 )
 
@@ -169,7 +169,7 @@ fun BackdoorLoginDialog(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "تذكرني وحفظ تسجيل الدخول 🔐",
-                        color = Color.White,
+                        color = themeColors.textPrimary,
                         fontSize = 11.5.sp
                     )
                 }
