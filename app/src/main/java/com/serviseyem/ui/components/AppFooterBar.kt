@@ -135,6 +135,8 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
                                     forceWhiteText = false,
                                     themeColors = themeColors,
                                     icon3DKind = Icon3DKind.ABOUT,
+                                    labelColorOverride = themeColors.tabItem,
+                                    activeLabelColorOverride = themeColors.dockActive,
                                     onClick = { onInfoClick() }
                                 )
                             }
@@ -155,6 +157,8 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
                                     forceWhiteText = false,
                                     themeColors = themeColors,
                                     icon3DKind = Icon3DKind.BOOKINGS,
+                                    labelColorOverride = themeColors.tabItem,
+                                    activeLabelColorOverride = themeColors.dockActive,
                                     onClick = { viewModel.navigateTo("BOOKINGS_VIEW") }
                                 )
                             }
@@ -178,6 +182,8 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
                                     forceWhiteText = false,
                                     themeColors = themeColors,
                                     icon3DKind = Icon3DKind.LANG,
+                                    labelColorOverride = themeColors.tabItem,
+                                    activeLabelColorOverride = themeColors.dockActive,
                                     onClick = {
                                         viewModel.switchLanguage()
                                         viewModel.triggerNotification(
@@ -203,6 +209,8 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
                                     forceWhiteText = false,
                                     themeColors = themeColors,
                                     icon3DKind = Icon3DKind.ADMIN,
+                                    labelColorOverride = themeColors.tabItem,
+                                    activeLabelColorOverride = themeColors.dockActive,
                                     onClick = { viewModel.navigateTo("ADMIN_PANEL") }
                                 )
                             }
@@ -229,18 +237,21 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                themeColors.primaryLight.copy(alpha = 0.42f),
-                                themeColors.primary.copy(alpha = 0.14f),
+                                themeColors.heroOrbGlow.copy(alpha = 0.48f),
+                                themeColors.heroOrbBg.copy(alpha = 0.16f),
                                 Color.Transparent
                             )
                         )
                     )
-                    .border(1.5.dp, themeColors.primaryLight.copy(alpha = 0.65f), CircleShape)
+                    .border(1.5.dp, themeColors.heroOrbGlow.copy(alpha = 0.72f), CircleShape)
             ) {
                 com.serviseyem.ui.theme.GemSurface3D(
                     size = 52.dp,
                     shapeRadius = 26.dp,
                     themeColors = themeColors,
+                    overridePrimary = themeColors.heroOrbBg,
+                    overrideLight = themeColors.heroOrbBg,
+                    overrideDark = themeColors.heroOrbDark,
                     onClick = { viewModel.navigateToScreen(AppScreens.USER_BROWSE) },
                     modifier = Modifier
                         .border(2.dp, footerBgColor, CircleShape)
@@ -261,7 +272,7 @@ fun AppFooterBar(viewModel: MainViewModel, themeColors: VisualThemePalette, onIn
                             fontSize = 8.5.sp,
                             lineHeight = 11.sp,
                             fontWeight = FontWeight.Black,
-                            color = themeColors.onPrimary
+                            color = themeColors.heroOrbContent
                         )
                     }
                 }

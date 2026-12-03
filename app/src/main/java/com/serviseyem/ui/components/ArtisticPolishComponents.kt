@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -59,9 +60,35 @@ fun LivingSkyAtmosphere(
     val isLightTheme = !themeColors.isDark
     val isAmoled = themeColors.activeId == "AMOLED_BLACK"
 
-    // Do not distract pure AMOLED pitch-black or bright daylight readability
-    if (isLightTheme || isAmoled) {
+    // Keep pure AMOLED pitch-black distraction-free
+    if (isAmoled) {
         Box(modifier = modifier.background(themeColors.background))
+        return
+    }
+
+    // Soft organic layered waves for bright tactile daylight themes
+    if (isLightTheme) {
+        Canvas(modifier = modifier.background(themeColors.background)) {
+            val w = size.width
+            val h = size.height
+            val upperWave = Path().apply {
+                moveTo(0f, h * 0.14f)
+                cubicTo(w * 0.35f, h * 0.24f, w * 0.65f, h * 0.04f, w, h * 0.18f)
+                lineTo(w, 0f)
+                lineTo(0f, 0f)
+                close()
+            }
+            drawPath(upperWave, themeColors.tint.copy(alpha = 0.55f))
+
+            val lowerWave = Path().apply {
+                moveTo(0f, h * 0.78f)
+                cubicTo(w * 0.30f, h * 0.68f, w * 0.70f, h * 0.88f, w, h * 0.74f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(lowerWave, themeColors.tint.copy(alpha = 0.45f))
+        }
         return
     }
 

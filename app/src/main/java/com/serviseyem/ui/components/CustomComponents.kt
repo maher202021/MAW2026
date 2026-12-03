@@ -18,9 +18,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -53,6 +60,8 @@ fun Luxury3DNavIcon(
     forceWhiteText: Boolean = false,
     themeColors: VisualThemePalette = resolveThemePalette(com.serviseyem.data.AdminSettingsEntity()),
     icon3DKind: com.serviseyem.ui.theme.Icon3DKind? = null,
+    labelColorOverride: Color? = null,
+    activeLabelColorOverride: Color? = null,
     onClick: () -> Unit
 ) {
     val actualSize = iconSizeDp.coerceIn(28, 40)
@@ -166,7 +175,7 @@ fun Luxury3DNavIcon(
             lineHeight = 15.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            color = if (isSelected) themeColors.primary else themeColors.textSecondary,
+            color = if (isSelected) (activeLabelColorOverride ?: themeColors.primary) else (labelColorOverride ?: themeColors.textSecondary),
             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
             textAlign = TextAlign.Center
         )
@@ -321,6 +330,181 @@ fun BannerSliderView(banners: List<BannerEntity>, themeColors: VisualThemePalett
 }
 
 @Composable
+fun ThemeHeroArtworkBackdrop(
+    themeColors: VisualThemePalette,
+    modifier: Modifier = Modifier
+) {
+    val artTint = themeColors.bannerArtTint
+    val styleKey = themeColors.bannerArtStyle.uppercase()
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+
+        // Subtle atmospheric gleam on top-left
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = 0.24f), Color.Transparent),
+                center = Offset(w * 0.22f, h * 0.16f),
+                radius = w * 0.45f
+            ),
+            radius = w * 0.45f,
+            center = Offset(w * 0.22f, h * 0.16f)
+        )
+
+        when (styleKey) {
+            "LEAVES" -> {
+                // Sculpted overlapping botanical olive leaves on right side (Screenshot 2)
+                fun drawLeaf(cx: Float, cy: Float, tipX: Float, tipY: Float, spread: Float, alpha: Float) {
+                    val p = Path().apply {
+                        moveTo(cx, cy)
+                        quadraticTo((cx + tipX) * 0.5f - spread, (cy + tipY) * 0.5f - spread, tipX, tipY)
+                        quadraticTo((cx + tipX) * 0.5f + spread, (cy + tipY) * 0.5f + spread, cx, cy)
+                        close()
+                    }
+                    drawPath(p, artTint.copy(alpha = alpha))
+                    drawLine(
+                        color = Color.White.copy(alpha = alpha * 0.45f),
+                        start = Offset(cx, cy),
+                        end = Offset(tipX, tipY),
+                        strokeWidth = 1.6f
+                    )
+                }
+                drawLine(
+                    color = artTint.copy(alpha = 0.55f),
+                    start = Offset(w * 0.96f, h * 1.02f),
+                    end = Offset(w * 0.68f, h * 0.22f),
+                    strokeWidth = 3f,
+                    cap = StrokeCap.Round
+                )
+                drawLeaf(w * 0.84f, h * 0.72f, w * 0.65f, h * 0.48f, h * 0.16f, 0.34f)
+                drawLeaf(w * 0.78f, h * 0.52f, w * 0.63f, h * 0.20f, h * 0.14f, 0.42f)
+                drawLeaf(w * 0.86f, h * 0.58f, w * 0.96f, h * 0.24f, h * 0.15f, 0.38f)
+                drawLeaf(w * 0.74f, h * 0.36f, w * 0.88f, h * 0.10f, h * 0.13f, 0.30f)
+            }
+            "DESERT_PALACE" -> {
+                // Desert dunes + mud-brick Shibam tower palace + palm silhouette (Screenshot 3 & 5)
+                val backDune = Path().apply {
+                    moveTo(0f, h)
+                    lineTo(0f, h * 0.80f)
+                    cubicTo(w * 0.24f, h * 0.62f, w * 0.55f, h * 0.92f, w, h * 0.66f)
+                    lineTo(w, h)
+                    close()
+                }
+                drawPath(backDune, artTint.copy(alpha = 0.22f))
+                val frontDune = Path().apply {
+                    moveTo(w * 0.38f, h)
+                    cubicTo(w * 0.58f, h * 0.74f, w * 0.80f, h * 0.88f, w, h * 0.76f)
+                    lineTo(w, h)
+                    close()
+                }
+                drawPath(frontDune, artTint.copy(alpha = 0.34f))
+
+                // Shibam stepped towers on the right
+                val towerSpecs = listOf(
+                    Triple(w * 0.68f, w * 0.08f, h * 0.54f),
+                    Triple(w * 0.77f, w * 0.10f, h * 0.70f),
+                    Triple(w * 0.88f, w * 0.08f, h * 0.50f)
+                )
+                towerSpecs.forEach { (tx, tw, th) ->
+                    drawRoundRect(
+                        color = artTint.copy(alpha = 0.38f),
+                        topLeft = Offset(tx, h - th),
+                        size = Size(tw, th),
+                        cornerRadius = CornerRadius(4f, 4f)
+                    )
+                    // Arched sunlit windows
+                    for (wy in listOf(0.28f, 0.50f)) {
+                        drawRoundRect(
+                            color = themeColors.bannerStart.copy(alpha = 0.85f),
+                            topLeft = Offset(tx + tw * 0.25f, h - th + th * wy),
+                            size = Size(tw * 0.18f, th * 0.14f),
+                            cornerRadius = CornerRadius(3f, 3f)
+                        )
+                        drawRoundRect(
+                            color = themeColors.bannerStart.copy(alpha = 0.85f),
+                            topLeft = Offset(tx + tw * 0.57f, h - th + th * wy),
+                            size = Size(tw * 0.18f, th * 0.14f),
+                            cornerRadius = CornerRadius(3f, 3f)
+                        )
+                    }
+                }
+            }
+            "WAVES" -> {
+                // Soft translucent sweeping aqua waves (Screenshot 4)
+                val wave1 = Path().apply {
+                    moveTo(0f, h * 0.68f)
+                    cubicTo(w * 0.28f, h * 0.42f, w * 0.62f, h * 0.92f, w, h * 0.52f)
+                    lineTo(w, h)
+                    lineTo(0f, h)
+                    close()
+                }
+                drawPath(wave1, artTint.copy(alpha = 0.30f))
+                val wave2 = Path().apply {
+                    moveTo(0f, h * 0.82f)
+                    cubicTo(w * 0.36f, h * 0.98f, w * 0.68f, h * 0.60f, w, h * 0.78f)
+                    lineTo(w, h)
+                    lineTo(0f, h)
+                    close()
+                }
+                drawPath(wave2, Color.White.copy(alpha = 0.16f))
+            }
+            "GEOMETRIC" -> {
+                // Architectural lattice + subtle circle emblems
+                for (i in 0..3) {
+                    val cx = w * (0.72f + i * 0.08f)
+                    drawCircle(
+                        color = artTint.copy(alpha = 0.18f),
+                        radius = h * (0.28f - i * 0.04f),
+                        center = Offset(cx, h * 0.52f),
+                        style = Stroke(width = 2f)
+                    )
+                }
+            }
+            else -> {
+                // "SKYLINE": Iconic Yemeni Old Sana'a tower houses silhouette (Screenshots 1, 6, 7)
+                val towers = listOf(
+                    Triple(w * 0.60f, w * 0.075f, h * 0.54f),
+                    Triple(w * 0.685f, w * 0.085f, h * 0.76f),
+                    Triple(w * 0.78f, w * 0.095f, h * 0.84f),
+                    Triple(w * 0.885f, w * 0.080f, h * 0.62f)
+                )
+                towers.forEach { (tx, tw, th) ->
+                    val topY = h - th
+                    drawRoundRect(
+                        color = artTint.copy(alpha = 0.34f),
+                        topLeft = Offset(tx, topY),
+                        size = Size(tw, th),
+                        cornerRadius = CornerRadius(4f, 4f)
+                    )
+                    // Horizontal decorative qamariya frieze line
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.28f),
+                        start = Offset(tx + 2f, topY + th * 0.18f),
+                        end = Offset(tx + tw - 2f, topY + th * 0.18f),
+                        strokeWidth = 2.2f
+                    )
+                    // Arched windows
+                    listOf(0.28f, 0.52f).forEach { rowRatio ->
+                        drawRoundRect(
+                            color = themeColors.bannerEnd.copy(alpha = 0.50f),
+                            topLeft = Offset(tx + tw * 0.24f, topY + th * rowRatio),
+                            size = Size(tw * 0.20f, th * 0.13f),
+                            cornerRadius = CornerRadius(4f, 4f)
+                        )
+                        drawRoundRect(
+                            color = themeColors.bannerEnd.copy(alpha = 0.50f),
+                            topLeft = Offset(tx + tw * 0.56f, topY + th * rowRatio),
+                            size = Size(tw * 0.20f, th * 0.13f),
+                            cornerRadius = CornerRadius(4f, 4f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun BannerTextFallback(activeBanner: BannerEntity, themeColors: VisualThemePalette) {
     Box(
         modifier = Modifier
@@ -328,43 +512,48 @@ fun BannerTextFallback(activeBanner: BannerEntity, themeColors: VisualThemePalet
             .background(
                 Brush.horizontalGradient(
                     listOf(
-                        themeColors.primary,
-                        themeColors.secondary.copy(alpha = 0.8f)
+                        themeColors.bannerStart,
+                        themeColors.bannerEnd
                     )
                 )
             )
-            .padding(16.dp),
-        contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(imageVector = Icons.Default.Info, contentDescription = "إعلان ممتاز", tint = themeColors.accent, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "إعلان رسمي دليل خدمات اليمن",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = themeColors.accent
-                )
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = activeBanner.title,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (activeBanner.redirectCategory.isNotEmpty()) {
+        ThemeHeroArtworkBackdrop(themeColors = themeColors)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Column(horizontalAlignment = Alignment.Start) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(imageVector = Icons.Default.Info, contentDescription = "إعلان ممتاز", tint = themeColors.bannerText.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "إعلان رسمي دليل خدمات اليمن",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = themeColors.bannerText.copy(alpha = 0.85f)
+                    )
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "🔗 الانتقال لقسم: ${activeBanner.redirectCategory}",
-                    fontSize = 9.sp,
-                    color = themeColors.accent.copy(alpha = 0.9f),
-                    fontWeight = FontWeight.Bold
+                    text = activeBanner.title,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = themeColors.bannerText,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
+                if (activeBanner.redirectCategory.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "🔗 الانتقال لقسم: ${activeBanner.redirectCategory}",
+                        fontSize = 9.5.sp,
+                        color = themeColors.bannerText.copy(alpha = 0.92f),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }

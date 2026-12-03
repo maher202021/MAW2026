@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -184,6 +185,7 @@ fun AppHeaderBar(
                             }
                         }
 
+                        val isDeepTopOrb = themeColors.activeId.equals("peach_coral_teal", true)
                         if (!settingsState.forceAdminTheme || isAdminUser) {
                             IconButton(
                                 onClick = { showQuickThemePicker = true },
@@ -194,7 +196,9 @@ fun AppHeaderBar(
                                 OrbSurface3D(
                                     themeColors = themeColors,
                                     size = 36.dp,
-                                    shapeRadius = 12.dp
+                                    shapeRadius = 12.dp,
+                                    overrideStart = if (isDeepTopOrb) themeColors.topOrbBg else null,
+                                    overrideEnd = if (isDeepTopOrb) themeColors.primaryDark else null
                                 ) {
                                     Sculpted3DIcon(
                                         kind = Icon3DKind.PALETTE,
@@ -243,12 +247,13 @@ fun AppHeaderBar(
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         val isOrdersActive = currentScreen == "ORDERS_VIEW"
+                        val isDeepTopOrb = themeColors.activeId.equals("peach_coral_teal", true)
                         Surface(
                             onClick = { viewModel.navigateTo("ORDERS_VIEW") },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isOrdersActive) themeColors.primary else Color(0xFFFF7A00),
-                            border = BorderStroke(1.dp, if (isOrdersActive) themeColors.primaryDark else Color(0xFFEA580C)),
-                            shadowElevation = 2.dp,
+                            color = if (isOrdersActive) themeColors.primary else themeColors.ordersBg,
+                            border = BorderStroke(1.dp, if (isOrdersActive) themeColors.primaryDark else themeColors.ordersBorder),
+                            shadowElevation = 3.dp,
                             modifier = Modifier
                                 .heightIn(min = 44.dp)
                                 .wrapContentWidth()
@@ -270,7 +275,7 @@ fun AppHeaderBar(
                                     fontSize = 11.5.sp,
                                     lineHeight = 17.sp,
                                     fontWeight = FontWeight.Black,
-                                    color = Color.White,
+                                    color = if (isOrdersActive) themeColors.onPrimary else themeColors.ordersText,
                                     softWrap = true,
                                     maxLines = 2
                                 )
@@ -287,11 +292,13 @@ fun AppHeaderBar(
                             OrbSurface3D(
                                 themeColors = themeColors,
                                 size = 34.dp,
-                                shapeRadius = 11.dp
+                                shapeRadius = 11.dp,
+                                overrideStart = if (isDeepTopOrb) themeColors.topOrbBg else null,
+                                overrideEnd = if (isDeepTopOrb) themeColors.primaryDark else null
                             ) {
                                 if (isRefreshingHeader) {
                                     CircularProgressIndicator(
-                                        color = themeColors.primary,
+                                        color = if (isDeepTopOrb) Color.White else themeColors.primary,
                                         strokeWidth = 1.5.dp,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -315,7 +322,9 @@ fun AppHeaderBar(
                             OrbSurface3D(
                                 themeColors = themeColors,
                                 size = 34.dp,
-                                shapeRadius = 11.dp
+                                shapeRadius = 11.dp,
+                                overrideStart = if (isDeepTopOrb) themeColors.topOrbBg else null,
+                                overrideEnd = if (isDeepTopOrb) themeColors.primaryDark else null
                             ) {
                                 Sculpted3DIcon(
                                     kind = Icon3DKind.SEARCH,
@@ -337,7 +346,7 @@ fun AppHeaderBar(
                 .then(if (settingsState.hideTopHeaderBar) Modifier.statusBarsPadding() else Modifier)
                 .padding(horizontal = 6.dp, vertical = 3.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(themeColors.surface)
+                .background(Brush.verticalGradient(listOf(themeColors.surfaceHighlight, themeColors.surface)))
                 .border(BorderStroke(1.dp, themeColors.border), RoundedCornerShape(14.dp))
                 .padding(vertical = 4.dp)
                 .wrapContentHeight(),

@@ -168,11 +168,73 @@ fun ServicesBrowserLayout(
                 }
             }
 
-            // 2. Banner Slider
+            // 2. Banner Slider or Signature 3D Theme Hero Banner
             if (bannersList.isNotEmpty()) {
                 item {
                     BannerSliderView(banners = bannersList, themeColors = themeColors) { catTarget ->
                         if (catTarget.isNotEmpty()) viewModel.selectCategory(catTarget)
+                    }
+                }
+            } else if (!(settingsState.bannerEnabled && settingsState.bannerLocation == "TOP")) {
+                item {
+                    Surface(
+                        onClick = { viewModel.setActiveBrowserTab("المحلات والمتاجر") },
+                        shape = RoundedCornerShape(18.dp),
+                        color = themeColors.bannerStart,
+                        border = BorderStroke(1.dp, themeColors.bevelHighlight),
+                        shadowElevation = if (themeColors.isDark) 6.dp else 5.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(126.dp)
+                            .padding(horizontal = 4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(themeColors.bannerStart, themeColors.bannerEnd)
+                                    )
+                                )
+                        ) {
+                            ThemeHeroArtworkBackdrop(themeColors = themeColors)
+                            Column(
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.Start,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 18.dp, vertical = 14.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = themeColors.bannerText.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = "دليل اليمن • الأول في اليمن 🇾🇪",
+                                        color = themeColors.bannerText,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "كل الخدمات التي تحتاجها في مكان واحد",
+                                    color = themeColors.bannerText,
+                                    fontSize = 15.5.sp,
+                                    lineHeight = 22.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 2
+                                )
+                                Text(
+                                    text = "دليلك الشامل للمتاجر والمطاعم والخدمات الموثوقة",
+                                    color = themeColors.bannerText.copy(alpha = 0.86f),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -350,7 +412,7 @@ fun ServicesBrowserLayout(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Brush.horizontalGradient(listOf(themeColors.surface, themeColors.tint)))
+                            .background(Brush.horizontalGradient(listOf(themeColors.surfaceHighlight, themeColors.tint)))
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -408,12 +470,13 @@ fun ServicesBrowserLayout(
                                 viewModel.navigateToScreen(AppScreens.COMMUNITY_HUB)
                             },
                             shape = RoundedCornerShape(12.dp),
-                            color = themeColors.surface,
-                            border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.55f)),
+                            color = themeColors.chip1Bg,
+                            border = BorderStroke(1.dp, themeColors.chip1Border),
+                            shadowElevation = 2.dp,
                             modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
-                                Text("🇾🇪 المجمع التعاوني", color = Color(0xFF10B981), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("🇾🇪 المجمع التعاوني", color = themeColors.chip1Fg, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
                         Surface(
@@ -422,12 +485,13 @@ fun ServicesBrowserLayout(
                                 showOfflineWalletDialog = true
                             },
                             shape = RoundedCornerShape(12.dp),
-                            color = themeColors.surface,
-                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.55f)),
+                            color = themeColors.chip2Bg,
+                            border = BorderStroke(1.dp, themeColors.chip2Border),
+                            shadowElevation = 2.dp,
                             modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
-                                Text("💳 سند QR أوفلاين", color = Color(0xFF38BDF8), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("💳 سند QR أوفلاين", color = themeColors.chip2Fg, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
                         Surface(
@@ -436,12 +500,13 @@ fun ServicesBrowserLayout(
                                 showDailyChallengeDialog = true
                             },
                             shape = RoundedCornerShape(12.dp),
-                            color = themeColors.surface,
-                            border = BorderStroke(1.dp, themeColors.accent.copy(alpha = 0.55f)),
+                            color = themeColors.chip3Bg,
+                            border = BorderStroke(1.dp, themeColors.chip3Border),
+                            shadowElevation = 2.dp,
                             modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
-                                Text("🏆 تحدي اليوم", color = themeColors.accent, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("🏆 تحدي اليوم", color = themeColors.chip3Fg, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
                     }
@@ -569,7 +634,7 @@ fun ServicesBrowserLayout(
                                 shape = RoundedCornerShape(16.dp),
                                 color = themeColors.surface,
                                 tonalElevation = 2.dp,
-                                shadowElevation = if (themeColors.isDark) 3.dp else 4.dp,
+                                shadowElevation = if (themeColors.isDark) 4.dp else 5.dp,
                                 border = themeColors.borderCard,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -579,6 +644,11 @@ fun ServicesBrowserLayout(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(themeColors.surfaceHighlight, themeColors.surface)
+                                            )
+                                        )
                                         .padding(vertical = 8.dp, horizontal = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center

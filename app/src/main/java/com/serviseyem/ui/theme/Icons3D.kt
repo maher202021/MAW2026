@@ -59,8 +59,12 @@ enum class Icon3DKind {
 enum class Icon3DFinish {
     STUDIO_VIVID,
     FROST_MINT,
+    SKY_ICE,
     SAGE_MATTE,
-    ROYAL_GOLD
+    ROYAL_GOLD,
+    DESERT_AMBER,
+    PLUM_ORCHID,
+    PEACH_TEAL
 }
 
 fun resolveIcon3DFinish(themeColors: VisualThemePalette): Icon3DFinish {
@@ -68,6 +72,10 @@ fun resolveIcon3DFinish(themeColors: VisualThemePalette): Icon3DFinish {
         "sage_olive" -> Icon3DFinish.SAGE_MATTE
         "royal_navy_gold", "gold_black" -> Icon3DFinish.ROYAL_GOLD
         "mint_breeze" -> Icon3DFinish.FROST_MINT
+        "sky_cyan_ice" -> Icon3DFinish.SKY_ICE
+        "desert_sand_gold", "sepia_heritage" -> Icon3DFinish.DESERT_AMBER
+        "plum_orchid", "royal_purple" -> Icon3DFinish.PLUM_ORCHID
+        "peach_coral_teal" -> Icon3DFinish.PEACH_TEAL
         else -> Icon3DFinish.STUDIO_VIVID
     }
 }
@@ -124,7 +132,7 @@ private fun buildIcon3DPalette(themeColors: VisualThemePalette): Icon3DPalette {
             metalMid = Color(0xFFD9AE3B),
             metalDark = Color(0xFF7A5600),
             highlightWhite = Color(0xFFFFFBEB),
-            groundShadow = Color(0xFF030B1D).copy(alpha = 0.45f)
+            groundShadow = Color(0xFF030B1D).copy(alpha = 0.48f)
         )
         Icon3DFinish.FROST_MINT -> Icon3DPalette(
             finish = Icon3DFinish.FROST_MINT,
@@ -142,6 +150,74 @@ private fun buildIcon3DPalette(themeColors: VisualThemePalette): Icon3DPalette {
             metalDark = Color(0xFF8BBBBB),
             highlightWhite = Color(0xFFFFFFFF),
             groundShadow = Color(0xFF0F3D3E).copy(alpha = 0.22f)
+        )
+        Icon3DFinish.SKY_ICE -> Icon3DPalette(
+            finish = Icon3DFinish.SKY_ICE,
+            primaryLight = Color(0xFF7CE7F5),
+            primaryMid = Color(0xFF0EA5B7),
+            primaryDark = Color(0xFF0284C7),
+            accentLight = Color(0xFFBAE6FD),
+            accentMid = Color(0xFF38BDF8),
+            accentDark = Color(0xFF0369A1),
+            warmLight = Color(0xFFFDBA74),
+            warmMid = Color(0xFFFF8C24),
+            warmDark = Color(0xFFEA580C),
+            metalLight = Color(0xFFFFFFFF),
+            metalMid = Color(0xFFDFF4FA),
+            metalDark = Color(0xFF7BAEC4),
+            highlightWhite = Color(0xFFFFFFFF),
+            groundShadow = Color(0xFF074259).copy(alpha = 0.24f)
+        )
+        Icon3DFinish.DESERT_AMBER -> Icon3DPalette(
+            finish = Icon3DFinish.DESERT_AMBER,
+            primaryLight = Color(0xFFF7C973),
+            primaryMid = Color(0xFFD4861C),
+            primaryDark = Color(0xFF8C5107),
+            accentLight = Color(0xFFE6C89E),
+            accentMid = Color(0xFFB48144),
+            accentDark = Color(0xFF6E4718),
+            warmLight = Color(0xFFFCE2AC),
+            warmMid = Color(0xFFE0972D),
+            warmDark = Color(0xFF96560A),
+            metalLight = Color(0xFFFFFDF7),
+            metalMid = Color(0xFFEDE0C8),
+            metalDark = Color(0xFFA98F68),
+            highlightWhite = Color(0xFFFFFEF9),
+            groundShadow = Color(0xFF5C3B14).copy(alpha = 0.26f)
+        )
+        Icon3DFinish.PLUM_ORCHID -> Icon3DPalette(
+            finish = Icon3DFinish.PLUM_ORCHID,
+            primaryLight = Color(0xFFF3DBFF),
+            primaryMid = Color(0xFFC98BF0),
+            primaryDark = Color(0xFF71349A),
+            accentLight = Color(0xFFFCEEFF),
+            accentMid = Color(0xFFDAACFA),
+            accentDark = Color(0xFF5B2259),
+            warmLight = Color(0xFFFDF2FF),
+            warmMid = Color(0xFFD89DF5),
+            warmDark = Color(0xFF7F3CA8),
+            metalLight = Color(0xFFFFFFFF),
+            metalMid = Color(0xFFEBD2FA),
+            metalDark = Color(0xFF8B52AC),
+            highlightWhite = Color(0xFFFFFFFF),
+            groundShadow = Color(0xFF21041E).copy(alpha = 0.45f)
+        )
+        Icon3DFinish.PEACH_TEAL -> Icon3DPalette(
+            finish = Icon3DFinish.PEACH_TEAL,
+            primaryLight = Color(0xFF69BEC2),
+            primaryMid = Color(0xFF337F83),
+            primaryDark = Color(0xFF1D5256),
+            accentLight = Color(0xFFA78BFA),
+            accentMid = Color(0xFF7C3AED),
+            accentDark = Color(0xFF4C1D95),
+            warmLight = Color(0xFFFFC8B8),
+            warmMid = Color(0xFFE8785A),
+            warmDark = Color(0xFFA93C23),
+            metalLight = Color(0xFFFFF8F5),
+            metalMid = Color(0xFFF2D6CB),
+            metalDark = Color(0xFF9E7062),
+            highlightWhite = Color(0xFFFFFAF7),
+            groundShadow = Color(0xFF5A2519).copy(alpha = 0.28f)
         )
         Icon3DFinish.STUDIO_VIVID -> Icon3DPalette(
             finish = Icon3DFinish.STUDIO_VIVID,
@@ -246,16 +322,25 @@ private fun DrawScope.draw3DMaps(pal: Icon3DPalette) {
     val topPaper = when (pal.finish) {
         Icon3DFinish.SAGE_MATTE -> Color(0xFFEAF2E3)
         Icon3DFinish.ROYAL_GOLD -> Color(0xFFFFF4C7)
+        Icon3DFinish.DESERT_AMBER -> Color(0xFFFFF7E5)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFFFAF0FF)
+        Icon3DFinish.PEACH_TEAL -> Color(0xFFFFF6F2)
         else -> Color(0xFFF3FAFD)
     }
     val midPaper = when (pal.finish) {
         Icon3DFinish.SAGE_MATTE -> Color(0xFFC3D8BC)
         Icon3DFinish.ROYAL_GOLD -> Color(0xFFE8C868)
+        Icon3DFinish.DESERT_AMBER -> Color(0xFFEAD1A5)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFFD9AEF5)
+        Icon3DFinish.PEACH_TEAL -> Color(0xFFF8CFC0)
         else -> Color(0xFFD1E8F2)
     }
     val shadePaper = when (pal.finish) {
         Icon3DFinish.SAGE_MATTE -> Color(0xFF9BB894)
         Icon3DFinish.ROYAL_GOLD -> Color(0xFFA67C10)
+        Icon3DFinish.DESERT_AMBER -> Color(0xFFC69B62)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFF9B5CC7)
+        Icon3DFinish.PEACH_TEAL -> Color(0xFFE29D87)
         else -> Color(0xFFA7CDE0)
     }
 
@@ -293,6 +378,9 @@ private fun DrawScope.draw3DMaps(pal: Icon3DPalette) {
     val roadColor = when (pal.finish) {
         Icon3DFinish.SAGE_MATTE -> pal.primaryMid
         Icon3DFinish.ROYAL_GOLD -> pal.accentMid
+        Icon3DFinish.DESERT_AMBER -> pal.primaryDark
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFF7B3FA3)
+        Icon3DFinish.PEACH_TEAL -> pal.primaryMid
         else -> Color(0xFF38BDF8)
     }
     val road = Path().apply {
@@ -301,7 +389,7 @@ private fun DrawScope.draw3DMaps(pal: Icon3DPalette) {
     }
     drawPath(road, roadColor.copy(alpha = 0.85f), style = Stroke(width = w * 0.065f, cap = StrokeCap.Round))
 
-    // Green terrain patch on left
+    // Terrain patch on left
     val grass = Path().apply {
         moveTo(w * 0.13f, h * 0.40f)
         lineTo(w * 0.34f, h * 0.33f)
@@ -309,18 +397,26 @@ private fun DrawScope.draw3DMaps(pal: Icon3DPalette) {
         lineTo(w * 0.13f, h * 0.58f)
         close()
     }
-    drawPath(grass, pal.primaryMid.copy(alpha = 0.55f))
+    drawPath(grass, pal.primaryMid.copy(alpha = 0.50f))
 
-    // 3D Map Pin (Red/Ruby or Theme Teal/Sage)
+    // 3D Map Pin
     val pinLight = when (pal.finish) {
         Icon3DFinish.SAGE_MATTE -> pal.primaryLight
         Icon3DFinish.FROST_MINT -> Color(0xFF5EEAD4)
+        Icon3DFinish.SKY_ICE -> Color(0xFFFF7B7B)
+        Icon3DFinish.DESERT_AMBER -> pal.primaryLight
+        Icon3DFinish.PLUM_ORCHID -> pal.highlightWhite
+        Icon3DFinish.PEACH_TEAL -> Color(0xFFFF7B66)
         Icon3DFinish.ROYAL_GOLD -> Color(0xFFF87171)
         Icon3DFinish.STUDIO_VIVID -> Color(0xFFFF6B6B)
     }
     val pinDark = when (pal.finish) {
         Icon3DFinish.SAGE_MATTE -> pal.primaryDark
         Icon3DFinish.FROST_MINT -> Color(0xFF0F766E)
+        Icon3DFinish.SKY_ICE -> Color(0xFFDC2626)
+        Icon3DFinish.DESERT_AMBER -> pal.primaryDark
+        Icon3DFinish.PLUM_ORCHID -> pal.primaryDark
+        Icon3DFinish.PEACH_TEAL -> Color(0xFFB91C1C)
         Icon3DFinish.ROYAL_GOLD -> Color(0xFF991B1B)
         Icon3DFinish.STUDIO_VIVID -> Color(0xFFB91C1C)
     }
@@ -420,18 +516,30 @@ private fun DrawScope.draw3DBell(pal: Icon3DPalette, isGoldBell: Boolean) {
         isGoldBell || pal.finish == Icon3DFinish.ROYAL_GOLD -> Color(0xFFFFF2A6)
         pal.finish == Icon3DFinish.SAGE_MATTE -> pal.primaryLight
         pal.finish == Icon3DFinish.FROST_MINT -> Color(0xFFD8B4FE)
+        pal.finish == Icon3DFinish.SKY_ICE -> Color(0xFFBAE6FD)
+        pal.finish == Icon3DFinish.DESERT_AMBER -> Color(0xFFFFE59E)
+        pal.finish == Icon3DFinish.PLUM_ORCHID -> Color(0xFFFBF2FF)
+        pal.finish == Icon3DFinish.PEACH_TEAL -> Color(0xFFFFFAF7)
         else -> Color(0xFFE2E8F0)
     }
     val bellMid = when {
         isGoldBell || pal.finish == Icon3DFinish.ROYAL_GOLD -> Color(0xFFF59E0B)
         pal.finish == Icon3DFinish.SAGE_MATTE -> pal.primaryMid
         pal.finish == Icon3DFinish.FROST_MINT -> Color(0xFFA78BFA)
+        pal.finish == Icon3DFinish.SKY_ICE -> Color(0xFF38BDF8)
+        pal.finish == Icon3DFinish.DESERT_AMBER -> Color(0xFFE59724)
+        pal.finish == Icon3DFinish.PLUM_ORCHID -> Color(0xFFD89FF5)
+        pal.finish == Icon3DFinish.PEACH_TEAL -> Color(0xFFF2D2C7)
         else -> Color(0xFF94A3B8)
     }
     val bellDark = when {
         isGoldBell || pal.finish == Icon3DFinish.ROYAL_GOLD -> Color(0xFF92400E)
         pal.finish == Icon3DFinish.SAGE_MATTE -> pal.primaryDark
         pal.finish == Icon3DFinish.FROST_MINT -> Color(0xFF6D28D9)
+        pal.finish == Icon3DFinish.SKY_ICE -> Color(0xFF0369A1)
+        pal.finish == Icon3DFinish.DESERT_AMBER -> Color(0xFF9A5908)
+        pal.finish == Icon3DFinish.PLUM_ORCHID -> Color(0xFF7B3CA6)
+        pal.finish == Icon3DFinish.PEACH_TEAL -> Color(0xFF9E6E60)
         else -> Color(0xFF334155)
     }
 
@@ -513,14 +621,23 @@ private fun DrawScope.draw3DChats(pal: Icon3DPalette) {
 
     val bubbleLight = when (pal.finish) {
         Icon3DFinish.STUDIO_VIVID -> Color(0xFFF8FAFC)
+        Icon3DFinish.DESERT_AMBER -> Color(0xFFFFFAF0)
+        Icon3DFinish.PEACH_TEAL -> Color(0xFFFFF8F5)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFFFCF4FF)
         else -> pal.primaryLight
     }
     val bubbleMid = when (pal.finish) {
         Icon3DFinish.STUDIO_VIVID -> Color(0xFFCBD5E1)
+        Icon3DFinish.DESERT_AMBER -> Color(0xFFEED8B5)
+        Icon3DFinish.PEACH_TEAL -> Color(0xFFF2CBC0)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFFD49DF4)
         else -> pal.primaryMid
     }
     val bubbleDark = when (pal.finish) {
         Icon3DFinish.STUDIO_VIVID -> Color(0xFF64748B)
+        Icon3DFinish.DESERT_AMBER -> Color(0xFFB38B57)
+        Icon3DFinish.PEACH_TEAL -> Color(0xFFA8776A)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFF7B3CA6)
         else -> pal.primaryDark
     }
 
@@ -549,7 +666,12 @@ private fun DrawScope.draw3DChats(pal: Icon3DPalette) {
     )
 
     // 3 Embossed 3D Dots
-    val dotColor = if (pal.finish == Icon3DFinish.STUDIO_VIVID) Color(0xFF0F172A) else pal.highlightWhite
+    val dotColor = when (pal.finish) {
+        Icon3DFinish.STUDIO_VIVID -> Color(0xFF0F172A)
+        Icon3DFinish.DESERT_AMBER -> Color(0xFF5D3A14)
+        Icon3DFinish.PEACH_TEAL -> Color(0xFF431D16)
+        else -> pal.highlightWhite
+    }
     val dotY = h * 0.425f
     listOf(0.32f, 0.50f, 0.68f).forEach { xRatio ->
         drawCircle(
@@ -724,49 +846,37 @@ private fun DrawScope.draw3DAdminLock(pal: Icon3DPalette) {
 private fun DrawScope.draw3DHomeShield(pal: Icon3DPalette) {
     val w = size.width
     val h = size.height
-    if (pal.finish == Icon3DFinish.SAGE_MATTE || pal.finish == Icon3DFinish.ROYAL_GOLD) {
-        // 3D Sculpted Heraldic Shield matching Screenshots 2 & 3
-        val shield = Path().apply {
-            moveTo(w * 0.50f, h * 0.10f)
-            lineTo(w * 0.85f, h * 0.22f)
-            cubicTo(w * 0.86f, h * 0.58f, w * 0.68f, h * 0.78f, w * 0.50f, h * 0.90f)
-            cubicTo(w * 0.32f, h * 0.78f, w * 0.14f, h * 0.58f, w * 0.15f, h * 0.22f)
-            close()
+    val roofStart: Color
+    val roofEnd: Color
+    when (pal.finish) {
+        Icon3DFinish.ROYAL_GOLD -> {
+            roofStart = Color(0xFFFFF4B8)
+            roofEnd = Color(0xFFD9AE3B)
         }
-        drawPath(shield, Brush.linearGradient(listOf(pal.metalLight, pal.metalDark)))
-        val inner = Path().apply {
-            moveTo(w * 0.50f, h * 0.19f)
-            lineTo(w * 0.76f, h * 0.28f)
-            cubicTo(w * 0.76f, h * 0.55f, w * 0.62f, h * 0.70f, w * 0.50f, h * 0.80f)
-            cubicTo(w * 0.38f, h * 0.70f, w * 0.24f, h * 0.55f, w * 0.24f, h * 0.28f)
-            close()
+        Icon3DFinish.SAGE_MATTE -> {
+            roofStart = Color(0xFF47694B)
+            roofEnd = Color(0xFF213824)
         }
-        drawPath(inner, Brush.radialGradient(listOf(pal.accentLight, pal.accentDark)))
-        // Crisp 3D checkmark
-        val check = Path().apply {
-            moveTo(w * 0.35f, h * 0.50f)
-            lineTo(w * 0.46f, h * 0.62f)
-            lineTo(w * 0.67f, h * 0.38f)
+        else -> {
+            roofStart = Color.White
+            roofEnd = Color(0xFFE2E8F0)
         }
-        drawPath(check, pal.highlightWhite, style = Stroke(width = w * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    } else {
-        // Sculpted 3D White Home House matching Screenshots 4 & 5
-        val roof = Path().apply {
-            moveTo(w * 0.50f, h * 0.12f)
-            lineTo(w * 0.88f, h * 0.46f)
-            lineTo(w * 0.78f, h * 0.46f)
-            lineTo(w * 0.78f, h * 0.84f)
-            lineTo(w * 0.58f, h * 0.84f)
-            lineTo(w * 0.58f, h * 0.60f)
-            lineTo(w * 0.42f, h * 0.60f)
-            lineTo(w * 0.42f, h * 0.84f)
-            lineTo(w * 0.22f, h * 0.84f)
-            lineTo(w * 0.22f, h * 0.46f)
-            lineTo(w * 0.12f, h * 0.46f)
-            close()
-        }
-        drawPath(roof, Brush.verticalGradient(listOf(Color.White, Color(0xFFE2E8F0))))
     }
+    val house = Path().apply {
+        moveTo(w * 0.50f, h * 0.12f)
+        lineTo(w * 0.88f, h * 0.46f)
+        lineTo(w * 0.78f, h * 0.46f)
+        lineTo(w * 0.78f, h * 0.84f)
+        lineTo(w * 0.58f, h * 0.84f)
+        lineTo(w * 0.58f, h * 0.59f)
+        lineTo(w * 0.42f, h * 0.59f)
+        lineTo(w * 0.42f, h * 0.84f)
+        lineTo(w * 0.22f, h * 0.84f)
+        lineTo(w * 0.22f, h * 0.46f)
+        lineTo(w * 0.12f, h * 0.46f)
+        close()
+    }
+    drawPath(house, Brush.verticalGradient(listOf(roofStart, roofEnd)))
 }
 
 private fun DrawScope.draw3DClipboard(pal: Icon3DPalette) {
@@ -798,7 +908,19 @@ private fun DrawScope.draw3DClipboard(pal: Icon3DPalette) {
 private fun DrawScope.draw3DRefresh(pal: Icon3DPalette) {
     val w = size.width
     val h = size.height
-    val brush = Brush.linearGradient(listOf(pal.primaryLight, pal.primaryDark))
+    val startCol = when (pal.finish) {
+        Icon3DFinish.PEACH_TEAL -> Color.White
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFFFAF0FF)
+        Icon3DFinish.ROYAL_GOLD -> Color(0xFFFFF4B8)
+        else -> pal.primaryLight
+    }
+    val endCol = when (pal.finish) {
+        Icon3DFinish.PEACH_TEAL -> Color(0xFFE0F7F8)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFFE4B8FF)
+        Icon3DFinish.ROYAL_GOLD -> Color(0xFFE0B443)
+        else -> pal.primaryDark
+    }
+    val brush = Brush.linearGradient(listOf(startCol, endCol))
     drawArc(
         brush = brush,
         startAngle = 25f,
@@ -814,15 +936,27 @@ private fun DrawScope.draw3DRefresh(pal: Icon3DPalette) {
         lineTo(w * 0.62f, h * 0.36f)
         close()
     }
-    drawPath(arrow, pal.primaryLight)
+    drawPath(arrow, startCol)
 }
 
 private fun DrawScope.draw3DSearch(pal: Icon3DPalette) {
     val w = size.width
     val h = size.height
+    val startCol = when (pal.finish) {
+        Icon3DFinish.PEACH_TEAL -> Color.White
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFFFAF0FF)
+        Icon3DFinish.ROYAL_GOLD -> Color(0xFFFFF4B8)
+        else -> pal.primaryLight
+    }
+    val endCol = when (pal.finish) {
+        Icon3DFinish.PEACH_TEAL -> Color(0xFFD5F1F3)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFFD7A5FA)
+        Icon3DFinish.ROYAL_GOLD -> Color(0xFFD4A432)
+        else -> pal.primaryDark
+    }
     // Handle
     drawLine(
-        brush = Brush.linearGradient(listOf(pal.primaryLight, pal.primaryDark)),
+        brush = Brush.linearGradient(listOf(startCol, endCol)),
         start = Offset(w * 0.58f, h * 0.58f),
         end = Offset(w * 0.84f, h * 0.84f),
         strokeWidth = w * 0.13f,
@@ -830,13 +964,13 @@ private fun DrawScope.draw3DSearch(pal: Icon3DPalette) {
     )
     // Lens glass tint
     drawCircle(
-        brush = Brush.radialGradient(listOf(pal.highlightWhite.copy(alpha = 0.55f), pal.primaryLight.copy(alpha = 0.25f))),
+        brush = Brush.radialGradient(listOf(pal.highlightWhite.copy(alpha = 0.55f), startCol.copy(alpha = 0.25f))),
         radius = w * 0.27f,
         center = Offset(w * 0.42f, h * 0.42f)
     )
     // Rim
     drawCircle(
-        brush = Brush.linearGradient(listOf(pal.primaryLight, pal.primaryDark)),
+        brush = Brush.linearGradient(listOf(startCol, endCol)),
         radius = w * 0.27f,
         center = Offset(w * 0.42f, h * 0.42f),
         style = Stroke(width = w * 0.10f)
@@ -864,23 +998,74 @@ private fun DrawScope.draw3DMedical(pal: Icon3DPalette) {
     val h = size.height
     groundShadow(yRatio = 0.90f, widthRatio = 0.80f, color = pal.groundShadow)
 
-    if (pal.finish == Icon3DFinish.ROYAL_GOLD) {
-        // Faceted Ruby & Gold 3D Medical Cross on Gold Pedestal (Screenshot 3)
-        drawRoundRect(
-            brush = Brush.horizontalGradient(listOf(pal.metalLight, pal.metalDark)),
-            topLeft = Offset(w * 0.22f, h * 0.74f),
-            size = Size(w * 0.56f, h * 0.12f),
-            cornerRadius = CornerRadius(w * 0.05f, w * 0.05f)
-        )
-        val crossBrush = Brush.linearGradient(listOf(Color(0xFFF87171), Color(0xFFB91C1C)))
-        drawRoundRect(brush = crossBrush, topLeft = Offset(w * 0.38f, h * 0.14f), size = Size(w * 0.24f, h * 0.64f), cornerRadius = CornerRadius(w * 0.06f, w * 0.06f))
-        drawRoundRect(brush = crossBrush, topLeft = Offset(w * 0.18f, h * 0.34f), size = Size(w * 0.64f, h * 0.24f), cornerRadius = CornerRadius(w * 0.06f, w * 0.06f))
-        return
+    when (pal.finish) {
+        Icon3DFinish.PEACH_TEAL, Icon3DFinish.ROYAL_GOLD -> {
+            // Faceted Ruby 3D Medical Cross matching Screenshots 1 & 7
+            drawRoundRect(
+                brush = Brush.horizontalGradient(listOf(pal.metalLight, pal.metalDark)),
+                topLeft = Offset(w * 0.22f, h * 0.74f),
+                size = Size(w * 0.56f, h * 0.12f),
+                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f)
+            )
+            val crossBrush = Brush.linearGradient(listOf(Color(0xFFF87171), Color(0xFFB91C1C)))
+            drawRoundRect(brush = crossBrush, topLeft = Offset(w * 0.38f, h * 0.14f), size = Size(w * 0.24f, h * 0.64f), cornerRadius = CornerRadius(w * 0.06f, w * 0.06f))
+            drawRoundRect(brush = crossBrush, topLeft = Offset(w * 0.18f, h * 0.34f), size = Size(w * 0.64f, h * 0.24f), cornerRadius = CornerRadius(w * 0.06f, w * 0.06f))
+            return
+        }
+        Icon3DFinish.SKY_ICE -> {
+            // Glossy Sky Shield Medical Badge matching Screenshot 4
+            val shield = Path().apply {
+                moveTo(w * 0.50f, h * 0.11f)
+                lineTo(w * 0.84f, h * 0.23f)
+                cubicTo(w * 0.85f, h * 0.58f, w * 0.68f, h * 0.77f, w * 0.50f, h * 0.89f)
+                cubicTo(w * 0.32f, h * 0.77f, w * 0.15f, h * 0.58f, w * 0.16f, h * 0.23f)
+                close()
+            }
+            drawPath(shield, Brush.linearGradient(listOf(Color(0xFFBAE6FD), Color(0xFF0284C7))))
+            drawRoundRect(color = Color.White, topLeft = Offset(w * 0.44f, h * 0.31f), size = Size(w * 0.12f, h * 0.36f), cornerRadius = CornerRadius(w * 0.03f, w * 0.03f))
+            drawRoundRect(color = Color.White, topLeft = Offset(w * 0.32f, h * 0.43f), size = Size(w * 0.36f, h * 0.12f), cornerRadius = CornerRadius(w * 0.03f, w * 0.03f))
+            return
+        }
+        Icon3DFinish.DESERT_AMBER -> {
+            // Sculpted Cream Clinic Briefcase with Red Cross matching Screenshot 3 & 5
+            drawArc(
+                color = pal.accentDark,
+                startAngle = 180f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(w * 0.35f, h * 0.16f),
+                size = Size(w * 0.30f, h * 0.20f),
+                style = Stroke(width = w * 0.07f, cap = StrokeCap.Round)
+            )
+            drawRoundRect(
+                brush = Brush.verticalGradient(listOf(Color(0xFFFFFDF7), Color(0xFFE8D8B8))),
+                topLeft = Offset(w * 0.14f, h * 0.28f),
+                size = Size(w * 0.72f, h * 0.54f),
+                cornerRadius = CornerRadius(w * 0.14f, w * 0.14f)
+            )
+            drawCircle(
+                color = Color.White,
+                radius = w * 0.18f,
+                center = Offset(w * 0.50f, h * 0.55f)
+            )
+            drawRoundRect(color = Color(0xFFDC2626), topLeft = Offset(w * 0.45f, h * 0.42f), size = Size(w * 0.10f, h * 0.26f), cornerRadius = CornerRadius(w * 0.025f, w * 0.025f))
+            drawRoundRect(color = Color(0xFFDC2626), topLeft = Offset(w * 0.37f, h * 0.50f), size = Size(w * 0.26f, h * 0.10f), cornerRadius = CornerRadius(w * 0.025f, w * 0.025f))
+            return
+        }
+        else -> {}
     }
 
-    // 3D Hospital Building (Screenshots 2, 4, 5)
-    val bldgLight = if (pal.finish == Icon3DFinish.SAGE_MATTE) pal.warmLight else Color(0xFFF8FAFC)
-    val bldgShade = if (pal.finish == Icon3DFinish.SAGE_MATTE) pal.warmDark else Color(0xFF94A3B8)
+    // 3D Hospital Building (Screenshots 2, 6, etc.)
+    val bldgLight = when (pal.finish) {
+        Icon3DFinish.SAGE_MATTE -> pal.warmLight
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFFFDF4FF)
+        else -> Color(0xFFF8FAFC)
+    }
+    val bldgShade = when (pal.finish) {
+        Icon3DFinish.SAGE_MATTE -> pal.warmDark
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFFC084FC)
+        else -> Color(0xFF94A3B8)
+    }
 
     // Side wings
     drawRoundRect(
@@ -896,9 +1081,10 @@ private fun DrawScope.draw3DMedical(pal: Icon3DPalette) {
         size = Size(w * 0.44f, h * 0.64f),
         cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
     )
-    // Red/Teal rooftop cross badge
+    // Rooftop cross badge
     val crossCol = when (pal.finish) {
         Icon3DFinish.SAGE_MATTE -> pal.primaryMid
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFF6B21A8)
         Icon3DFinish.FROST_MINT -> Color(0xFF0EA5E9)
         else -> Color(0xFFEF4444)
     }
@@ -906,7 +1092,11 @@ private fun DrawScope.draw3DMedical(pal: Icon3DPalette) {
     drawRoundRect(color = crossCol, topLeft = Offset(w * 0.39f, h * 0.35f), size = Size(w * 0.22f, h * 0.08f), cornerRadius = CornerRadius(w * 0.02f, w * 0.02f))
 
     // Windows & glass entrance
-    val winCol = if (pal.finish == Icon3DFinish.SAGE_MATTE) pal.primaryDark else Color(0xFF38BDF8)
+    val winCol = when (pal.finish) {
+        Icon3DFinish.SAGE_MATTE -> pal.primaryDark
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFF7E22CE)
+        else -> Color(0xFF38BDF8)
+    }
     listOf(0.17f, 0.74f).forEach { wx ->
         drawRoundRect(color = winCol, topLeft = Offset(w * wx, h * 0.50f), size = Size(w * 0.09f, h * 0.10f), cornerRadius = CornerRadius(w * 0.02f, w * 0.02f))
         drawRoundRect(color = winCol, topLeft = Offset(w * wx, h * 0.65f), size = Size(w * 0.09f, h * 0.10f), cornerRadius = CornerRadius(w * 0.02f, w * 0.02f))
@@ -927,11 +1117,15 @@ private fun DrawScope.draw3DRestaurant(pal: Icon3DPalette) {
     val domeLight = when (pal.finish) {
         Icon3DFinish.SAGE_MATTE -> pal.primaryLight
         Icon3DFinish.ROYAL_GOLD -> Color(0xFFFFF3B0)
+        Icon3DFinish.DESERT_AMBER -> Color(0xFFE7D3B0)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFFFDF4FF)
         else -> Color(0xFFF8FAFC)
     }
     val domeDark = when (pal.finish) {
         Icon3DFinish.SAGE_MATTE -> pal.primaryDark
         Icon3DFinish.ROYAL_GOLD -> Color(0xFF9A6B0A)
+        Icon3DFinish.DESERT_AMBER -> Color(0xFFA07842)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFF8B52AC)
         else -> Color(0xFF64748B)
     }
 
@@ -971,6 +1165,16 @@ private fun DrawScope.draw3DRestaurant(pal: Icon3DPalette) {
         size = Size(w * 0.60f, h * 0.11f),
         cornerRadius = CornerRadius(w * 0.05f, w * 0.05f)
     )
+    // Botanical garnish leaf on plate (matching Screenshots 2, 3, 5)
+    if (pal.finish == Icon3DFinish.SAGE_MATTE || pal.finish == Icon3DFinish.DESERT_AMBER || pal.finish == Icon3DFinish.PEACH_TEAL) {
+        val leaf = Path().apply {
+            moveTo(w * 0.68f, h * 0.68f)
+            quadraticTo(w * 0.82f, h * 0.56f, w * 0.87f, h * 0.68f)
+            quadraticTo(w * 0.78f, h * 0.75f, w * 0.68f, h * 0.68f)
+            close()
+        }
+        drawPath(leaf, Brush.linearGradient(listOf(Color(0xFF84CC16), Color(0xFF3F6212))))
+    }
     // Steam wisps
     val steam = pal.highlightWhite.copy(alpha = 0.65f)
     drawLine(steam, Offset(w * 0.38f, h * 0.20f), Offset(w * 0.41f, h * 0.11f), strokeWidth = w * 0.03f, cap = StrokeCap.Round)
@@ -1029,8 +1233,10 @@ private fun DrawScope.draw3DStorefront(pal: Icon3DPalette) {
     // Striped Awning roof
     val stripeA = when (pal.finish) {
         Icon3DFinish.ROYAL_GOLD -> Color(0xFFB91C1C)
-        Icon3DFinish.SAGE_MATTE -> pal.primaryMid
-        Icon3DFinish.FROST_MINT -> pal.primaryMid
+        Icon3DFinish.SAGE_MATTE, Icon3DFinish.FROST_MINT, Icon3DFinish.SKY_ICE -> pal.primaryMid
+        Icon3DFinish.DESERT_AMBER -> Color(0xFFB46918)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFF9333EA)
+        Icon3DFinish.PEACH_TEAL -> Color(0xFFD9694C)
         else -> Color(0xFF0EA5E9)
     }
     val stripeB = pal.highlightWhite
@@ -1112,13 +1318,19 @@ private fun DrawScope.draw3DBriefcase(pal: Icon3DPalette) {
     val caseLight = when (pal.finish) {
         Icon3DFinish.SAGE_MATTE -> pal.primaryLight
         Icon3DFinish.ROYAL_GOLD -> Color(0xFFEF4444)
-        Icon3DFinish.FROST_MINT -> Color(0xFF38BDF8)
+        Icon3DFinish.FROST_MINT, Icon3DFinish.SKY_ICE -> Color(0xFF38BDF8)
+        Icon3DFinish.DESERT_AMBER -> Color(0xFFB98448)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFFE9D5FF)
+        Icon3DFinish.PEACH_TEAL -> Color(0xFFA855F7)
         else -> Color(0xFF7C3AED)
     }
     val caseDark = when (pal.finish) {
         Icon3DFinish.SAGE_MATTE -> pal.primaryDark
         Icon3DFinish.ROYAL_GOLD -> Color(0xFF7F1D1D)
-        Icon3DFinish.FROST_MINT -> Color(0xFF0369A1)
+        Icon3DFinish.FROST_MINT, Icon3DFinish.SKY_ICE -> Color(0xFF0369A1)
+        Icon3DFinish.DESERT_AMBER -> Color(0xFF6B421A)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFF7E22CE)
+        Icon3DFinish.PEACH_TEAL -> Color(0xFF6B21A8)
         else -> Color(0xFF4C1D95)
     }
 
@@ -1291,11 +1503,17 @@ private fun DrawScope.draw3DRobotHead(pal: Icon3DPalette) {
     val headLight = when (pal.finish) {
         Icon3DFinish.ROYAL_GOLD -> Color(0xFFFFF3B0)
         Icon3DFinish.SAGE_MATTE -> pal.warmLight
+        Icon3DFinish.DESERT_AMBER -> Color(0xFFFFFCF5)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFFFCF4FF)
+        Icon3DFinish.PEACH_TEAL -> Color(0xFF60B2B6)
         else -> Color(0xFFF8FAFC)
     }
     val headDark = when (pal.finish) {
         Icon3DFinish.ROYAL_GOLD -> Color(0xFFA67C00)
         Icon3DFinish.SAGE_MATTE -> pal.warmDark
+        Icon3DFinish.DESERT_AMBER -> Color(0xFFCBB28A)
+        Icon3DFinish.PLUM_ORCHID -> Color(0xFF9C5EC7)
+        Icon3DFinish.PEACH_TEAL -> Color(0xFF215B5E)
         else -> Color(0xFF94A3B8)
     }
     drawRoundRect(

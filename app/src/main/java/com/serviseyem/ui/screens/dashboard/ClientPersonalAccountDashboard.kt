@@ -90,7 +90,7 @@ fun ClientPersonalAccountDashboard(
                     text = "مرحباً بك: $currentUserName",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = themeColors.textPrimary,
                     textAlign = TextAlign.Center
                 )
                 Text(
@@ -112,12 +112,12 @@ fun ClientPersonalAccountDashboard(
                 Text("📋 بيانات الحساب الموثقة:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("📱 رقم الهاتف:", fontSize = 11.sp, color = themeColors.textSecondary)
-                    Text(currentUserPhone, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(currentUserPhone, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                 }
                 HorizontalDivider(color = Color.Gray.copy(alpha = 0.2f))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("📍 منطقة السكن:", fontSize = 11.sp, color = themeColors.textSecondary)
-                    Text(currentUserResidence, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(currentUserResidence, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                 }
             }
         }
@@ -149,26 +149,22 @@ fun ClientPersonalAccountDashboard(
                         )
                     }
                 } else {
+                    val themeChoices = remember {
+                        buildList {
+                            add("AUTO" to "تلقائي 🔄")
+                            com.serviseyem.utils.BuiltInThemeRegistry.forEach { spec ->
+                                add(spec.id to spec.name)
+                            }
+                            add("AMOLED_BLACK" to "AMOLED")
+                            add("SEPIA_HERITAGE" to "تراثي")
+                            add("LIGHT_DAYLIGHT" to "نهاري نقي")
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf(
-                            "AUTO" to "تلقائي 🔄",
-                            "mint_breeze" to "نعناعي فاتح ❄️",
-                            "sage_olive" to "زيتوني فاتح 🌿",
-                            "royal_navy_gold" to "بحري وذهب 👑",
-                            "petrol_cyan" to "بترولي فاخر 💠",
-                            "emerald_peacock" to "زمردي طاووسي 🦚",
-                            "royal_blue" to "ملكي 👑",
-                            "gold_black" to "ذهب ⚫",
-                            "emerald" to "زمردي 🟢",
-                            "royal_purple" to "أرجواني 🟣",
-                            "ocean" to "محيطي 🌊",
-                            "rose_gold" to "وردي 🌸",
-                            "AMOLED_BLACK" to "AMOLED",
-                            "SEPIA_HERITAGE" to "تراثي"
-                        ).forEach { (mode, label) ->
+                        themeChoices.forEach { (mode, label) ->
                             val selected = activeThemeMode.equals(mode, ignoreCase = true)
                             Surface(
                                 onClick = {

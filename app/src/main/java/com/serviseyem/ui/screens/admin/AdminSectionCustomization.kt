@@ -1062,7 +1062,7 @@ internal fun LazyListScope.adminCustomizationSections(
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f).height(40.dp)
                         ) {
-                            Text("مدير الثيمات الستة 🎨", color = Color.Black, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            Text("مدير الثيمات الفاخرة 🎨", color = Color.Black, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
 
                         Button(

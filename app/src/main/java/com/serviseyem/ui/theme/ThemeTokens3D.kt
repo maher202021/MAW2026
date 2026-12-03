@@ -53,12 +53,36 @@ fun rememberAnimatedThemePalette(target: VisualThemePalette): VisualThemePalette
     val animAccent by animateColorAsState(target.accent, animSpec, label = "theme_accent")
     val animBg by animateColorAsState(target.background, animSpec, label = "theme_bg")
     val animSurface by animateColorAsState(target.surface, animSpec, label = "theme_surface")
+    val animSurfaceHighlight by animateColorAsState(target.surfaceHighlight, animSpec, label = "theme_surface_hi")
     val animText by animateColorAsState(target.textPrimary, animSpec, label = "theme_text")
     val animMuted by animateColorAsState(target.textSecondary, animSpec, label = "theme_muted")
     val animBorder by animateColorAsState(target.border, animSpec, label = "theme_border")
     val animTint by animateColorAsState(target.tint, animSpec, label = "theme_tint")
     val animTabBg by animateColorAsState(target.tabBg, animSpec, label = "theme_tab_bg")
     val animTabItem by animateColorAsState(target.tabItem, animSpec, label = "theme_tab_item")
+    val animOrdersBg by animateColorAsState(target.ordersBg, animSpec, label = "theme_orders_bg")
+    val animOrdersBorder by animateColorAsState(target.ordersBorder, animSpec, label = "theme_orders_border")
+    val animOrdersText by animateColorAsState(target.ordersText, animSpec, label = "theme_orders_text")
+    val animBannerStart by animateColorAsState(target.bannerStart, animSpec, label = "theme_banner_start")
+    val animBannerEnd by animateColorAsState(target.bannerEnd, animSpec, label = "theme_banner_end")
+    val animBannerText by animateColorAsState(target.bannerText, animSpec, label = "theme_banner_text")
+    val animBannerArtTint by animateColorAsState(target.bannerArtTint, animSpec, label = "theme_banner_art")
+    val animChip1Bg by animateColorAsState(target.chip1Bg, animSpec, label = "theme_chip1_bg")
+    val animChip1Fg by animateColorAsState(target.chip1Fg, animSpec, label = "theme_chip1_fg")
+    val animChip1Border by animateColorAsState(target.chip1Border, animSpec, label = "theme_chip1_border")
+    val animChip2Bg by animateColorAsState(target.chip2Bg, animSpec, label = "theme_chip2_bg")
+    val animChip2Fg by animateColorAsState(target.chip2Fg, animSpec, label = "theme_chip2_fg")
+    val animChip2Border by animateColorAsState(target.chip2Border, animSpec, label = "theme_chip2_border")
+    val animChip3Bg by animateColorAsState(target.chip3Bg, animSpec, label = "theme_chip3_bg")
+    val animChip3Fg by animateColorAsState(target.chip3Fg, animSpec, label = "theme_chip3_fg")
+    val animChip3Border by animateColorAsState(target.chip3Border, animSpec, label = "theme_chip3_border")
+    val animDockActive by animateColorAsState(target.dockActive, animSpec, label = "theme_dock_active")
+    val animHeroOrbBg by animateColorAsState(target.heroOrbBg, animSpec, label = "theme_hero_orb_bg")
+    val animHeroOrbDark by animateColorAsState(target.heroOrbDark, animSpec, label = "theme_hero_orb_dark")
+    val animHeroOrbContent by animateColorAsState(target.heroOrbContent, animSpec, label = "theme_hero_orb_content")
+    val animHeroOrbGlow by animateColorAsState(target.heroOrbGlow, animSpec, label = "theme_hero_orb_glow")
+    val animTopOrbBg by animateColorAsState(target.topOrbBg, animSpec, label = "theme_top_orb_bg")
+    val animTopOrbIcon by animateColorAsState(target.topOrbIconColor, animSpec, label = "theme_top_orb_icon")
     return target.copy(
         primary = animPrimary,
         primaryDark = animPrimaryDark,
@@ -66,12 +90,36 @@ fun rememberAnimatedThemePalette(target: VisualThemePalette): VisualThemePalette
         accent = animAccent,
         background = animBg,
         surface = animSurface,
+        surfaceHighlight = animSurfaceHighlight,
         textPrimary = animText,
         textSecondary = animMuted,
         border = animBorder,
         tint = animTint,
         tabBg = animTabBg,
-        tabItem = animTabItem
+        tabItem = animTabItem,
+        ordersBg = animOrdersBg,
+        ordersBorder = animOrdersBorder,
+        ordersText = animOrdersText,
+        bannerStart = animBannerStart,
+        bannerEnd = animBannerEnd,
+        bannerText = animBannerText,
+        bannerArtTint = animBannerArtTint,
+        chip1Bg = animChip1Bg,
+        chip1Fg = animChip1Fg,
+        chip1Border = animChip1Border,
+        chip2Bg = animChip2Bg,
+        chip2Fg = animChip2Fg,
+        chip2Border = animChip2Border,
+        chip3Bg = animChip3Bg,
+        chip3Fg = animChip3Fg,
+        chip3Border = animChip3Border,
+        dockActive = animDockActive,
+        heroOrbBg = animHeroOrbBg,
+        heroOrbDark = animHeroOrbDark,
+        heroOrbContent = animHeroOrbContent,
+        heroOrbGlow = animHeroOrbGlow,
+        topOrbBg = animTopOrbBg,
+        topOrbIconColor = animTopOrbIcon
     )
 }
 
@@ -165,42 +213,65 @@ fun OrbSurface3D(
     themeColors: VisualThemePalette,
     size: Dp = 44.dp,
     shapeRadius: Dp = 12.dp,
+    overrideStart: Color? = null,
+    overrideEnd: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val orbGradient = remember(themeColors.isDark, themeColors.tint, themeColors.surface, themeColors.background) {
-        if (themeColors.isDark) {
-            Brush.verticalGradient(listOf(themeColors.tint, themeColors.surface))
+    val orbGradient = remember(
+        themeColors.isDark,
+        themeColors.surfaceHighlight,
+        themeColors.tint,
+        themeColors.surface,
+        overrideStart,
+        overrideEnd
+    ) {
+        if (overrideStart != null && overrideEnd != null) {
+            Brush.verticalGradient(listOf(overrideStart, overrideEnd))
+        } else if (themeColors.isDark) {
+            Brush.verticalGradient(listOf(themeColors.surfaceHighlight, themeColors.surface))
         } else {
-            Brush.verticalGradient(listOf(Color.White, themeColors.tint.copy(alpha = 0.72f)))
+            Brush.verticalGradient(listOf(themeColors.surfaceHighlight, themeColors.surface))
         }
+    }
+
+    val rimColor = if (overrideStart != null) {
+        themeColors.bevelHighlight
+    } else if (themeColors.isDark) {
+        themeColors.primary.copy(alpha = 0.28f)
+    } else {
+        themeColors.border
     }
 
     val shape = RoundedCornerShape(shapeRadius)
     var boxModifier = modifier
         .size(size)
         .shadow(
-            elevation = if (themeColors.isDark) 5.dp else 4.dp,
+            elevation = if (themeColors.isDark) 6.dp else 5.dp,
             shape = shape,
-            ambientColor = themeColors.primary.copy(alpha = 0.22f),
-            spotColor = themeColors.primary.copy(alpha = 0.28f)
+            ambientColor = themeColors.bevelShadow,
+            spotColor = themeColors.primary.copy(alpha = 0.26f)
         )
         .clip(shape)
         .background(orbGradient)
-        .border(
-            1.dp,
-            if (themeColors.isDark) themeColors.primary.copy(alpha = 0.28f) else themeColors.border,
-            shape
-        )
+        .border(1.dp, rimColor, shape)
         .drawBehind {
             drawOval(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color.White.copy(alpha = if (themeColors.isDark) 0.16f else 0.75f), Color.Transparent),
+                    colors = listOf(themeColors.bevelHighlight.copy(alpha = if (themeColors.isDark) 0.26f else 0.78f), Color.Transparent),
                     center = Offset(this.size.width * 0.3f, this.size.height * 0.18f),
                     radius = this.size.width * 0.55f
                 ),
                 topLeft = Offset(0f, -this.size.height * 0.08f),
                 size = Size(this.size.width * 0.8f, this.size.height * 0.48f)
+            )
+            // Subtle bottom bevel depth
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = if (themeColors.isDark) 0.22f else 0.07f)),
+                    startY = this.size.height * 0.65f,
+                    endY = this.size.height
+                )
             )
         }
 
@@ -373,7 +444,7 @@ fun MockupThemePreviewCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(96.dp)
+                    .height(102.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(samplePalette.background)
                     .border(1.dp, samplePalette.border, RoundedCornerShape(12.dp))
@@ -390,10 +461,23 @@ fun MockupThemePreviewCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Box(modifier = Modifier.size(14.dp).clip(CircleShape).background(samplePalette.primary))
+                            Box(modifier = Modifier.size(14.dp).clip(CircleShape).background(samplePalette.topOrbBg))
                             Box(modifier = Modifier.width(36.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(samplePalette.textPrimary))
                         }
-                        Box(modifier = Modifier.width(42.dp).height(10.dp).clip(RoundedCornerShape(4.dp)).background(samplePalette.tint))
+                        Box(modifier = Modifier.width(34.dp).height(11.dp).clip(RoundedCornerShape(4.dp)).background(samplePalette.ordersBg))
+                    }
+
+                    // Mini Hero Banner
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(20.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Brush.horizontalGradient(listOf(samplePalette.bannerStart, samplePalette.bannerEnd)))
+                            .padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Box(modifier = Modifier.width(56.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(samplePalette.bannerText.copy(alpha = 0.85f)))
                     }
 
                     // Mini Card
@@ -404,27 +488,27 @@ fun MockupThemePreviewCard(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            modifier = Modifier.padding(6.dp),
+                            modifier = Modifier.padding(5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Box(
                                     modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .size(18.dp)
+                                        .clip(RoundedCornerShape(5.dp))
                                         .background(samplePalette.gradientPrimary)
                                 )
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Box(modifier = Modifier.width(60.dp).height(5.dp).clip(RoundedCornerShape(2.dp)).background(samplePalette.textPrimary))
-                                    Box(modifier = Modifier.width(38.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(samplePalette.textSecondary))
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Box(modifier = Modifier.width(54.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(samplePalette.textPrimary))
+                                    Box(modifier = Modifier.width(34.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(samplePalette.textSecondary))
                                 }
                             }
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
                                 color = samplePalette.primary
                             ) {
-                                Box(modifier = Modifier.size(16.dp, 12.dp))
+                                Box(modifier = Modifier.size(14.dp, 10.dp))
                             }
                         }
                     }
@@ -440,17 +524,17 @@ fun MockupThemePreviewCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(samplePalette.tabItem))
-                            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(samplePalette.tabItem))
+                            Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(samplePalette.tabItem))
+                            Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(samplePalette.tabItem))
                             // Center Prominent Gem
                             Box(
                                 modifier = Modifier
-                                    .size(16.dp)
+                                    .size(15.dp)
                                     .clip(CircleShape)
-                                    .background(samplePalette.gradientPrimary)
+                                    .background(Brush.verticalGradient(listOf(samplePalette.heroOrbBg, samplePalette.heroOrbDark)))
                             )
-                            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(samplePalette.tabItem))
-                            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(samplePalette.tabItem))
+                            Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(samplePalette.tabItem))
+                            Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(samplePalette.tabItem))
                         }
                     }
                 }

@@ -77,7 +77,7 @@ fun BoxScope.FloatingIconsOverlay(
                     },
                     modifier = Modifier
                         .scale(pulseScale)
-                        .border(1.8.dp, Color(0xFF38BDF8).copy(alpha = 0.75f), CircleShape)
+                        .border(1.8.dp, themeColors.primaryLight.copy(alpha = 0.80f), CircleShape)
                         .testTag("fab_smart_assistant")
                 ) {
                     com.serviseyem.ui.theme.Sculpted3DIcon(
@@ -91,8 +91,8 @@ fun BoxScope.FloatingIconsOverlay(
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(
                         shape = CircleShape,
-                        color = themeColors.surface.copy(alpha = 0.94f),
-                        border = BorderStroke(1.dp, Color(0xFF0284C7).copy(alpha = 0.45f)),
+                        color = themeColors.surfaceHighlight.copy(alpha = 0.96f),
+                        border = BorderStroke(1.dp, themeColors.primary.copy(alpha = 0.45f)),
                         shadowElevation = 3.dp
                     ) {
                         Text(
@@ -100,7 +100,7 @@ fun BoxScope.FloatingIconsOverlay(
                             fontSize = 10.sp,
                             lineHeight = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (themeColors.isDark) Color(0xFFBAE6FD) else Color(0xFF0369A1),
+                            color = if (themeColors.isDark) themeColors.primaryLight else themeColors.primaryDark,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
@@ -127,7 +127,7 @@ fun BoxScope.FloatingIconsOverlay(
                     },
                     modifier = Modifier
                         .scale(pulseScale)
-                        .border(1.8.dp, Color(0xFFF43F5E).copy(alpha = 0.75f), CircleShape)
+                        .border(1.8.dp, themeColors.ordersBg.copy(alpha = 0.85f), CircleShape)
                         .testTag("fab_urgent_request")
                 ) {
                     com.serviseyem.ui.theme.Sculpted3DIcon(
@@ -141,8 +141,8 @@ fun BoxScope.FloatingIconsOverlay(
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(
                         shape = CircleShape,
-                        color = themeColors.surface.copy(alpha = 0.94f),
-                        border = BorderStroke(1.dp, Color(0xFFE11D48).copy(alpha = 0.45f)),
+                        color = themeColors.surfaceHighlight.copy(alpha = 0.96f),
+                        border = BorderStroke(1.dp, themeColors.ordersBorder.copy(alpha = 0.55f)),
                         shadowElevation = 3.dp
                     ) {
                         Text(
@@ -150,7 +150,7 @@ fun BoxScope.FloatingIconsOverlay(
                             fontSize = 10.sp,
                             lineHeight = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (themeColors.isDark) Color(0xFFFFE4E6) else Color(0xFFBE123C),
+                            color = if (themeColors.isDark) themeColors.textPrimary else themeColors.textPrimary,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
