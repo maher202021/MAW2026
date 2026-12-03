@@ -22,11 +22,14 @@ import androidx.compose.ui.unit.dp
  * تأثير وميض احترافي (Shimmer Animation) لعرض هيكل العناصر أثناء التحميل
  */
 @Composable
-fun ShimmerBrush(): Brush {
+fun ShimmerBrush(themeColors: com.serviseyem.utils.VisualThemePalette? = null): Brush {
+    val isDark = themeColors?.isDark != false
+    val baseColor = if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)
+    val highlightColor = if (isDark) Color(0xFF64748B) else Color(0xFFF8FAFC)
     val shimmerColors = listOf(
-        Color(0xFF334155).copy(alpha = 0.6f),
-        Color(0xFF64748B).copy(alpha = 0.2f),
-        Color(0xFF334155).copy(alpha = 0.6f)
+        baseColor.copy(alpha = 0.65f),
+        highlightColor.copy(alpha = 0.35f),
+        baseColor.copy(alpha = 0.65f)
     )
 
     val transition = rememberInfiniteTransition(label = "shimmer_transition")
@@ -51,15 +54,16 @@ fun ShimmerBrush(): Brush {
 fun SkeletonCard(
     modifier: Modifier = Modifier,
     height: Dp = 130.dp,
-    shapeRadius: Dp = 12.dp
+    shapeRadius: Dp = 12.dp,
+    themeColors: com.serviseyem.utils.VisualThemePalette? = null
 ) {
-    val brush = ShimmerBrush()
+    val brush = ShimmerBrush(themeColors)
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape(shapeRadius)),
-        color = Color(0xFF1E293B)
+        color = themeColors?.surface ?: Color(0xFF1E293B)
     ) {
         Column(
             modifier = Modifier

@@ -74,13 +74,14 @@ fun RestaurantsSectionView(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(com.serviseyem.ui.theme.AppBackground)
+            .background(themeColors.background)
             .padding(bottom = 20.dp)
     ) {
         // 0. Top Back Header
         BespokePremiumSystem.SectionBackHeader(
             title = "المطاعم والكافيهات",
-            onBackClick = { viewModel.setActiveBrowserTab("الرئيسية") }
+            onBackClick = { viewModel.setActiveBrowserTab("الرئيسية") },
+            themeColors = themeColors
         )
 
         // 1. Foodie Section Header
@@ -90,7 +91,8 @@ fun RestaurantsSectionView(
             icon = Icons.Default.Restaurant,
             accentColor = Color(0xFFEA580C),
             actionLabel = "تسجيل مطعمك",
-            onActionClick = onCreateRestaurantClick
+            onActionClick = onCreateRestaurantClick,
+            themeColors = themeColors
         )
 
         // 2. Illustrated Category Selector (Working Filter)
@@ -108,8 +110,8 @@ fun RestaurantsSectionView(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = if (isSelected) glowColor.copy(alpha = 0.25f) else Color(0xFF1E293B),
-                        border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) glowColor else Color(0xFF334155)),
+                        color = if (isSelected) glowColor.copy(alpha = 0.25f) else themeColors.surface,
+                        border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) glowColor else themeColors.border),
                         shadowElevation = if (isSelected) 4.dp else 2.dp,
                         modifier = Modifier.size(58.dp)
                     ) {
@@ -120,7 +122,7 @@ fun RestaurantsSectionView(
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         label,
-                        color = if (isSelected) glowColor else Color.White,
+                        color = if (isSelected) glowColor else themeColors.textPrimary,
                         fontSize = 11.5.sp,
                         fontWeight = if (isSelected) FontWeight.Black else FontWeight.Bold
                     )
@@ -133,7 +135,7 @@ fun RestaurantsSectionView(
         // 3. Popular Picks Label
         Text(
             if (selectedSubCat == "الكل" || selectedSubCat == null) "الأكثر طلباً حالياً 🔥" else "نتائج قسم $selectedSubCat",
-            color = com.serviseyem.ui.components.BespokePremiumSystem.CardDarkTitle,
+            color = themeColors.textPrimary,
             fontSize = 15.sp,
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -147,7 +149,8 @@ fun RestaurantsSectionView(
                 deliveryTime = "30-45 دقيقة",
                 price = "تبدأ من 1500 ريال",
                 onClick = { onStoreClick(rest) },
-                onAddClick = { onStoreClick(rest) }
+                onAddClick = { onStoreClick(rest) },
+                themeColors = themeColors
             )
         }
 
@@ -155,7 +158,7 @@ fun RestaurantsSectionView(
             Box(modifier = Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
                 Text(
                     if (selectedSubCat == "الكل" || selectedSubCat == null) "لا توجد مطاعم مسجلة حالياً" else "لا توجد مطاعم في قسم $selectedSubCat",
-                    color = Color.Gray,
+                    color = themeColors.textSecondary,
                     fontSize = 14.sp
                 )
             }

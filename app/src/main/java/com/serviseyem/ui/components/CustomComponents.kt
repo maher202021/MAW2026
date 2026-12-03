@@ -431,13 +431,23 @@ fun SkeletonLoader(
     modifier: Modifier = Modifier,
     width: androidx.compose.ui.unit.Dp = 100.dp,
     height: androidx.compose.ui.unit.Dp = 100.dp,
-    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(8.dp)
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(8.dp),
+    themeColors: VisualThemePalette? = null
 ) {
-    val shimmerColors = listOf(
-        Color(0xFF334155).copy(alpha = 0.6f),
-        Color(0xFF475569).copy(alpha = 0.3f),
-        Color(0xFF334155).copy(alpha = 0.6f)
-    )
+    val isDark = themeColors?.isDark != false
+    val shimmerColors = if (isDark) {
+        listOf(
+            Color(0xFF334155).copy(alpha = 0.6f),
+            Color(0xFF475569).copy(alpha = 0.3f),
+            Color(0xFF334155).copy(alpha = 0.6f)
+        )
+    } else {
+        listOf(
+            Color(0xFFE2E8F0).copy(alpha = 0.9f),
+            Color(0xFFF8FAFC).copy(alpha = 0.5f),
+            Color(0xFFE2E8F0).copy(alpha = 0.9f)
+        )
+    }
 
     val transition = rememberInfiniteTransition(label = "shimmer")
     val translateAnim = transition.animateFloat(
@@ -467,7 +477,11 @@ fun SkeletonLoader(
 }
 
 @Composable
-fun ProviderListSkeleton(modifier: Modifier = Modifier) {
+fun ProviderListSkeleton(
+    modifier: Modifier = Modifier,
+    themeColors: VisualThemePalette? = null
+) {
+    val cardColor = themeColors?.surface ?: Color(0xFF1E293B)
     Column(modifier = modifier.padding(16.dp)) {
         repeat(3) {
             Card(
@@ -475,7 +489,7 @@ fun ProviderListSkeleton(modifier: Modifier = Modifier) {
                     .fillMaxWidth()
                     .padding(vertical = 8.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))
+                colors = CardDefaults.cardColors(containerColor = cardColor)
             ) {
                 Row(
                     modifier = Modifier
@@ -483,12 +497,12 @@ fun ProviderListSkeleton(modifier: Modifier = Modifier) {
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SkeletonLoader(width = 60.dp, height = 60.dp, shape = CircleShape)
+                    SkeletonLoader(width = 60.dp, height = 60.dp, shape = CircleShape, themeColors = themeColors)
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        SkeletonLoader(width = 120.dp, height = 16.dp)
+                        SkeletonLoader(width = 120.dp, height = 16.dp, themeColors = themeColors)
                         Spacer(modifier = Modifier.height(8.dp))
-                        SkeletonLoader(width = 180.dp, height = 12.dp)
+                        SkeletonLoader(width = 180.dp, height = 12.dp, themeColors = themeColors)
                     }
                 }
             }

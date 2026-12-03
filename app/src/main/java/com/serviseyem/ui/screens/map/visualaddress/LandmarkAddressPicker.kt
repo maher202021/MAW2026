@@ -31,6 +31,7 @@ import com.serviseyem.ui.theme.*
 fun LandmarkAddressPicker(
     city: String,
     initialAddress: VisualAddress? = null,
+    themeColors: com.serviseyem.utils.VisualThemePalette? = null,
     onAddressSelected: (VisualAddress) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -42,11 +43,19 @@ fun LandmarkAddressPicker(
 
     val presetDistances = listOf(50, 100, 200, 300, 500, 800, 1000)
 
+    val dialogSurface = themeColors?.surface ?: CardSurface
+    val dialogBorder = themeColors?.border ?: CardBorder
+    val titleColor = themeColors?.textPrimary ?: TextLightMint
+    val mutedColor = themeColors?.textSecondary ?: TextMutedMint
+    val chipUnselectedBg = themeColors?.background ?: AppBackground
+    val accentBg = themeColors?.accent ?: DarkCyanPrimary
+    val accentContent = themeColors?.onPrimary ?: ButtonLightText
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = CardSurface,
-            border = BorderStroke(1.5.dp, CardBorder),
+            color = dialogSurface,
+            border = BorderStroke(1.5.dp, dialogBorder),
             shadowElevation = 12.dp,
             modifier = Modifier.fillMaxWidth().padding(12.dp)
         ) {
@@ -64,19 +73,19 @@ fun LandmarkAddressPicker(
                             }
                         }
                         Column {
-                            Text("العنوان البصري اليمني", color = TextLightMint, fontSize = 16.sp, fontWeight = FontWeight.Black)
-                            Text("حدد معلمك القريب لضمان وصول دقيق 100%", color = TextMutedMint, fontSize = 11.sp)
+                            Text("العنوان البصري اليمني", color = titleColor, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                            Text("حدد معلمك القريب لضمان وصول دقيق 100%", color = mutedColor, fontSize = 11.sp)
                         }
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Filled.Close, contentDescription = "إغلاق", tint = TextMutedMint)
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Filled.Close, contentDescription = "إغلاق", tint = mutedColor)
                     }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // 1. Choose Landmark
-                Text("1. اختر أقرب معلم معروف في مدينتك:", color = TextLightMint, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                Text("1. اختر أقرب معلم معروف في مدينتك:", color = titleColor, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -86,8 +95,8 @@ fun LandmarkAddressPicker(
                         val isSelected = selectedLandmark?.id == lm.id
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) DarkCyanPrimary else AppBackground,
-                            border = BorderStroke(1.dp, if (isSelected) GoldShine else CardBorder),
+                            color = if (isSelected) accentBg else chipUnselectedBg,
+                            border = BorderStroke(1.dp, if (isSelected) GoldShine else dialogBorder),
                             modifier = Modifier.clickable { selectedLandmark = lm }
                         ) {
                             Row(
@@ -98,7 +107,7 @@ fun LandmarkAddressPicker(
                                 Text(lm.iconEmoji, fontSize = 14.sp)
                                 Text(
                                     lm.name,
-                                    color = if (isSelected) ButtonLightText else TextLightMint,
+                                    color = if (isSelected) accentContent else titleColor,
                                     fontSize = 11.5.sp,
                                     fontWeight = if (isSelected) FontWeight.Black else FontWeight.Medium
                                 )
@@ -110,7 +119,7 @@ fun LandmarkAddressPicker(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // 2. Choose Distance
-                Text("2. المسافة التقريبية من المعلم:", color = TextLightMint, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                Text("2. المسافة التقريبية من المعلم:", color = titleColor, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -120,13 +129,13 @@ fun LandmarkAddressPicker(
                         val isSelected = distanceMeters == d
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) DarkCyanPrimary else AppBackground,
-                            border = BorderStroke(1.dp, if (isSelected) GoldShine else CardBorder),
+                            color = if (isSelected) accentBg else chipUnselectedBg,
+                            border = BorderStroke(1.dp, if (isSelected) GoldShine else dialogBorder),
                             modifier = Modifier.clickable { distanceMeters = d }
                         ) {
                             Text(
                                 "$d م",
-                                color = if (isSelected) ButtonLightText else TextLightMint,
+                                color = if (isSelected) accentContent else titleColor,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -138,7 +147,7 @@ fun LandmarkAddressPicker(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // 3. Choose Direction
-                Text("3. الاتجاه من المعلم:", color = TextLightMint, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                Text("3. الاتجاه من المعلم:", color = titleColor, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -148,13 +157,13 @@ fun LandmarkAddressPicker(
                         val isSelected = selectedDirection == dir
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) DarkCyanPrimary else AppBackground,
-                            border = BorderStroke(1.dp, if (isSelected) GoldShine else CardBorder),
+                            color = if (isSelected) accentBg else chipUnselectedBg,
+                            border = BorderStroke(1.dp, if (isSelected) GoldShine else dialogBorder),
                             modifier = Modifier.clickable { selectedDirection = dir }
                         ) {
                             Text(
                                 dir.labelArabic,
-                                color = if (isSelected) ButtonLightText else TextLightMint,
+                                color = if (isSelected) accentContent else titleColor,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -166,19 +175,19 @@ fun LandmarkAddressPicker(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // 4. Visual Notes
-                Text("4. وصف بصري إضافي (مبنى، لون، لافتة):", color = TextLightMint, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                Text("4. وصف بصري إضافي (مبنى، لون، لافتة):", color = titleColor, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = visualNotes,
                     onValueChange = { visualNotes = it },
-                    placeholder = { Text("مثال: بجوار صيدلية الأمل، العمارة البيضاء الدور الثاني", color = TextMutedMint, fontSize = 11.sp) },
+                    placeholder = { Text("مثال: بجوار صيدلية الأمل، العمارة البيضاء الدور الثاني", color = mutedColor, fontSize = 11.sp) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = DarkCyanPrimary,
-                        unfocusedBorderColor = CardBorder,
-                        focusedTextColor = TextLightMint,
-                        unfocusedTextColor = TextLightMint
+                        focusedBorderColor = accentBg,
+                        unfocusedBorderColor = dialogBorder,
+                        focusedTextColor = titleColor,
+                        unfocusedTextColor = titleColor
                     ),
                     maxLines = 2
                 )
@@ -208,11 +217,11 @@ fun LandmarkAddressPicker(
                         onAddressSelected(address)
                         onDismiss()
                     },
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = DarkCyanPrimary)
+                    colors = ButtonDefaults.buttonColors(containerColor = accentBg)
                 ) {
-                    Text("حفظ العنوان البصري ✓", color = ButtonLightText, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                    Text("حفظ العنوان البصري ✓", color = accentContent, fontSize = 14.sp, fontWeight = FontWeight.Black)
                 }
             }
         }

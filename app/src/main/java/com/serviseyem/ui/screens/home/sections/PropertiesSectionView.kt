@@ -21,6 +21,7 @@ import com.serviseyem.domain.isAdmin
 import com.serviseyem.ui.MainViewModel
 import com.serviseyem.ui.components.BespokePremiumSystem
 import com.serviseyem.ui.setActiveBrowserTab
+import com.serviseyem.ui.toggleFavorite
 import com.serviseyem.utils.VisualThemePalette
 import com.serviseyem.utils.formatPriceWithCurrency
 
@@ -83,7 +84,8 @@ fun PropertiesSectionView(
             icon = Icons.Default.Apartment,
             accentColor = themeColors.accent,
             actionLabel = "أضف عقارك +",
-            onActionClick = onCreatePropertyClick
+            onActionClick = onCreatePropertyClick,
+            themeColors = themeColors
         )
 
         // 2. Elegant Smart Filters (Horizontal Pills)
@@ -127,7 +129,6 @@ fun PropertiesSectionView(
                 themeColors = themeColors,
                 onBookmark = {
                     viewModel.toggleFavorite(prop.id)
-                    viewModel.triggerNotification(if (isFav) "تمت الإزالة من المفضلة" else "❤️ تمت الإضافة إلى المفضلة")
                 },
                 onShare = {
                     val sendIntent = Intent().apply {

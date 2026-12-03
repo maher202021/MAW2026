@@ -149,7 +149,7 @@ object BespokePremiumSystem {
     }
 
     @Composable
-    fun JoinAsProviderBanner(onJoinClick: () -> Unit, themeColors: VisualThemePalette? = null) {
+    fun JoinAsProviderBanner(themeColors: VisualThemePalette? = null, onJoinClick: () -> Unit) {
         val isDark = themeColors?.isDark != false
         val bgBrush = if (isDark) {
             Brush.horizontalGradient(listOf(Color(0xFF1E293B), Color(0xFF0F172A)))
@@ -290,7 +290,7 @@ object BespokePremiumSystem {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(StoresGradient)
                             .clickable { onCartClick() },
@@ -327,7 +327,14 @@ object BespokePremiumSystem {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(model = imageUrl, contentDescription = title, modifier = Modifier.size(86.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
+                SmartAsyncImage(
+                    model = imageUrl,
+                    contentDescription = title,
+                    modifier = Modifier.size(86.dp).clip(RoundedCornerShape(14.dp)),
+                    contentScale = ContentScale.Crop,
+                    fallbackPlaceholderColor = surfaceColor,
+                    fallbackEmoji = "🍽️"
+                )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(title, color = titleColor, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
@@ -341,7 +348,7 @@ object BespokePremiumSystem {
                 }
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(FoodGradient)
                         .clickable { onAddClick() },
@@ -405,7 +412,7 @@ object BespokePremiumSystem {
                     Box(
                         modifier = Modifier
                             .weight(1.5f)
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(MedicalGradient)
                             .clickable { onBook() },
@@ -413,10 +420,10 @@ object BespokePremiumSystem {
                     ) {
                         Text("حجز موعد الآن", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                     }
-                    Surface(onClick = onCall, shape = RoundedCornerShape(10.dp), color = pillBg, modifier = Modifier.size(44.dp)) {
+                    Surface(onClick = onCall, shape = RoundedCornerShape(10.dp), color = pillBg, modifier = Modifier.size(48.dp)) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Phone, contentDescription = "اتصال", tint = CyanMedical, modifier = Modifier.size(18.dp)) }
                     }
-                    Surface(onClick = onNav, shape = RoundedCornerShape(10.dp), color = pillBg, modifier = Modifier.size(44.dp)) {
+                    Surface(onClick = onNav, shape = RoundedCornerShape(10.dp), color = pillBg, modifier = Modifier.size(48.dp)) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Directions, contentDescription = "الموقع", tint = ElectricBlue, modifier = Modifier.size(18.dp)) }
                     }
                 }
@@ -464,6 +471,7 @@ object BespokePremiumSystem {
                 }
                 Box(
                     modifier = Modifier
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(JobsGradient)
                         .clickable { onApply() }
@@ -488,6 +496,7 @@ object BespokePremiumSystem {
         onBookmark: () -> Unit,
         onShare: () -> Unit,
         onClick: () -> Unit,
+        isFavorite: Boolean = false,
         themeColors: VisualThemePalette? = null
     ) {
         val surfaceColor = resolveCardSurface(themeColors)
@@ -495,6 +504,7 @@ object BespokePremiumSystem {
         val mutedColor = resolveCardMuted(themeColors)
         val borderColor = resolveCardBorder(themeColors)
         val pillBg = if (themeColors?.isDark == false) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+        val cleanArea = if (area.contains("م")) area else "$area م²"
         Surface(
             onClick = onClick,
             shape = RoundedCornerShape(18.dp),
@@ -504,7 +514,14 @@ object BespokePremiumSystem {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
             Column {
-                AsyncImage(model = imageUrl, contentDescription = title, modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)), contentScale = ContentScale.Crop)
+                SmartAsyncImage(
+                    model = imageUrl,
+                    contentDescription = title,
+                    modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)),
+                    contentScale = ContentScale.Crop,
+                    fallbackPlaceholderColor = surfaceColor,
+                    fallbackEmoji = "🏢"
+                )
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(title, color = titleColor, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
@@ -515,13 +532,20 @@ object BespokePremiumSystem {
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Surface(shape = RoundedCornerShape(6.dp), color = pillBg) {
-                            Text("$rooms غرف • $area م²", color = titleColor, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                            Text("$rooms غرف • $cleanArea", color = titleColor, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Surface(onClick = onBookmark, shape = CircleShape, color = pillBg, modifier = Modifier.size(44.dp)) {
-                                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.BookmarkBorder, contentDescription = "حفظ", tint = titleColor, modifier = Modifier.size(18.dp)) }
+                            Surface(onClick = onBookmark, shape = CircleShape, color = pillBg, modifier = Modifier.size(48.dp)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (isFavorite) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                                        contentDescription = if (isFavorite) "إزالة من المفضلة" else "حفظ",
+                                        tint = if (isFavorite) (themeColors?.accent ?: Color(0xFFF43F5E)) else titleColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
-                            Surface(onClick = onShare, shape = CircleShape, color = pillBg, modifier = Modifier.size(44.dp)) {
+                            Surface(onClick = onShare, shape = CircleShape, color = pillBg, modifier = Modifier.size(48.dp)) {
                                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Share, contentDescription = "مشاركة", tint = titleColor, modifier = Modifier.size(18.dp)) }
                             }
                         }

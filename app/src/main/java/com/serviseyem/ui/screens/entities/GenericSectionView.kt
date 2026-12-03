@@ -45,7 +45,7 @@ fun <T : Any> GenericSectionView(
     onSearchQueryChanged: (String) -> Unit,
     onCategorySelected: (String) -> Unit,
     onCitySelected: (String) -> Unit,
-    onMinRatingSelected: (Float) -> Unit,
+    onMinRatingSelected: ((Float) -> Unit)? = null,
     emptyMessage: String,
     extraHeaderContent: @Composable (() -> Unit)? = null,
     pageSize: Int = 10,
@@ -98,7 +98,7 @@ fun <T : Any> GenericSectionView(
         )
 
         // 🏙️ City Filter
-        Text("🏙️ اختر المدينة:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.LightGray)
+        Text("🏙️ اختر المدينة:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = themeColors.textSecondary)
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth()
@@ -133,26 +133,28 @@ fun <T : Any> GenericSectionView(
             }
         }
 
-        // ⭐ Rating Filter
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("⭐ التقييم الأدنى:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.LightGray)
-            listOf(0.0f, 3.0f, 4.0f, 4.5f).forEach { stars ->
-                FilterChip(
-                    selected = selectedMinRating == stars,
-                    onClick = { 
-                        selectedMinRating = stars 
-                        onMinRatingSelected(stars)
-                    },
-                    label = { Text(if (stars == 0.0f) "الكل" else "⭐ $stars+", fontSize = 10.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = themeColors.accent,
-                        selectedLabelColor = Color.Black
+        // ⭐ Rating Filter (Shown only when handler is supplied)
+        if (onMinRatingSelected != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("⭐ التقييم الأدنى:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = themeColors.textSecondary)
+                listOf(0.0f, 3.0f, 4.0f, 4.5f).forEach { stars ->
+                    FilterChip(
+                        selected = selectedMinRating == stars,
+                        onClick = {
+                            selectedMinRating = stars
+                            onMinRatingSelected(stars)
+                        },
+                        label = { Text(if (stars == 0.0f) "الكل" else "⭐ $stars+", fontSize = 10.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = themeColors.accent,
+                            selectedLabelColor = themeColors.onPrimary
+                        )
                     )
-                )
+                }
             }
         }
 
@@ -180,7 +182,7 @@ fun <T : Any> GenericSectionView(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isSelected) Color.Black else Color.White
+                            color = if (isSelected) themeColors.onPrimary else themeColors.textPrimary
                         )
                     }
                 }
@@ -193,7 +195,7 @@ fun <T : Any> GenericSectionView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("$titleIcon $title:", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
-            Text("${paginatedItems.size} من ${items.size}", fontSize = 11.sp, color = Color.LightGray)
+            Text("${paginatedItems.size} من ${items.size}", fontSize = 11.sp, color = themeColors.textSecondary)
         }
 
         // 📄 Content Area
@@ -208,7 +210,7 @@ fun <T : Any> GenericSectionView(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(6) {
-                        SkeletonCard(height = 140.dp)
+                        SkeletonCard(height = 140.dp, themeColors = themeColors)
                     }
                 }
             } else if (items.isEmpty()) {
@@ -219,7 +221,7 @@ fun <T : Any> GenericSectionView(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("📭", fontSize = 48.sp)
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(emptyMessage, color = Color.LightGray, fontSize = 14.sp, textAlign = TextAlign.Center)
+                        Text(emptyMessage, color = themeColors.textSecondary, fontSize = 14.sp, textAlign = TextAlign.Center)
                     }
                 }
             } else {
@@ -240,7 +242,7 @@ fun <T : Any> GenericSectionView(
                                 onClick = { visibleItemCount += pageSize },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 48.dp)
                                     .padding(vertical = 8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent.copy(alpha = 0.2f)),
                                 border = BorderStroke(1.dp, themeColors.accent),
@@ -295,7 +297,7 @@ fun <T : Any> UnifiedEntitySectionView(
         onSearchQueryChanged = onSearchQueryChanged,
         onCategorySelected = onCategorySelected,
         onCitySelected = onCitySelected,
-        onMinRatingSelected = { /* تنفيذ التصفية حسب التقييم */ },
+        onMinRatingSelected = null,
         emptyMessage = emptyMessage,
         extraHeaderContent = {
             if (onAddClick != null) {
@@ -303,9 +305,9 @@ fun <T : Any> UnifiedEntitySectionView(
                     onClick = onAddClick,
                     colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
-                    Text("➕ إضافة جديد", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center)
+                    Text("➕ إضافة جديد", color = themeColors.onPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center)
                 }
             }
         },

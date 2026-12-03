@@ -692,7 +692,7 @@ fun ServicesBrowserLayout(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                 }
-                com.serviseyem.ui.components.BespokePremiumSystem.JoinAsProviderBanner {
+                com.serviseyem.ui.components.BespokePremiumSystem.JoinAsProviderBanner(themeColors = themeColors) {
                     viewModel.navigateTo(AppScreens.REGISTER_FORM)
                 }
             }
