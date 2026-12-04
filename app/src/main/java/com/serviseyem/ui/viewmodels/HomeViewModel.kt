@@ -259,7 +259,7 @@ open class HomeViewModel @Inject constructor(
             }
             com.serviseyem.MyApplication.logFirebaseEvent("select_category", bundle)
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("HomeViewModel", "Home operation error: ${e.message}", e)
         }
     }
 
@@ -273,7 +273,7 @@ open class HomeViewModel @Inject constructor(
             }
             com.serviseyem.MyApplication.logFirebaseEvent("search_query", bundle)
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("HomeViewModel", "Home operation error: ${e.message}", e)
         }
     }
 
@@ -407,7 +407,7 @@ open class HomeViewModel @Inject constructor(
         try {
             navigateToMapCallback?.invoke()
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("HomeViewModel", "Home operation error: ${e.message}", e)
             triggerToast("📍 جاري الانتقال لخريطة التطبيق...")
         }
     }

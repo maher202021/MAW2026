@@ -245,7 +245,7 @@ fun MapBottomSheet(
                                 }
                                 context.startActivity(Intent.createChooser(intent, "مشاركة الموقع والبيانات"))
                             } catch (e: Exception) {
-                                e.printStackTrace()
+                                android.util.Log.w("MapBottomSheet", "Map action error: ${e.message}", e)
                             }
                         },
                         modifier = Modifier.size(48.dp).testTag("share_location_btn")
@@ -339,7 +339,7 @@ fun MapBottomSheet(
                                     val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
-                                    e.printStackTrace()
+                                    android.util.Log.w("MapBottomSheet", "Map action error: ${e.message}", e)
                                 }
                             },
                             shape = RoundedCornerShape(10.dp),

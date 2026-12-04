@@ -238,7 +238,7 @@ object LocaleManager {
                 db.collection("registered_users").document(decId).update("preferredLanguage", cleanCode)
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("AppLocalization", "Localization error: ${e.message}", e)
         }
     }
 
@@ -264,7 +264,7 @@ object LocaleManager {
             translationsListener = db.collection("settings").document("app_translations")
                 .addSnapshotListener { snapshot, error ->
                     if (error != null) {
-                        error.printStackTrace()
+                        android.util.Log.w("AppLocalization", "Localization listener error: ${error.message}", error)
                         return@addSnapshotListener
                     }
                     if (snapshot != null && snapshot.exists()) {
@@ -279,7 +279,7 @@ object LocaleManager {
                     }
                 }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("AppLocalization", "Localization error: ${e.message}", e)
         }
     }
 

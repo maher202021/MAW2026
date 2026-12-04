@@ -214,7 +214,7 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
                         Toast.makeText(context, "📸 تم تحميل صورة البنر الإعلاني من المعرض بنجاح!", Toast.LENGTH_SHORT).show()
                     }
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { android.util.Log.w("OwnerBackdoorPanel", "Banner load failed: ${e.message}", e) }
         }
     }
 
@@ -229,7 +229,7 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
                     aboutCoverType = "IMAGE"
                     Toast.makeText(context, "📸 تم تحميل صورة الغلاف من المعرض بنجاح!", Toast.LENGTH_SHORT).show()
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { android.util.Log.w("OwnerBackdoorPanel", "Cover load failed: ${e.message}", e) }
         }
     }
 
@@ -253,16 +253,18 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
             }
         }
 
-        // 🛡️ زر استعراض سجل تشخيص أخطاء Firestore و API للمالك
-        Button(
-            onClick = { showLogsDialog = true },
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(Icons.Default.Info, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("🔍 سجل تشخيص أخطاء السحابة والـ API (Logs)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        if (com.serviseyem.BuildConfig.DEBUG) {
+            // 🛡️ زر استعراض سجل تشخيص أخطاء Firestore و API للمالك (لبيئة التطوير فقط)
+            Button(
+                onClick = { showLogsDialog = true },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Info, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("🔍 سجل تشخيص أخطاء السحابة والـ API (Logs)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
         }
 
         OutlinedTextField(
@@ -1408,43 +1410,45 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
             )
         }
 
-        Button(
-            onClick = {
-                showRegistrationTestScreen = true
-            },
-            colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(
-                imageVector = Icons.Default.PlayArrow,
-                contentDescription = "تشغيل اختبار التسجيل",
-                tint = Color.Black,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("🧪 تشغيل اختبار التسجيل الشامل للأقسام 8", color = Color.Black, fontWeight = FontWeight.Bold)
+        if (com.serviseyem.BuildConfig.DEBUG) {
+            Button(
+                onClick = {
+                    showRegistrationTestScreen = true
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = "تشغيل اختبار التسجيل",
+                    tint = Color.Black,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("🧪 تشغيل اختبار التسجيل الشامل للأقسام 8", color = Color.Black, fontWeight = FontWeight.Bold)
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Button(
+                onClick = {
+                    showAssistantTestScreen = true
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF06B6D4)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = "اختبار المساعد الذكي",
+                    tint = Color.Black,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("🤖 اختبار المساعد الذكي", color = Color.Black, fontWeight = FontWeight.Bold)
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
         }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Button(
-            onClick = {
-                showAssistantTestScreen = true
-            },
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF06B6D4)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(
-                imageVector = Icons.Default.PlayArrow,
-                contentDescription = "اختبار المساعد الذكي",
-                tint = Color.Black,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("🤖 اختبار المساعد الذكي", color = Color.Black, fontWeight = FontWeight.Bold)
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
 
         Button(
             onClick = {
@@ -1463,27 +1467,29 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
             Text("🧹 حذف الفنيين والرسائل والإشعارات الوهمية", color = Color.White, fontWeight = FontWeight.Bold)
         }
 
-        if (showLogsDialog) {
-            com.serviseyem.utils.ErrorLogsViewerDialog(
-                themeColors = themeColors,
-                onDismiss = { showLogsDialog = false }
-            )
-        }
+        if (com.serviseyem.BuildConfig.DEBUG) {
+            if (showLogsDialog) {
+                com.serviseyem.utils.ErrorLogsViewerDialog(
+                    themeColors = themeColors,
+                    onDismiss = { showLogsDialog = false }
+                )
+            }
 
-        if (showRegistrationTestScreen) {
-            RegistrationTestScreen(
-                viewModel = viewModel,
-                themeColors = themeColors,
-                onDismiss = { showRegistrationTestScreen = false }
-            )
-        }
+            if (showRegistrationTestScreen) {
+                RegistrationTestScreen(
+                    viewModel = viewModel,
+                    themeColors = themeColors,
+                    onDismiss = { showRegistrationTestScreen = false }
+                )
+            }
 
-        if (showAssistantTestScreen) {
-            AssistantTestScreen(
-                viewModel = viewModel,
-                themeColors = themeColors,
-                onDismiss = { showAssistantTestScreen = false }
-            )
+            if (showAssistantTestScreen) {
+                AssistantTestScreen(
+                    viewModel = viewModel,
+                    themeColors = themeColors,
+                    onDismiss = { showAssistantTestScreen = false }
+                )
+            }
         }
 
         if (showThemeManagerDialog) {

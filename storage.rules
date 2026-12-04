@@ -34,7 +34,8 @@ service firebase.storage {
     function isAdmin() {
       return isAuthenticated() && (
         request.auth.token.admin == true ||
-        request.auth.token.role in ['admin', 'owner', 'super_admin']
+        request.auth.token.role in ['admin', 'owner', 'super_admin', 'ADMIN', 'OWNER', 'SUPER_ADMIN', 'MAIN_ADMIN'] ||
+        request.auth.token.email in ['mah73646@gmail.com', 'meh777644@gmail.com']
       );
     }
 
@@ -95,26 +96,22 @@ service firebase.storage {
     }
 
     // 2. وسائط المحادثات والشات (/chat/{channelId}/{allPaths=**} و /chats/{channelId}/{allPaths=**})
-    match /chat/{channelId}/{allPaths=**} {
-      allow read: if true;
-      allow write: if isAuthenticated() && (
-                      (isValidMediaSize() &&
-                       (request.resource.contentType.matches('image/.*') ||
-                        request.resource.contentType.matches('audio/.*') ||
-                        request.resource.contentType.matches('application/.*'))) ||
-                      (isValidVideoSize() && isAllowedVideoType())
-                    );
+    match /chat/{channelId}/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() &&
+                      isSafeFileName(fileName) && (
+                        (isValidMediaSize() && (isAllowedImageType() || isAllowedAudioType() || isAllowedDocType())) ||
+                        (isValidVideoSize() && isAllowedVideoType())
+                      );
     }
 
-    match /chats/{channelId}/{allPaths=**} {
-      allow read: if true;
-      allow write: if isAuthenticated() && (
-                      (isValidMediaSize() &&
-                       (request.resource.contentType.matches('image/.*') ||
-                        request.resource.contentType.matches('audio/.*') ||
-                        request.resource.contentType.matches('application/.*'))) ||
-                      (isValidVideoSize() && isAllowedVideoType())
-                    );
+    match /chats/{channelId}/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() &&
+                      isSafeFileName(fileName) && (
+                        (isValidMediaSize() && (isAllowedImageType() || isAllowedAudioType() || isAllowedDocType())) ||
+                        (isValidVideoSize() && isAllowedVideoType())
+                      );
     }
 
     // 3. وسائط مزودي الخدمات والفنيين (/providers/{providerId}/{allPaths=**})
@@ -159,6 +156,15 @@ service firebase.storage {
     match /categories/{fileName} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    // 7b. إشعارات السداد والتحويلات المالية (/payments/{bookingId}/{fileName})
+    match /payments/{bookingId}/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() &&
+                      isValidMediaSize() &&
+                      isSafeFileName(fileName) &&
+                      (isAllowedImageType() || isAllowedDocType());
     }
 
     // 8. الحظر الافتراضي لأي مسار آخر غير مصرح به (Deny by default)

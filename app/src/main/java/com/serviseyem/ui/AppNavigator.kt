@@ -1,5 +1,6 @@
 package com.serviseyem.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.ActivityResultLauncher
 import com.serviseyem.ui.*
 import androidx.compose.foundation.layout.*
@@ -64,6 +65,10 @@ fun AppNavigator(
     if (settingsState.isMaintenanceActive && adminRole == "GUEST") {
         MaintenanceSplashView(settingsState = settingsState, themeColors = themeColors, viewModel = viewModel)
         return
+    }
+
+    BackHandler(enabled = currentScreen != AppScreens.USER_BROWSE && currentScreen != AppScreens.HOME) {
+        viewModel.goBack()
     }
 
     Scaffold(

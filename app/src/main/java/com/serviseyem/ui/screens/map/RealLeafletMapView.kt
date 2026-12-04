@@ -139,14 +139,17 @@ fun RealLeafletMapView(
     // تنظيف الموارد لمنع تسريب الذاكرة أو تجمد العرض
     DisposableEffect(Unit) {
         onDispose {
+            viewportQueryJob?.cancel()
+            viewportQueryJob = null
             try {
                 webViewRef?.apply {
                     stopLoading()
+                    removeJavascriptInterface("AndroidBridge")
                     loadUrl("about:blank")
                     removeAllViews()
                     destroy()
                 }
-            } catch (e: Exception) {}
+            } catch (_: Exception) {}
             webViewRef = null
         }
     }
@@ -445,6 +448,10 @@ fun RealLeafletMapView(
                             useWideViewPort = true
                             allowFileAccess = true
                             allowContentAccess = false
+                            @Suppress("DEPRECATION")
+                            allowFileAccessFromFileURLs = false
+                            @Suppress("DEPRECATION")
+                            allowUniversalAccessFromFileURLs = false
                             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                         }
 

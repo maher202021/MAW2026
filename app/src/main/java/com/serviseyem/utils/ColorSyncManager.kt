@@ -23,7 +23,7 @@ object ColorSyncManager {
         return try {
             deserializeColorScheme(jsonStr)
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("ColorSyncManager", "Color sync error: ${e.message}", e)
             ColorSchemeEntity()
         }
     }
@@ -39,7 +39,7 @@ object ColorSyncManager {
         return try {
             deserializePersonalColors(jsonStr)
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("ColorSyncManager", "Color sync error: ${e.message}", e)
             UserColorsEntity()
         }
     }
@@ -73,7 +73,7 @@ object ColorSyncManager {
             }
             list
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("ColorSyncManager", "Color sync error: ${e.message}", e)
             emptyList()
         }
     }
@@ -102,7 +102,7 @@ object ColorSyncManager {
             }
             sp.edit().putString(KEY_SYNC_LOGS, arr.toString()).apply()
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("ColorSyncManager", "Color sync error: ${e.message}", e)
         }
     }
 

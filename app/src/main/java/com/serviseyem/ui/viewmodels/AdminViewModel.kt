@@ -428,7 +428,7 @@ class AdminViewModel @Inject constructor(
                 _adminRole.value = "GUEST"
                 _supervisorPermissions.value = emptyList()
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("AdminViewModel", "Admin operation error: ${e.message}", e)
             }
         }
     }
@@ -3564,7 +3564,7 @@ fun exportJobApplicantsCsv(context: android.content.Context) {
         try {
             db.collection("admin_audit_logs").document(entry.id).set(entry)
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("AdminViewModel", "Admin operation error: ${e.message}", e)
         }
     }
 
@@ -3592,7 +3592,7 @@ fun exportJobApplicantsCsv(context: android.content.Context) {
             com.serviseyem.utils.FullSyncManager(context).clearLocalCache()
             mainViewModel.triggerNotification("🧹 تم مسح الذاكرة المؤقتة بنجاح")
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("AdminViewModel", "Admin operation error: ${e.message}", e)
         }
     }
 
@@ -3809,7 +3809,7 @@ fun exportJobApplicantsCsv(context: android.content.Context) {
                         }
                         _passwordRecoveryRequests.value = requests
                     } catch (e: Throwable) {
-                        e.printStackTrace()
+                        android.util.Log.w("AdminViewModel", "Admin operation error: ${e.message}", e)
                     }
                 }
             }

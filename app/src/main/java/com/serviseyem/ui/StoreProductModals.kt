@@ -331,7 +331,7 @@ fun QuickAddProductDialog(
                     android.widget.Toast.makeText(context, "📷 تم اختيار ضغط صورة المنتج بنجاح!", android.widget.Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("StoreProductModals", "Image upload/save error: ${e.message}", e)
             }
         }
     }

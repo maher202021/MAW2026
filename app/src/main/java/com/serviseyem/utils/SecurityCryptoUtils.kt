@@ -83,7 +83,7 @@ object SecurityCryptoUtils {
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(KEY_SIZE_BITS)
-            .setRandomizedEncryptionRequired(false)
+            .setRandomizedEncryptionRequired(true)
             .build()
         keyGenerator.init(keyGenParameterSpec)
         return keyGenerator.generateKey()
@@ -192,17 +192,20 @@ object SecurityCryptoUtils {
         return try {
             val key = getSecretKey()
             val cipher = Cipher.getInstance(CIPHER_TRANSFORMATION)
-            val iv = ByteArray(GCM_IV_LENGTH)
-            secureRandom.nextBytes(iv)
-            val gcmSpec = GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv)
-            cipher.init(Cipher.ENCRYPT_MODE, key, gcmSpec)
-            val encryptedBytes = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
+            val (iv, encryptedBytes) = if (key is SecretKeySpec) {
+                val generatedIv = ByteArray(GCM_IV_LENGTH).also { secureRandom.nextBytes(it) }
+                cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, generatedIv))
+                generatedIv to cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
+            } else {
+                cipher.init(Cipher.ENCRYPT_MODE, key)
+                cipher.iv to cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
+            }
             val combined = iv + encryptedBytes
             "gcm:" + base64Encode(combined)
         } catch (e: Throwable) {
             try {
                 FirebaseCrashlytics.getInstance().recordException(e)
-            } catch (ignored: Throwable) {}
+            } catch (_: Throwable) {}
             encryptCrossDevice(plainText)
         }
     }

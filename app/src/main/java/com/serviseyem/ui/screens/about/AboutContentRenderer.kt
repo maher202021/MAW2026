@@ -476,31 +476,30 @@ fun AboutContentRenderer(
             }
         }
 
-        // 6. App Download & Update Button
-        Button(
-            onClick = {
-                val url = settingsState.appDownloadUrl.ifBlank { "https://example.com/download" }
-                openUrl(url)
-            },
-            colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Share,
-                contentDescription = null,
-                tint = Color.Black,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "📥 تحميل وتحديث التطبيق المباشر (APK)",
-                color = Color.Black,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
+        // 6. App Download & Update Button (shown only when an official download URL is configured)
+        if (settingsState.appDownloadUrl.isNotBlank()) {
+            Button(
+                onClick = { openUrl(settingsState.appDownloadUrl) },
+                colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Share,
+                    contentDescription = null,
+                    tint = themeColors.onPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "📥 تحميل وتحديث التطبيق المباشر (APK)",
+                    color = themeColors.onPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+            }
         }
 
         Text(

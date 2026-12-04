@@ -49,7 +49,7 @@ class RegistrationHelper(
                 FirebaseStorageUploader.resolveBase64ToStorageUrl(input, storagePath, maxDimension = 800, maxSizeBytes = maxSizeBytes)
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("RegistrationHelper", "Registration error: ${e.message}", e)
             ""
         }
     }
@@ -161,7 +161,7 @@ class RegistrationHelper(
                     return@launch
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("RegistrationHelper", "Registration error: ${e.message}", e)
             }
 
             try {
@@ -392,7 +392,7 @@ class RegistrationHelper(
                 onResult(true, okMsg)
                 onNavigateToScreen("JOIN_REQUEST_STATUS")
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("RegistrationHelper", "Registration error: ${e.message}", e)
                 com.serviseyem.utils.AppErrorLogManager.logFirestoreError("RegistrationHelper", "Error in submitJoinForm", e)
                 val errMsg = "حدث خطأ أثناء إرسال الطلب: ${e.localizedMessage ?: "يرجى المحاولة مجدداً"}"
                 triggerNotification("❌ $errMsg")

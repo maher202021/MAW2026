@@ -181,7 +181,7 @@ object ValhallaDownloadManager {
             stagingArchive.delete()
             throw e
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("ValhallaDownload", "Routing pack download error: ${e.message}", e)
             tempZipFile.delete()
             stagingArchive.delete()
             if (!targetArchive.exists() || targetArchive.length() < MIN_VALID_SIZE_BYTES) {

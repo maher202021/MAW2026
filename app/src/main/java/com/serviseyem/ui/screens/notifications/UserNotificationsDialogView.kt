@@ -120,11 +120,11 @@ fun UserNotificationsContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "رجوع إلى الشاشة الرئيسية",
-                            tint = Color.White
+                            tint = themeColors.textPrimary
                         )
                     }
                     Column {
@@ -134,21 +134,21 @@ fun UserNotificationsContent(
                                 "مركز الإشعارات والتنبيهات",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
+                                color = themeColors.textPrimary
                             )
                         }
                         if (unreadCount > 0) {
                             Text(
                                 "$unreadCount إشعار غير مقروء",
                                 fontSize = 11.sp,
-                                color = Color(0xFF10B981),
+                                color = themeColors.accent,
                                 fontWeight = FontWeight.Bold
                             )
                         } else {
                             Text(
                                 "جميع الإشعارات مقروءة ومحدثة",
                                 fontSize = 10.5.sp,
-                                color = Color.LightGray
+                                color = themeColors.textSecondary
                             )
                         }
                     }
@@ -165,12 +165,14 @@ fun UserNotificationsContent(
                                 }
                             },
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = themeColors.accent.copy(alpha = 0.15f),
+                                containerColor = themeColors.accent.copy(alpha = 0.18f),
                                 contentColor = themeColors.accent
                             ),
                             shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.testTag("mark_all_read_btn")
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("mark_all_read_btn")
                         ) {
                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
@@ -182,7 +184,9 @@ fun UserNotificationsContent(
                     if (validAndFilteredNotifs.isNotEmpty()) {
                         IconButton(
                             onClick = { showClearAllConfirmDialog = true },
-                            modifier = Modifier.testTag("clear_all_notifs_btn")
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("clear_all_notifs_btn")
                         ) {
                             Icon(
                                 Icons.Default.Clear,
@@ -194,7 +198,7 @@ fun UserNotificationsContent(
                 }
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+            HorizontalDivider(color = themeColors.border.copy(alpha = 0.45f))
 
             // Tabs & Category Filter Chips
             val tabCounts = remember(validAndFilteredNotifs.size, unreadCount) {
@@ -342,18 +346,18 @@ fun UserNotificationsContent(
                         "تفاصيل الحجز #${booking.bookingNumber.ifEmpty { booking.id.take(8) }}",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = themeColors.textPrimary
                     )
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val formattedPrice = if (booking.totalAmount > 0) "${java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(booking.totalAmount)} ريال يمني" else "غير محدد"
-                    Text("الخدمة: ${booking.serviceType.ifBlank { booking.category }}", color = Color.LightGray, fontSize = 13.sp)
-                    Text("العميل: ${booking.customerName.ifBlank { booking.clientName }} (${booking.clientPhone.ifBlank { booking.customerPhone }})", color = Color.LightGray, fontSize = 13.sp)
-                    Text("الفني / المزود: ${booking.providerName}", color = Color.LightGray, fontSize = 13.sp)
-                    Text("الموعد: ${booking.date.ifBlank { booking.dateString }} | ${booking.time.ifBlank { booking.timeString }}", color = Color(0xFF38BDF8), fontSize = 13.sp)
-                    Text("سعر الخدمة: $formattedPrice", color = Color(0xFF10B981), fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                    Text("الخدمة: ${booking.serviceType.ifBlank { booking.category }}", color = themeColors.textSecondary, fontSize = 13.sp)
+                    Text("العميل: ${booking.customerName.ifBlank { booking.clientName }} (${booking.clientPhone.ifBlank { booking.customerPhone }})", color = themeColors.textSecondary, fontSize = 13.sp)
+                    Text("الفني / المزود: ${booking.providerName}", color = themeColors.textSecondary, fontSize = 13.sp)
+                    Text("الموعد: ${booking.date.ifBlank { booking.dateString }} | ${booking.time.ifBlank { booking.timeString }}", color = themeColors.primary, fontSize = 13.sp)
+                    Text("سعر الخدمة: $formattedPrice", color = themeColors.accent, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                     Text("حالة الحجز: ${booking.status}", color = Color(0xFFF59E0B), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 }
             },
@@ -365,15 +369,15 @@ fun UserNotificationsContent(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent)
                 ) {
-                    Text("الانتقال لجدول الحجوزات 🚀", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("الانتقال لجدول الحجوزات 🚀", color = themeColors.onPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { selectedBookingForDetails = null }) {
-                    Text("إغلاق", color = Color.White)
+                    Text("إغلاق", color = themeColors.textPrimary)
                 }
             },
-            containerColor = Color(0xFF1E293B)
+            containerColor = themeColors.surface
         )
     }
 
@@ -382,13 +386,13 @@ fun UserNotificationsContent(
         AlertDialog(
             onDismissRequest = { selectedGenericNotifForDetails = null },
             title = {
-                Text(notif.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(notif.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(notif.message, color = Color.LightGray, fontSize = 13.5.sp, lineHeight = 20.sp)
+                    Text(notif.message, color = themeColors.textSecondary, fontSize = 13.5.sp, lineHeight = 20.sp)
                     Spacer(Modifier.height(4.dp))
-                    Text("🕒 ${com.serviseyem.utils.NotificationDateFormatter.format(notif.timestamp)}", color = Color(0xFF64748B), fontSize = 11.sp)
+                    Text("🕒 ${com.serviseyem.utils.NotificationDateFormatter.format(notif.timestamp)}", color = themeColors.textSecondary, fontSize = 11.sp)
                 }
             },
             confirmButton = {
@@ -396,10 +400,10 @@ fun UserNotificationsContent(
                     onClick = { selectedGenericNotifForDetails = null },
                     colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent)
                 ) {
-                    Text("حسناً", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("حسناً", color = themeColors.onPrimary, fontWeight = FontWeight.Bold)
                 }
             },
-            containerColor = Color(0xFF1E293B)
+            containerColor = themeColors.surface
         )
     }
 }
@@ -418,7 +422,8 @@ fun UserNotificationsBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF0F172A).copy(alpha = 0.95f),
+        containerColor = themeColors.surface.copy(alpha = 0.98f),
+        contentColor = themeColors.textPrimary,
         dragHandle = {
             BottomSheetDefaults.DragHandle(color = themeColors.accent.copy(alpha = 0.6f))
         },

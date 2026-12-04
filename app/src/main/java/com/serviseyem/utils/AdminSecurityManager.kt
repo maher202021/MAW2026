@@ -4,6 +4,7 @@ import com.serviseyem.data.AdminSettingsEntity
 import com.serviseyem.data.SupervisorEntity
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 import com.serviseyem.data.models.AdminRole
 
 object AdminSecurityManager {
@@ -59,8 +60,10 @@ object AdminSecurityManager {
         try {
             val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
             val user: com.google.firebase.auth.FirebaseUser? = try {
-                val authResult = auth.signInWithEmailAndPassword(effectiveEmail, trimmedPass).await()
-                authResult.user
+                val authResult = withTimeoutOrNull(3500L) {
+                    auth.signInWithEmailAndPassword(effectiveEmail, trimmedPass).await()
+                }
+                authResult?.user
             } catch (e: Exception) {
                 android.util.Log.w("AdminSecurityManager", "Sign-in failed: ${e.message}")
                 null
@@ -71,45 +74,45 @@ object AdminSecurityManager {
 
                 // 1. Check users/{user.uid}
                 var role = try {
-                    val doc = db.collection("users").document(user.uid).get().await()
-                    doc.getString("role")?.uppercase()?.trim()
+                    val doc = withTimeoutOrNull(2000L) { db.collection("users").document(user.uid).get().await() }
+                    doc?.getString("role")?.uppercase()?.trim()
                 } catch (_: Exception) { null }
 
                 // 2. Check admin_users/{user.uid}
                 if (role.isNullOrBlank()) {
                     role = try {
-                        val doc = db.collection("admin_users").document(user.uid).get().await()
-                        doc.getString("role")?.uppercase()?.trim()
+                        val doc = withTimeoutOrNull(2000L) { db.collection("admin_users").document(user.uid).get().await() }
+                        doc?.getString("role")?.uppercase()?.trim()
                     } catch (_: Exception) { null }
                 }
 
                 // 3. Check admins/{user.uid}
                 if (role.isNullOrBlank()) {
                     role = try {
-                        val doc = db.collection("admins").document(user.uid).get().await()
-                        doc.getString("role")?.uppercase()?.trim()
+                        val doc = withTimeoutOrNull(2000L) { db.collection("admins").document(user.uid).get().await() }
+                        doc?.getString("role")?.uppercase()?.trim()
                     } catch (_: Exception) { null }
                 }
 
                 // 4. Check users by email query
                 if (role.isNullOrBlank()) {
                     role = try {
-                        val q = db.collection("users").whereEqualTo("email", effectiveEmail).limit(1).get().await()
-                        if (!q.isEmpty) q.documents[0].getString("role")?.uppercase()?.trim() else null
+                        val q = withTimeoutOrNull(2000L) { db.collection("users").whereEqualTo("email", effectiveEmail).limit(1).get().await() }
+                        if (q != null && !q.isEmpty) q.documents[0].getString("role")?.uppercase()?.trim() else null
                     } catch (_: Exception) { null }
                 }
 
                 // 5. Check admin_users by email query
                 if (role.isNullOrBlank()) {
                     role = try {
-                        val q = db.collection("admin_users").whereEqualTo("email", effectiveEmail).limit(1).get().await()
-                        if (!q.isEmpty) q.documents[0].getString("role")?.uppercase()?.trim() else null
+                        val q = withTimeoutOrNull(2000L) { db.collection("admin_users").whereEqualTo("email", effectiveEmail).limit(1).get().await() }
+                        if (q != null && !q.isEmpty) q.documents[0].getString("role")?.uppercase()?.trim() else null
                     } catch (_: Exception) { null }
                 }
 
                 // 6. Check Custom Claims
                 if (role.isNullOrBlank()) {
-                    val tokenResult = try { user.getIdToken(true).await() } catch (_: Exception) { null }
+                    val tokenResult = try { withTimeoutOrNull(2000L) { user.getIdToken(true).await() } } catch (_: Exception) { null }
                     role = resolveRoleFromFirebaseClaims(tokenResult?.claims)
                 }
 
@@ -151,12 +154,16 @@ object AdminSecurityManager {
         try {
             val db = try { FirebaseFirestore.getInstance() } catch (_: Exception) { null }
             val secretSnap = try {
-                db?.collection("admin_secrets")?.document("credentials")?.get()?.await()
+                withTimeoutOrNull(2000L) {
+                    db?.collection("admin_secrets")?.document("credentials")?.get()?.await()
+                }
             } catch (_: Exception) {
                 null
             }
             val mainSnap = try {
-                db?.collection("settings")?.document("main_settings")?.get()?.await()
+                withTimeoutOrNull(2000L) {
+                    db?.collection("settings")?.document("main_settings")?.get()?.await()
+                }
             } catch (_: Exception) {
                 null
             }
@@ -209,7 +216,9 @@ object AdminSecurityManager {
                         val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
                         if (auth.currentUser == null && effectiveEmail.contains("@")) {
                             try {
-                                auth.createUserWithEmailAndPassword(effectiveEmail, trimmedPass).await()
+                                withTimeoutOrNull(2500L) {
+                                    auth.createUserWithEmailAndPassword(effectiveEmail, trimmedPass).await()
+                                }
                             } catch (_: Exception) {}
                         }
                     } catch (_: Exception) {}
@@ -241,15 +250,17 @@ object AdminSecurityManager {
         try {
             if (trimmedUser.contains("@")) {
                 val functions = com.google.firebase.functions.FirebaseFunctions.getInstance()
-                val result = functions.getHttpsCallable("verifyAdminLogin")
-                    .call(mapOf("email" to trimmedUser, "password" to trimmedPass))
-                    .await()
-                val data = result.data as? Map<*, *>
+                val result = withTimeoutOrNull(3000L) {
+                    functions.getHttpsCallable("verifyAdminLogin")
+                        .call(mapOf("email" to trimmedUser, "password" to trimmedPass))
+                        .await()
+                }
+                val data = result?.data as? Map<*, *>
                 if (data != null && data["success"] == true) {
                     val isSuperAdmin = data["isSuperAdmin"] == true
                     val isAdminData = data["isAdmin"] == true || (data["role"] as? String)?.equals("ADMIN", ignoreCase = true) == true
                     val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
-                    val token = try { user?.getIdToken(false)?.await() } catch (_: Exception) { null }
+                    val token = try { withTimeoutOrNull(2000L) { user?.getIdToken(false)?.await() } } catch (_: Exception) { null }
                     val resolvedClaimRole = resolveRoleFromFirebaseClaims(token?.claims)
                     return when {
                         isSuperAdmin || resolvedClaimRole == "OWNER" -> "OWNER"
@@ -266,19 +277,19 @@ object AdminSecurityManager {
 
         // 6.أ: فحص المشرفين عبر المعرف المباشر أو الاسم أو البريد
         try {
-            var supDoc = db.collection("supervisors").document(trimmedUser).get().await()
-            if (!supDoc.exists()) {
-                val byEmail = db.collection("supervisors").whereEqualTo("email", trimmedUser).limit(1).get().await()
-                if (!byEmail.isEmpty) {
+            var supDoc = withTimeoutOrNull(1800L) { db.collection("supervisors").document(trimmedUser).get().await() }
+            if (supDoc == null || !supDoc.exists()) {
+                val byEmail = withTimeoutOrNull(1800L) { db.collection("supervisors").whereEqualTo("email", trimmedUser).limit(1).get().await() }
+                if (byEmail != null && !byEmail.isEmpty) {
                     supDoc = byEmail.documents[0]
                 } else {
-                    val byName = db.collection("supervisors").whereEqualTo("name", trimmedUser).limit(1).get().await()
-                    if (!byName.isEmpty) {
+                    val byName = withTimeoutOrNull(1800L) { db.collection("supervisors").whereEqualTo("name", trimmedUser).limit(1).get().await() }
+                    if (byName != null && !byName.isEmpty) {
                         supDoc = byName.documents[0]
                     }
                 }
             }
-            if (supDoc.exists()) {
+            if (supDoc != null && supDoc.exists()) {
                 val storedPass = supDoc.getString("passcodeHash")?.takeIf { it.isNotBlank() }
                     ?: supDoc.getString("passcode")
                     ?: ""
@@ -296,11 +307,11 @@ object AdminSecurityManager {
 
         // 6.ب: فحص جدول admin_users
         try {
-            var adminQuery = db.collection("admin_users").whereEqualTo("email", trimmedUser).limit(1).get().await()
-            if (adminQuery.isEmpty) {
-                adminQuery = db.collection("admin_users").whereEqualTo("username", trimmedUser).limit(1).get().await()
+            var adminQuery = withTimeoutOrNull(1800L) { db.collection("admin_users").whereEqualTo("email", trimmedUser).limit(1).get().await() }
+            if (adminQuery == null || adminQuery.isEmpty) {
+                adminQuery = withTimeoutOrNull(1800L) { db.collection("admin_users").whereEqualTo("username", trimmedUser).limit(1).get().await() }
             }
-            if (!adminQuery.isEmpty) {
+            if (adminQuery != null && !adminQuery.isEmpty) {
                 val doc = adminQuery.documents[0]
                 val storedPass = doc.getString("passwordHash") ?: doc.getString("password") ?: doc.getString("passcode") ?: ""
                 val role = (doc.getString("role") ?: "ADMIN").uppercase().trim()
@@ -313,11 +324,11 @@ object AdminSecurityManager {
 
         // 6.ج: فحص جدول admins
         try {
-            var adminsQuery = db.collection("admins").whereEqualTo("email", trimmedUser).limit(1).get().await()
-            if (adminsQuery.isEmpty) {
-                adminsQuery = db.collection("admins").whereEqualTo("username", trimmedUser).limit(1).get().await()
+            var adminsQuery = withTimeoutOrNull(1800L) { db.collection("admins").whereEqualTo("email", trimmedUser).limit(1).get().await() }
+            if (adminsQuery == null || adminsQuery.isEmpty) {
+                adminsQuery = withTimeoutOrNull(1800L) { db.collection("admins").whereEqualTo("username", trimmedUser).limit(1).get().await() }
             }
-            if (!adminsQuery.isEmpty) {
+            if (adminsQuery != null && !adminsQuery.isEmpty) {
                 val doc = adminsQuery.documents[0]
                 val storedPass = doc.getString("passwordHash") ?: doc.getString("password") ?: doc.getString("passcode") ?: ""
                 val role = (doc.getString("role") ?: "ADMIN").uppercase().trim()

@@ -120,7 +120,7 @@ class AiAssistantEngine(private val context: Context) {
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("AiAssistantEngine", "Assistant processing failed: ${e.message}", e)
         }
     }
 

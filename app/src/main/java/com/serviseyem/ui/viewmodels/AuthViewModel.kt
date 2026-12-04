@@ -219,7 +219,7 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
                                     _currentSupervisorPermissions.value = perms
                                 }
                             } catch (e: Exception) {
-                                e.printStackTrace()
+                                android.util.Log.w("AuthViewModel", "Auth operation error: ${e.message}", e)
                             }
                         }
                     } else {
@@ -241,7 +241,7 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
                     }
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("AuthViewModel", "Auth operation error: ${e.message}", e)
             }
 
             autoSyncProviderCredentials(appCtx, savedJoinPhone, savedId, sp)
@@ -882,7 +882,7 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
                     }
                 }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("AuthViewModel", "Auth operation error: ${e.message}", e)
             null
         }
     }

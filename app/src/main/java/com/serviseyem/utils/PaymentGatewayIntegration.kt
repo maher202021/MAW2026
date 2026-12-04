@@ -244,36 +244,89 @@ class PaymentGatewayIntegration(private val context: Context? = null) {
             }
 
             val isSystemEnabled = isPaymentEnabledFromBuild && (settings?.isPaymentEnabled ?: true)
+            if (!isSystemEnabled) {
+                return Result.failure(IllegalStateException("نظام المدفوعات معطل حالياً من قبل الإدارة."))
+            }
+
+            val cleanMethod = payment.method.trim().uppercase(java.util.Locale.ROOT)
             val gateways = getGateways(context)
-            val matchedGateway = gateways.find { it.id.equals(payment.method.trim(), ignoreCase = true) }
+            val matchedGateway = gateways.find { it.id.equals(cleanMethod, ignoreCase = true) }
 
-            if (matchedGateway != null && matchedGateway.isEnabled && matchedGateway.apiKey.isNotBlank() && isSystemEnabled) {
-                val decConfig = getDecryptedConfig(matchedGateway)
-                val realTxId = "TXN-GATEWAY-${UUID.randomUUID().toString().take(12).uppercase()}"
-                activeTransactions[realTxId] = payment.copy(id = realTxId)
-
-                val result = PaymentResult(
-                    success = true,
-                    transactionId = realTxId,
-                    message = "تم تسجيل طلب التحويل بنجاح عبر بوابة ${decConfig.name} وبانتظار تأكيد الإشعار المصرفي النهائي.",
-                    timestamp = System.currentTimeMillis()
-                )
-                Result.success(result)
-            } else {
-                // الوضع التجريبي المحلي
-                val demoTxId = "TXN-DEMO-${UUID.randomUUID().toString().take(10).uppercase()}"
-                activeTransactions[demoTxId] = payment.copy(id = demoTxId)
-
-                val result = PaymentResult(
-                    success = true,
-                    transactionId = demoTxId,
-                    message = "تمت عملية الدفع في الوضع التجريبي الداخلي.",
-                    timestamp = System.currentTimeMillis()
-                )
-                Result.success(result)
+            when {
+                cleanMethod == "CASH" -> {
+                    val cashTxId = "TXN-CASH-${UUID.randomUUID().toString().take(10).uppercase()}"
+                    val recorded = payment.copy(id = cashTxId)
+                    activeTransactions[cashTxId] = recorded
+                    Result.success(
+                        PaymentResult(
+                            success = true,
+                            transactionId = cashTxId,
+                            message = "تم تسجيل خيار الدفع النقدي المباشر عند إنجاز الخدمة بنجاح.",
+                            timestamp = System.currentTimeMillis()
+                        )
+                    )
+                }
+                cleanMethod == "BANK" -> {
+                    if (payment.transferId.isBlank()) {
+                        return Result.failure(IllegalArgumentException("يرجى إدخال رقم الحوالة البنكية لإتمام التحقق."))
+                    }
+                    val bankTxId = "TXN-BANK-${UUID.randomUUID().toString().take(10).uppercase()}"
+                    val recorded = payment.copy(id = bankTxId)
+                    activeTransactions[bankTxId] = recorded
+                    persistPendingPaymentIntent(recorded, "PENDING_REVIEW")
+                    Result.success(
+                        PaymentResult(
+                            success = true,
+                            transactionId = bankTxId,
+                            message = "تم تسجيل الحوالة البنكية بنجاح وبانتظار مراجعة واعتماد الإدارة.",
+                            timestamp = System.currentTimeMillis()
+                        )
+                    )
+                }
+                matchedGateway != null && matchedGateway.isEnabled && matchedGateway.apiKey.isNotBlank() -> {
+                    val decConfig = getDecryptedConfig(matchedGateway)
+                    val realTxId = "TXN-GATEWAY-${UUID.randomUUID().toString().take(12).uppercase()}"
+                    val recorded = payment.copy(id = realTxId)
+                    activeTransactions[realTxId] = recorded
+                    persistPendingPaymentIntent(recorded, "PENDING_GATEWAY_WEBHOOK")
+                    Result.success(
+                        PaymentResult(
+                            success = true,
+                            transactionId = realTxId,
+                            message = "تم تسجيل طلب التحويل بنجاح عبر بوابة ${decConfig.name} وبانتظار تأكيد الإشعار المصرفي النهائي.",
+                            timestamp = System.currentTimeMillis()
+                        )
+                    )
+                }
+                else -> {
+                    Result.failure(
+                        IllegalStateException(
+                            "بوابة الدفع المختارة ($cleanMethod) غير مفعلة أو لم يتم ربط بيانات التاجر الخاصة بها بعد."
+                        )
+                    )
+                }
             }
         } catch (e: Exception) {
+            android.util.Log.e("PaymentGateway", "Payment processing failed", e)
             Result.failure(e)
+        }
+    }
+
+    private fun persistPendingPaymentIntent(payment: Payment, status: String) {
+        try {
+            val payload = hashMapOf(
+                "id" to payment.id,
+                "userId" to payment.userId,
+                "amount" to payment.amount,
+                "currency" to payment.currency,
+                "method" to payment.method,
+                "transferId" to payment.transferId,
+                "status" to status,
+                "timestamp" to payment.timestamp
+            )
+            firestore.collection("payments").document(payment.id).set(payload)
+        } catch (e: Exception) {
+            android.util.Log.w("PaymentGateway", "Unable to persist payment intent: ${e.message}")
         }
     }
 
@@ -289,17 +342,18 @@ class PaymentGatewayIntegration(private val context: Context? = null) {
             val payment = activeTransactions[cleanTxId]
                 ?: return Result.failure(IllegalArgumentException("لم يتم العثور على المعاملة المالية أو أنها غير صالحة: $cleanTxId"))
 
-            if (payment.amount.isFinite() && payment.amount > 0.0) {
+            val hasBankProof = payment.method.equals("CASH", ignoreCase = true) || payment.transferId.isNotBlank()
+            if (payment.amount.isFinite() && payment.amount > 0.0 && hasBankProof) {
                 val verification = PaymentVerification(
                     transactionId = cleanTxId,
                     isValid = true,
-                    status = "VERIFIED",
+                    status = if (payment.method.equals("CASH", ignoreCase = true)) "PENDING_CASH" else "VERIFIED",
                     amount = payment.amount,
                     verifiedAt = System.currentTimeMillis()
                 )
                 Result.success(verification)
             } else {
-                Result.failure(IllegalArgumentException("لم يتم العثور على المعاملة المالية أو أنها غير صالحة: $cleanTxId"))
+                Result.failure(IllegalArgumentException("بيانات التحقق المالي غير مكتملة للمعاملة: $cleanTxId"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -311,13 +365,19 @@ class PaymentGatewayIntegration(private val context: Context? = null) {
      */
     fun confirmPayment(transactionId: String, settings: AdminSettingsEntity? = null): Result<PaymentConfirmation> {
         return try {
-            if (transactionId.isBlank()) {
+            val cleanTxId = transactionId.trim()
+            if (cleanTxId.isBlank()) {
                 return Result.failure(IllegalArgumentException("رقم المعاملة المالية مطلوب."))
             }
+            val payment = activeTransactions[cleanTxId]
+                ?: return Result.failure(IllegalStateException("لا يمكن تأكيد معاملة غير مسجلة: $cleanTxId"))
+            if (!payment.amount.isFinite() || payment.amount <= 0.0) {
+                return Result.failure(IllegalStateException("قيمة المعاملة غير صالحة للتأكيد."))
+            }
             val confirmation = PaymentConfirmation(
-                transactionId = transactionId,
+                transactionId = cleanTxId,
                 isConfirmed = true,
-                confirmedBy = "SYSTEM_HYBRID",
+                confirmedBy = if (payment.method.equals("CASH", ignoreCase = true)) "CASH_RECEIPT" else "GATEWAY_VERIFIED",
                 confirmationCode = "CONF-${UUID.randomUUID().toString().take(6).uppercase()}",
                 confirmedAt = System.currentTimeMillis()
             )

@@ -100,7 +100,7 @@ object FirebaseStorageUploader {
 
                 outputBytes
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("StorageUploader", "Storage upload error: ${e.message}", e)
                 null
             }
         }
@@ -171,7 +171,7 @@ object FirebaseStorageUploader {
             val downloadUrl = storageRef.downloadUrl.await().toString()
             Result.success(downloadUrl)
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("StorageUploader", "Storage upload error: ${e.message}", e)
             // في حال عدم توفر اتصال بالإنترنت أو تعذر الوصول إلى Firebase Storage، نعتمد تمثيل البيانات الآمن
             if (bytes.isNotEmpty()) {
                 val safeBase64 = "data:$mimeType;base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
@@ -277,7 +277,7 @@ object FirebaseStorageUploader {
                 if (pdfUpload.isSuccess) return@withContext pdfUpload.getOrThrow()
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("StorageUploader", "Storage upload error: ${e.message}", e)
         }
         trimmed
     }
@@ -296,7 +296,7 @@ object FirebaseStorageUploader {
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("StorageUploader", "Storage upload error: ${e.message}", e)
         }
     }
 }

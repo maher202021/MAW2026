@@ -203,9 +203,14 @@ fun NavigationScreen(
 
     DisposableEffect(Unit) {
         onDispose {
+            searchJob?.cancel()
+            searchJob = null
+            corridorLookupJob?.cancel()
+            corridorLookupJob = null
             runCatching {
                 webViewRef?.apply {
                     stopLoading()
+                    removeJavascriptInterface("NavBridge")
                     loadUrl("about:blank")
                     removeAllViews()
                     destroy()
@@ -601,8 +606,12 @@ fun NavigationScreen(
                         settings.domStorageEnabled = true
                         settings.useWideViewPort = true
                         settings.cacheMode = WebSettings.LOAD_DEFAULT
-                        settings.allowFileAccess = true
+                        settings.allowFileAccess = false
                         settings.allowContentAccess = false
+                        @Suppress("DEPRECATION")
+                        settings.allowFileAccessFromFileURLs = false
+                        @Suppress("DEPRECATION")
+                        settings.allowUniversalAccessFromFileURLs = false
                         addJavascriptInterface(
                             object {
                                 @android.webkit.JavascriptInterface

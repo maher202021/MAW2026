@@ -104,7 +104,7 @@ fun BackdoorLoginDialog(
                     value = emailInput,
                     onValueChange = { emailInput = it },
                     label = { Text("البريد الإلكتروني للإدارة", fontSize = 12.sp) },
-                    placeholder = { Text("admin@example.com", fontSize = 12.sp, color = themeColors.textSecondary) },
+                    placeholder = { Text("admin@serviseyem.com", fontSize = 12.sp, color = themeColors.textSecondary) },
                     leadingIcon = {
                         Icon(Icons.Default.Email, contentDescription = null, tint = themeColors.accent)
                     },

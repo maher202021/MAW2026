@@ -132,7 +132,7 @@ fun StoreCreateEditDialog(
                     logoImageBase64 = base64
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("StoreCreateEditDialog", "Store image error: ${e.message}", e)
             }
         }
     }
@@ -147,7 +147,7 @@ fun StoreCreateEditDialog(
                     coverImageBase64 = base64
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("StoreCreateEditDialog", "Store image error: ${e.message}", e)
             }
         }
     }
@@ -167,7 +167,7 @@ fun StoreCreateEditDialog(
                     pdfBase64Text = base64
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("StoreCreateEditDialog", "Store image error: ${e.message}", e)
             }
         }
     }

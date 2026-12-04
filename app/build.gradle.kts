@@ -80,8 +80,8 @@ android {
   buildTypes {
     release {
       isCrunchPngs = true
-      isMinifyEnabled = false
-      isShrinkResources = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       ndk {
         debugSymbolLevel = "NONE"
       }
@@ -122,8 +122,11 @@ android {
           "-XX:+EnableDynamicAgentLoading",
           "-Djdk.attach.allowAttachSelf=true"
         )
-        it.systemProperty("robolectric.offline", "true")
-        it.systemProperty("robolectric.dependency.dir", "/tmp/robo_jars")
+        val roboJarsDir = file("/tmp/robo_jars")
+        if (roboJarsDir.exists() && roboJarsDir.list()?.isNotEmpty() == true) {
+          it.systemProperty("robolectric.offline", "true")
+          it.systemProperty("robolectric.dependency.dir", "/tmp/robo_jars")
+        }
       }
     }
   }

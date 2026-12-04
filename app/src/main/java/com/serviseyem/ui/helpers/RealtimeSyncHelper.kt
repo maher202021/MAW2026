@@ -286,7 +286,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
         // 1. Settings (Document main_settings)
         db.collection("settings").document("main_settings").addSnapshotListenerReg { snapshot, error ->
             if (error != null) {
-                error.printStackTrace()
+                android.util.Log.w("RealtimeSyncHelper", "Firestore sync listener error: ${error.message}", error)
                 return@addSnapshotListenerReg
             }
             if (snapshot != null && snapshot.exists()) {
@@ -302,7 +302,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                         appState._maxKmRadius.value = normalized.maxSearchRadiusKm
                     }
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
                 }
             } else {
                 appState._settings.value = AdminSettingsEntity()
@@ -312,7 +312,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
         // 2. Categories (Listener 2)
         db.collection("categories").addSnapshotListenerReg { snapshot, error ->
             if (error != null) {
-                error.printStackTrace()
+                android.util.Log.w("RealtimeSyncHelper", "Firestore sync listener error: ${error.message}", error)
                 return@addSnapshotListenerReg
             }
             if (snapshot != null) {
@@ -325,7 +325,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                             obj
                         }
                     } catch (e: Exception) {
-                        e.printStackTrace()
+                        android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
                         null
                     }
                 }.distinctBy { it.id }.sortedWith(compareByDescending<CategoryEntity> { it.isPinned }.thenBy { it.order })
@@ -336,7 +336,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
         // 3. Cities (Listener 3)
         db.collection("cities").addSnapshotListenerReg { snapshot, error ->
             if (error != null) {
-                error.printStackTrace()
+                android.util.Log.w("RealtimeSyncHelper", "Firestore sync listener error: ${error.message}", error)
                 return@addSnapshotListenerReg
             }
             if (snapshot != null) {
@@ -344,7 +344,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                     try {
                         doc.toObject(CityEntity::class.java)
                     } catch (e: Exception) {
-                        e.printStackTrace()
+                        android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
                         null
                     }
                 }
@@ -417,7 +417,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
         // 7. Notifications (Realtime limit with pagination support) (Listener 7)
         db.collection("notifications").orderBy("timestamp", Query.Direction.DESCENDING).limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
             if (error != null) {
-                error.printStackTrace()
+                android.util.Log.w("RealtimeSyncHelper", "Firestore sync listener error: ${error.message}", error)
                 return@addSnapshotListenerReg
             }
             if (snapshot != null) {
@@ -431,7 +431,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                         }
                         if (finalObj != null && finalObj.isValid()) finalObj else null
                     } catch (e: Exception) {
-                        e.printStackTrace()
+                        android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
                         null
                     }
                 }.distinctBy { it.id.ifBlank { "${it.title}_${it.timestamp}" } }.sortedByDescending { it.timestamp }
@@ -443,7 +443,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
         db.collection("chat_channels").orderBy("timestamp", Query.Direction.DESCENDING).limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
             appState._isChatChannelsLoading.value = false
             if (error != null) {
-                error.printStackTrace()
+                android.util.Log.w("RealtimeSyncHelper", "Firestore sync listener error: ${error.message}", error)
                 return@addSnapshotListenerReg
             }
             if (snapshot != null) {
@@ -451,7 +451,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                     try {
                         doc.toObject(ChatChannelEntity::class.java)?.copy(id = doc.id)?.toCanonicalChannel()
                     } catch (e: Exception) {
-                        e.printStackTrace()
+                        android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
                         null
                     }
                 }.sortedByDescending { it.lastMessageTime.coerceAtLeast(it.timestamp) }
@@ -462,7 +462,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
         // 12. Products & Services Realtime Snapshot Listener
         db.collection("products").limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
             if (error != null) {
-                error.printStackTrace()
+                android.util.Log.w("RealtimeSyncHelper", "Firestore sync listener error: ${error.message}", error)
                 return@addSnapshotListenerReg
             }
             if (snapshot != null) {
@@ -513,7 +513,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                     appState._adminPermissionsMatrix.value = roleMap["ADMIN"] ?: activePerms
                     appState._rolePermissionsMap.value = roleMap
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
                 }
             }
         }
@@ -536,7 +536,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                         defaultResponseWindowMinutes = snapshot.getString("defaultResponseWindowMinutes") ?: "5"
                     )
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
                 }
             }
         }
@@ -555,7 +555,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                         linkJobs = snapshot.getBoolean("linkJobs") ?: true
                     )
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
                 }
             }
         }
@@ -581,7 +581,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                         deliveryMaxRadiusKm = snapshot.getString("deliveryMaxRadiusKm") ?: "25"
                     )
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
                 }
             }
         }
@@ -619,7 +619,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                         customFields = fieldsList
                     )
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
                 }
             }
         }
@@ -657,7 +657,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                         }
                     }
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
                 }
             }
         }

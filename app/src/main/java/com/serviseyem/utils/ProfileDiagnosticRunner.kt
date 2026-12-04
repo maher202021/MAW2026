@@ -116,7 +116,7 @@ class ProfileDiagnosticRunner(context: Context) {
                     "role" to "CLIENT",
                     "city" to "صنعاء",
                     "area" to "حدة",
-                    "avatarUrl" to "https://example.com/client_avatar.png",
+                    "avatarUrl" to "https://storage.serviseyem.local/client_avatar.png",
                     "createdAt" to now
                 ),
                 updatedFields = mapOf(
@@ -142,7 +142,7 @@ class ProfileDiagnosticRunner(context: Context) {
                     "bio" to "فني كهرباء معتمد خبرة 10 سنوات",
                     "previewPrice" to 3000.0,
                     "isAvailable" to true,
-                    "workPhotos" to listOf("https://example.com/work1.jpg"),
+                    "workPhotos" to listOf("https://storage.serviseyem.local/work1.jpg"),
                     "createdAt" to now
                 ),
                 updatedFields = mapOf(

@@ -30,6 +30,7 @@ fun Row3(
     title: String,
     subtitle: String,
     checked: Boolean,
+    themeColors: VisualThemePalette,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
@@ -46,13 +47,13 @@ fun Row3(
                 text = title,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.5.sp,
-                color = Color.White
+                color = themeColors.textPrimary
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 fontSize = 11.5.sp,
-                color = Color(0xFF94A3B8),
+                color = themeColors.textSecondary,
                 lineHeight = 16.sp
             )
         }
@@ -60,10 +61,10 @@ fun Row3(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color(0xFF00E5FF),
-                checkedTrackColor = Color(0xFF00E5FF).copy(alpha = 0.5f),
-                uncheckedThumbColor = Color(0xFF64748B),
-                uncheckedTrackColor = Color(0xFF334155)
+                checkedThumbColor = themeColors.accent,
+                checkedTrackColor = themeColors.accent.copy(alpha = 0.4f),
+                uncheckedThumbColor = themeColors.textSecondary,
+                uncheckedTrackColor = themeColors.surfaceHighlight
             )
         )
     }
@@ -102,13 +103,13 @@ fun MoreLayersSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF0B1220),
-        contentColor = Color.White,
+        containerColor = themeColors.surface,
+        contentColor = themeColors.textPrimary,
         tonalElevation = 8.dp,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             BottomSheetDefaults.DragHandle(
-                color = Color.White.copy(alpha = 0.3f),
+                color = themeColors.textSecondary.copy(alpha = 0.45f),
                 width = 40.dp,
                 height = 4.dp
             )
@@ -132,7 +133,7 @@ fun MoreLayersSheet(
                     Icon(
                         imageVector = Icons.Default.Layers,
                         contentDescription = null,
-                        tint = Color(0xFF00E5FF),
+                        tint = themeColors.accent,
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -140,7 +141,7 @@ fun MoreLayersSheet(
                         text = "الخريطة والطبقات والأدوات",
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
-                        color = Color.White
+                        color = themeColors.textPrimary
                     )
                 }
                 IconButton(
@@ -150,7 +151,7 @@ fun MoreLayersSheet(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "إغلاق",
-                        tint = Color(0xFF94A3B8)
+                        tint = themeColors.textSecondary
                     )
                 }
             }
@@ -160,7 +161,7 @@ fun MoreLayersSheet(
                 text = "نوع الخريطة الأساسي",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF94A3B8)
+                color = themeColors.textSecondary
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -171,6 +172,7 @@ fun MoreLayersSheet(
                     subtitle = "قمر + أسماء",
                     emoji = "🛰️",
                     selected = state.currentMapLayer in setOf("esri_world_imagery", "eox_cloudless", "esri_wayback", "satellite", "imagery"),
+                    themeColors = themeColors,
                     onClick = { onSwitchBaseLayer("esri_world_imagery") },
                     modifier = Modifier.weight(1f)
                 )
@@ -179,6 +181,7 @@ fun MoreLayersSheet(
                     subtitle = "طرق ومعالم",
                     emoji = "🗺️",
                     selected = state.currentMapLayer in setOf("osm_ar", "osm", "navigation"),
+                    themeColors = themeColors,
                     onClick = { onSwitchBaseLayer("osm_ar") },
                     modifier = Modifier.weight(1f)
                 )
@@ -187,6 +190,7 @@ fun MoreLayersSheet(
                     subtitle = "كنتور وارتفاعات",
                     emoji = "⛰️",
                     selected = state.currentMapLayer == "opentopomap",
+                    themeColors = themeColors,
                     onClick = { onSwitchBaseLayer("opentopomap") },
                     modifier = Modifier.weight(1f)
                 )
@@ -195,7 +199,8 @@ fun MoreLayersSheet(
             Row3(
                 title = "تسميات الشوارع والمدن فوق الأقمار",
                 subtitle = "إظهار أسماء الشوارع والأحياء والمعالم بوضوح فوق الصور الفضائية",
-                checked = state.isLabelsOverlayActive
+                checked = state.isLabelsOverlayActive,
+                themeColors = themeColors
             ) { enabled ->
                 state.isLabelsOverlayActive = enabled
                 onToggleLabelsOverlay(enabled)
@@ -205,7 +210,8 @@ fun MoreLayersSheet(
             Row3(
                 title = "توفير البيانات (Data Saver)",
                 subtitle = "تقليل دقة البلاطات وإيقاف الطبقات الفضائية الثقيلة لتوفير باقة الإنترنت",
-                checked = state.isDataSaverActive
+                checked = state.isDataSaverActive,
+                themeColors = themeColors
             ) { enabled ->
                 state.isDataSaverActive = enabled
                 if (enabled) {
@@ -228,6 +234,7 @@ fun MoreLayersSheet(
                         label = "منظور 3D",
                         active = state.tiltAngle > 0f,
                         activeColor = Color(0xFF10B981),
+                        themeColors = themeColors,
                         onClick = onToggleTilt
                     )
                 }
@@ -237,6 +244,7 @@ fun MoreLayersSheet(
                         label = "الوضع الليلي",
                         active = state.isNightModeActive,
                         activeColor = Color(0xFF818CF8),
+                        themeColors = themeColors,
                         onClick = onToggleNightMode
                     )
                 }
@@ -246,6 +254,7 @@ fun MoreLayersSheet(
                         label = if (state.isRadarMode) "وضع الخريطة" else "الرادار الذكي",
                         active = state.isRadarMode,
                         activeColor = Color(0xFF10B981),
+                        themeColors = themeColors,
                         onClick = {
                             onToggleRadarMode()
                             onDismiss()
@@ -257,7 +266,8 @@ fun MoreLayersSheet(
                         icon = Icons.Default.CameraAlt,
                         label = "واقع معزز AR",
                         active = state.currentMapMode == MapMode.AR_VPS,
-                        activeColor = Color(0xFF00E5FF),
+                        activeColor = themeColors.accent,
+                        themeColors = themeColors,
                         onClick = {
                             onModeChange(if (state.currentMapMode == MapMode.AR_VPS) MapMode.VELA_3D else MapMode.AR_VPS)
                             onDismiss()
@@ -269,7 +279,8 @@ fun MoreLayersSheet(
                         icon = Icons.Default.Visibility,
                         label = "المساعد البصري",
                         active = false,
-                        activeColor = Color(0xFF38BDF8),
+                        activeColor = themeColors.primary,
+                        themeColors = themeColors,
                         onClick = {
                             onDismiss()
                             onOpenAleph()
@@ -278,14 +289,14 @@ fun MoreLayersSheet(
                 }
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+            HorizontalDivider(color = themeColors.border.copy(alpha = 0.45f))
 
             // Section 2: Navigation & Field Tools
             Text(
                 text = "أدوات الملاحة والخدمات الميدانية",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF94A3B8)
+                color = themeColors.textSecondary
             )
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -298,6 +309,7 @@ fun MoreLayersSheet(
                         label = "خرائط بلا نت",
                         active = false,
                         activeColor = Color(0xFF10B981),
+                        themeColors = themeColors,
                         onClick = {
                             onDismiss()
                             onOpenRegionsDialog()
@@ -309,7 +321,8 @@ fun MoreLayersSheet(
                         icon = Icons.Default.Polyline,
                         label = "مخطط المسار",
                         active = false,
-                        activeColor = Color(0xFF00E5FF),
+                        activeColor = themeColors.accent,
+                        themeColors = themeColors,
                         onClick = {
                             onDismiss()
                             onOpenRoutePlanner()
@@ -322,6 +335,7 @@ fun MoreLayersSheet(
                         label = "إشارة GNSS",
                         active = false,
                         activeColor = themeColors.accent,
+                        themeColors = themeColors,
                         onClick = {
                             onDismiss()
                             onOpenGnssDiagnostics()
@@ -334,6 +348,7 @@ fun MoreLayersSheet(
                         label = "أضف معلماً",
                         active = false,
                         activeColor = Color(0xFF10B981),
+                        themeColors = themeColors,
                         onClick = {
                             onDismiss()
                             onOpenAddOsmLandmark()
@@ -346,6 +361,7 @@ fun MoreLayersSheet(
                         label = "طوارئ ريفية",
                         active = false,
                         activeColor = Color(0xFFEF4444),
+                        themeColors = themeColors,
                         onClick = {
                             onDismiss()
                             onTriggerRuralSos()
@@ -358,6 +374,7 @@ fun MoreLayersSheet(
                         label = "خريطة حرارية",
                         active = state.isHeatmapActive,
                         activeColor = Color(0xFFF97316),
+                        themeColors = themeColors,
                         onClick = onToggleHeatmap
                     )
                 }
@@ -367,6 +384,7 @@ fun MoreLayersSheet(
                         label = "ضعف التغطية",
                         active = state.isDeadZoneOverlayActive,
                         activeColor = Color(0xFFEF4444),
+                        themeColors = themeColors,
                         onClick = onToggleDeadZoneOverlay
                     )
                 }
@@ -376,6 +394,7 @@ fun MoreLayersSheet(
                         label = "موثوقية الفنيين",
                         active = state.isReliabilityLayerActive,
                         activeColor = Color(0xFF10B981),
+                        themeColors = themeColors,
                         onClick = onToggleReliability
                     )
                 }
@@ -385,6 +404,7 @@ fun MoreLayersSheet(
                         label = "سلامة الطرق",
                         active = state.isRoadSafetyActive,
                         activeColor = Color(0xFFF59E0B),
+                        themeColors = themeColors,
                         onClick = onToggleRoadSafety
                     )
                 }
@@ -394,6 +414,7 @@ fun MoreLayersSheet(
                         label = "الزلازل الحية",
                         active = state.isEarthquakeLayerActive,
                         activeColor = Color(0xFFEF4444),
+                        themeColors = themeColors,
                         onClick = {
                             onDismiss()
                             onToggleEarthquake()
@@ -406,6 +427,7 @@ fun MoreLayersSheet(
                         label = "تتبع المجموعة",
                         active = state.isGroupTrackingActive,
                         activeColor = Color(0xFF10B981),
+                        themeColors = themeColors,
                         onClick = {
                             onDismiss()
                             onToggleGroupTracking()
@@ -417,7 +439,8 @@ fun MoreLayersSheet(
                         icon = Icons.Default.AltRoute,
                         label = "تصدير GPX",
                         active = false,
-                        activeColor = Color(0xFF38BDF8),
+                        activeColor = themeColors.primary,
+                        themeColors = themeColors,
                         onClick = {
                             onDismiss()
                             onExportGpx()
@@ -429,7 +452,8 @@ fun MoreLayersSheet(
                         icon = Icons.Default.Print,
                         label = "طباعة PDF",
                         active = false,
-                        activeColor = Color.White,
+                        activeColor = themeColors.textPrimary,
+                        themeColors = themeColors,
                         onClick = {
                             onDismiss()
                             onPrintMapPdf()
@@ -438,14 +462,14 @@ fun MoreLayersSheet(
                 }
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+            HorizontalDivider(color = themeColors.border.copy(alpha = 0.45f))
 
             // Section 3: Satellite & Live Weather Overlays
             Text(
                 text = "طبقات الأقمار الصناعية والطقس الحية (مجانية 100%)",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF38BDF8)
+                color = themeColors.accent
             )
 
             if ("EUMETSAT" !in disabledLayerIds) {
@@ -462,7 +486,8 @@ fun MoreLayersSheet(
                 Row3(
                     title = "قمر Meteosat مباشر (EUMETSAT)",
                     subtitle = "يتجدد كل ~15 دقيقة • سحب وغبار فوق اليمن • دقة ≈ 3 كم",
-                    checked = state.eumetEnabled
+                    checked = state.eumetEnabled,
+                    themeColors = themeColors
                 ) { active ->
                     state.eumetEnabled = active
                     if (active) {
@@ -481,13 +506,13 @@ fun MoreLayersSheet(
                                 Text(
                                     text = "جاري استعلام الطبقات المتوفرة من EUMETView...",
                                     fontSize = 11.5.sp,
-                                    color = Color(0xFF94A3B8),
+                                    color = themeColors.textSecondary,
                                     modifier = Modifier.padding(bottom = 6.dp)
                                 )
                                 LinearProgressIndicator(
                                     modifier = Modifier.fillMaxWidth(),
-                                    color = Color(0xFF00E5FF),
-                                    trackColor = Color(0xFF1E293B)
+                                    color = themeColors.accent,
+                                    trackColor = themeColors.surfaceHighlight
                                 )
                             }
                         }
@@ -508,10 +533,10 @@ fun MoreLayersSheet(
                                     onClick = { menu = true },
                                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                     shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, Color(0xFF00E5FF).copy(alpha = 0.6f)),
+                                    border = BorderStroke(1.dp, themeColors.accent.copy(alpha = 0.6f)),
                                     colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = Color(0xFF00E5FF),
-                                        containerColor = Color(0xFF00E5FF).copy(alpha = 0.08f)
+                                        contentColor = themeColors.accent,
+                                        containerColor = themeColors.accent.copy(alpha = 0.08f)
                                     )
                                 ) {
                                     Icon(Icons.Default.Satellite, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -528,7 +553,7 @@ fun MoreLayersSheet(
                                     expanded = menu,
                                     onDismissRequest = { menu = false },
                                     modifier = Modifier
-                                        .background(Color(0xFF1E293B))
+                                        .background(themeColors.surfaceHighlight)
                                         .widthIn(min = 220.dp, max = 320.dp)
                                 ) {
                                     list.forEach { l ->
@@ -537,7 +562,7 @@ fun MoreLayersSheet(
                                             text = {
                                                 Text(
                                                     text = l.arabicLabel(),
-                                                    color = if (isCurrent) Color(0xFF00E5FF) else Color.White,
+                                                    color = if (isCurrent) themeColors.accent else themeColors.textPrimary,
                                                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
                                                     fontSize = 13.sp
                                                 )
@@ -553,14 +578,15 @@ fun MoreLayersSheet(
                         }
                     }
                 }
-                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                HorizontalDivider(color = themeColors.border.copy(alpha = 0.45f))
             }
 
             if ("NASA_GIBS" !in disabledLayerIds) {
                 Row3(
                     title = "ناسا اليومية شبه الفورية (NASA GIBS)",
                     subtitle = "تأخير ≈ 3 ساعات • VIIRS NOAA-20 / SNPP / MODIS • دقة 250م",
-                    checked = state.isNasaGibsActive
+                    checked = state.isNasaGibsActive,
+                    themeColors = themeColors
                 ) { active ->
                     state.isNasaGibsActive = active
                     if (active) {
@@ -570,14 +596,15 @@ fun MoreLayersSheet(
                         state.isEsriImageryActive = false
                     }
                 }
-                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                HorizontalDivider(color = themeColors.border.copy(alpha = 0.45f))
             }
 
             if ("EOX_CLOUDLESS" !in disabledLayerIds) {
                 Row3(
                     title = "EOX Cloudless (Sentinel-2)",
                     subtitle = "صور فضائية فائقة الدقة 10 أمتار بدون غيوم لعموم اليمن",
-                    checked = state.isEoxCloudlessActive
+                    checked = state.isEoxCloudlessActive,
+                    themeColors = themeColors
                 ) { active ->
                     state.isEoxCloudlessActive = active
                     if (active) {
@@ -587,14 +614,15 @@ fun MoreLayersSheet(
                         state.isEsriImageryActive = false
                     }
                 }
-                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                HorizontalDivider(color = themeColors.border.copy(alpha = 0.45f))
             }
 
             if ("ESRI_IMAGERY" !in disabledLayerIds) {
                 Row3(
                     title = "صور Esri الفضائية فائقة الدقة",
                     subtitle = "تغطية عالمية وتفصيلية للمدن والشوارع",
-                    checked = state.isEsriImageryActive
+                    checked = state.isEsriImageryActive,
+                    themeColors = themeColors
                 ) { active ->
                     state.isEsriImageryActive = active
                     if (active) {
@@ -611,13 +639,13 @@ fun MoreLayersSheet(
             // Attribution Footer
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color.White.copy(alpha = 0.04f),
+                color = themeColors.surfaceHighlight.copy(alpha = 0.7f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
                     text = "حقوق البيانات والإسناد: © OpenStreetMap • EUMETSAT • NASA GIBS • Sentinel-2 by EOX • Esri World Imagery",
                     fontSize = 10.5.sp,
-                    color = Color(0xFF64748B),
+                    color = themeColors.textSecondary,
                     modifier = Modifier.padding(12.dp),
                     lineHeight = 15.sp
                 )
@@ -632,16 +660,17 @@ private fun BaseStyleTile(
     subtitle: String,
     emoji: String,
     selected: Boolean,
+    themeColors: VisualThemePalette,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = if (selected) Color(0xFF3A6BFF).copy(alpha = 0.22f) else Color(0xFF14202E),
+        color = if (selected) themeColors.primary.copy(alpha = 0.22f) else themeColors.surfaceHighlight,
         border = BorderStroke(
             1.5.dp,
-            if (selected) Color(0xFF5B86FF) else Color.White.copy(alpha = 0.12f)
+            if (selected) themeColors.accent else themeColors.border.copy(alpha = 0.5f)
         ),
         modifier = modifier.defaultMinSize(minHeight = 68.dp)
     ) {
@@ -653,7 +682,7 @@ private fun BaseStyleTile(
             Text(text = emoji, fontSize = 18.sp)
             Text(
                 text = title,
-                color = if (selected) Color(0xFF93C5FD) else Color.White,
+                color = if (selected) themeColors.accent else themeColors.textPrimary,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -661,7 +690,7 @@ private fun BaseStyleTile(
             )
             Text(
                 text = subtitle,
-                color = Color(0xFF94A3B8),
+                color = themeColors.textSecondary,
                 fontSize = 9.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -676,17 +705,20 @@ private fun SheetToolChip(
     label: String,
     active: Boolean,
     activeColor: Color,
+    themeColors: VisualThemePalette,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = if (active) activeColor.copy(alpha = 0.22f) else Color(0xFF1E293B),
+        color = if (active) activeColor.copy(alpha = 0.20f) else themeColors.surfaceHighlight,
         border = BorderStroke(
             1.dp,
-            if (active) activeColor else Color.White.copy(alpha = 0.12f)
+            if (active) activeColor else themeColors.border.copy(alpha = 0.5f)
         ),
-        modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .defaultMinSize(minHeight = 48.dp)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -696,12 +728,12 @@ private fun SheetToolChip(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (active) activeColor else Color.White.copy(alpha = 0.85f),
+                tint = if (active) activeColor else themeColors.textPrimary.copy(alpha = 0.85f),
                 modifier = Modifier.size(17.dp)
             )
             Text(
                 text = label,
-                color = if (active) activeColor else Color.White,
+                color = if (active) activeColor else themeColors.textPrimary,
                 fontSize = 12.sp,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
             )

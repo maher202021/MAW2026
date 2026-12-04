@@ -102,7 +102,7 @@ data class AdminSettingsEntity(
     val bannerLocation: String = "TOP",
     val bannerDurationSeconds: Int = 10,
     val bannerDisplayStyle: String = "SLIDE",
-    val appDownloadUrl: String = "https://example.com/download_app",
+    val appDownloadUrl: String = "",
     val telegramUrl: String = "https://t.me/yamandelil",
     val aboutLayoutOrder: String = "COVER,LOGO,TITLE,ANNOUNCEMENT,ABOUT_CARD,DOWNLOAD_BTN,CONTACTS,SOCIALS",
     val hideTwitter: Boolean = false,

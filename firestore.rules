@@ -8,8 +8,14 @@ service cloud.firestore {
 
     function isOwnerOrAdmin() {
       return isSignedIn() && (
+        request.auth.token.isOwner == true ||
+        request.auth.token.isSuperAdmin == true ||
+        request.auth.token.admin == true ||
         request.auth.token.role in ['SUPER_ADMIN', 'MAIN_ADMIN', 'OWNER', 'ADMIN', 'owner', 'admin'] ||
-        request.auth.token.email in ['mah73646@gmail.com', 'meh777644@gmail.com']
+        (
+          request.auth.token.email_verified == true &&
+          request.auth.token.email in ['mah73646@gmail.com', 'meh777644@gmail.com']
+        )
       );
     }
 
@@ -27,29 +33,64 @@ service cloud.firestore {
         ]);
     }
 
-    function isTestDocId(docId) {
-      return docId.matches('test_.*|prof_test_.*|support_channel_.*|diagnostic_sandbox_.*|assistant_diag_.*|notif_test_.*|notif_flood_.*|tx_deposit_.*|tx_withdraw_.*|tx_transfer_.*|tx_pay_.*|report_test_.*|rating_test_.*|rating_multidim_.*|wallet_test_.*|77700[1-8]00[1-8]|777100100');
+    function isEntityOwner(data) {
+      return isSignedIn() && (
+        data.ownerId == request.auth.uid ||
+        data.uid == request.auth.uid ||
+        data.userId == request.auth.uid
+      );
+    }
+
+    function preservesProtectedEntityFlags() {
+      return (!('isVerified' in request.resource.data) || request.resource.data.isVerified == resource.data.isVerified) &&
+        (!('isVip' in request.resource.data) || request.resource.data.isVip == resource.data.isVip) &&
+        (!('isDeleted' in request.resource.data) || request.resource.data.isDeleted == resource.data.isDeleted);
     }
 
     // 1. المتاجر ومزودي الخدمات والعقارات والمنتجات والعروض والأقسام والمدن والبانرات
     match /stores/{d} {
       allow read: if true;
-      allow create, update: if isStaff() || !isSignedIn();
-      allow delete: if isStaff() || isTestDocId(d);
+      allow create: if isStaff() || (
+        isSignedIn() &&
+        request.resource.data.keys().hasAll(['name', 'phone']) &&
+        request.resource.data.get('isVerified', false) != true &&
+        request.resource.data.get('isVip', false) != true
+      );
+      allow update: if isStaff() || (
+        isEntityOwner(resource.data) && preservesProtectedEntityFlags()
+      );
+      allow delete: if isStaff();
     }
     match /providers/{d} {
       allow read: if true;
-      allow create, update: if isStaff() || !isSignedIn();
-      allow delete: if isStaff() || isTestDocId(d);
+      allow create: if isStaff() || (
+        isSignedIn() &&
+        request.resource.data.keys().hasAll(['name', 'phone']) &&
+        request.resource.data.get('isVerified', false) != true &&
+        request.resource.data.get('isVip', false) != true
+      );
+      allow update: if isStaff() || (
+        isEntityOwner(resource.data) && preservesProtectedEntityFlags()
+      );
+      allow delete: if isStaff();
     }
     match /properties/{d} {
       allow read: if true;
-      allow create, update: if isStaff() || !isSignedIn();
-      allow delete: if isStaff() || isTestDocId(d);
+      allow create: if isStaff() || (
+        isSignedIn() &&
+        request.resource.data.keys().hasAll(['title']) &&
+        request.resource.data.get('isVerified', false) != true &&
+        request.resource.data.get('isVip', false) != true
+      );
+      allow update: if isStaff() || (
+        isEntityOwner(resource.data) && preservesProtectedEntityFlags()
+      );
+      allow delete: if isStaff();
     }
     match /products/{productId} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(productId);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /categories/{d} {
       allow read: if true;
@@ -64,8 +105,9 @@ service cloud.firestore {
       allow write: if isStaff();
     }
     match /offers/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /custom_profile_tabs/{d} {
       allow read: if true;
@@ -74,20 +116,30 @@ service cloud.firestore {
 
     // 2. طلبات الانضمام المعلقة والوظائف
     match /join_requests/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow get: if true;
+      allow list: if isStaff() || (request.query.limit != null && request.query.limit <= 10);
+      allow create: if request.resource.data.keys().hasAll(['phone']) &&
+        request.resource.data.get('status', 'PENDING') == 'PENDING';
+      allow update: if isStaff();
+      allow delete: if isStaff();
     }
     match /pending_providers/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow get: if true;
+      allow list: if isStaff() || (request.query.limit != null && request.query.limit <= 10);
+      allow create: if request.resource.data.keys().hasAll(['name', 'phone']) &&
+        request.resource.data.get('status', 'PENDING') == 'PENDING';
+      allow update: if isStaff();
+      allow delete: if isStaff();
     }
     match /jobs/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /job_seekers/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
 
     // 3. مستخدمي الإدارة والمالك والمشرفين وبيانات الاعتماد السرية
@@ -105,26 +157,46 @@ service cloud.firestore {
       allow read, write: if isOwnerOrAdmin();
     }
 
-    // 4. المستخدمين المسجلين (دعم التسجيل برقم الهاتف + حماية تصعيد الصلاحيات)
+    // 4. المستخدمين المسجلين (دعم التسجيل برقم الهاتف + منع الكشط الجماعي وتصعيد الصلاحيات)
     match /users/{userId} {
-      allow read: if true;
-      allow create, update: if isStaff() || hasNoPrivilegedRole();
-      allow delete: if isStaff() || isTestDocId(userId);
+      allow get: if true;
+      allow list: if isStaff() || (request.query.limit != null && request.query.limit <= 5);
+      allow create: if isStaff() || (
+        hasNoPrivilegedRole() &&
+        request.resource.data.get('isApproved', false) != true &&
+        request.resource.data.get('isBlocked', false) != true
+      );
+      allow update: if isStaff() || (
+        hasNoPrivilegedRole() &&
+        (!('isApproved' in request.resource.data) || request.resource.data.isApproved == resource.data.isApproved) &&
+        (!('isBlocked' in request.resource.data) || request.resource.data.isBlocked == resource.data.isBlocked)
+      );
+      allow delete: if isStaff();
     }
     match /registered_users/{userId} {
-      allow read: if true;
-      allow create, update: if isStaff() || hasNoPrivilegedRole();
-      allow delete: if isStaff() || isTestDocId(userId);
+      allow get: if true;
+      allow list: if isStaff() || (request.query.limit != null && request.query.limit <= 5);
+      allow create: if isStaff() || (
+        hasNoPrivilegedRole() &&
+        request.resource.data.get('isApproved', false) != true &&
+        request.resource.data.get('isBlocked', false) != true
+      );
+      allow update: if isStaff() || (
+        hasNoPrivilegedRole() &&
+        (!('isApproved' in request.resource.data) || request.resource.data.isApproved == resource.data.isApproved) &&
+        (!('isBlocked' in request.resource.data) || request.resource.data.isBlocked == resource.data.isBlocked)
+      );
+      allow delete: if isStaff();
     }
 
     // 5. الإعدادات العامة والتخصيص
     match /settings/{d} {
       allow read: if true;
-      allow write: if isStaff() || isOwnerOrAdmin();
+      allow write: if isOwnerOrAdmin();
     }
     match /app_settings/{d} {
       allow read: if true;
-      allow write: if isStaff() || isOwnerOrAdmin();
+      allow write: if isOwnerOrAdmin();
     }
     match /admin_settings/{d} {
       allow read: if isStaff();
@@ -143,187 +215,238 @@ service cloud.firestore {
       allow write: if isStaff();
     }
     match /favorites/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read, create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff() || (isSignedIn() && resource.data.userId == request.auth.uid);
     }
     match /galleries/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /doctors/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff();
+      allow delete: if isStaff();
     }
     match /medical/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff();
+      allow delete: if isStaff();
     }
     match /restaurants/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff();
+      allow delete: if isStaff();
     }
     match /inventory/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /special_offers/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff();
+      allow delete: if isStaff();
     }
     match /request_offers/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /ai_guides/{d} {
       allow read: if true;
       allow write: if isStaff();
     }
     match /ai_assistant_sessions/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read, create, update: if isStaff() || (isSignedIn() && (resource == null || resource.data.userId == request.auth.uid));
+      allow delete: if isStaff();
     }
 
-    // 6. استعادة الحسابات وكلمات المرور
+    // 6. استعادة الحسابات وكلمات المرور (حظر القراءة الجماعية ومنع الموافقة المزيفة)
     match /password_resets/{d} {
-      allow read, create: if true;
-      allow update, delete: if isStaff() || isTestDocId(d);
+      allow get: if isStaff() || (resource != null && resource.data.phone == d);
+      allow list: if isStaff();
+      allow create: if request.resource.data.keys().hasAll(['phone', 'status']) &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.get('passwordHash', '') == '' &&
+        request.resource.data.get('newPassword', '') == '';
+      allow update, delete: if isStaff();
     }
     match /password_recovery_requests/{d} {
-      allow read, create: if true;
-      allow update, delete: if isStaff() || isTestDocId(d);
+      allow get: if isStaff() || (resource != null && resource.data.phone == d);
+      allow list: if isStaff();
+      allow create: if request.resource.data.keys().hasAll(['phone', 'status']) &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.get('passwordHash', '') == '' &&
+        request.resource.data.get('newPassword', '') == '';
+      allow update, delete: if isStaff();
     }
     match /account_recovery_requests/{d} {
-      allow read, create: if true;
-      allow update, delete: if isStaff() || isTestDocId(d);
+      allow get: if isStaff() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow list: if isStaff();
+      allow create: if request.resource.data.keys().hasAll(['phone', 'status']) &&
+        request.resource.data.status == 'PENDING';
+      allow update, delete: if isStaff();
     }
 
-    // 7. الحجوزات والطلبات والمواعيد والمحافظ والإشعارات
+    // 7. الحجوزات والطلبات والمحافظ والإشعارات (قواعد مالية مقيدة بالخادم و Cloud Functions)
     match /bookings/{bookingId} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(bookingId);
+      allow read: if isStaff() || isSignedIn();
+      allow create: if isStaff() || (isSignedIn() && request.resource.data.keys().hasAll(['serviceType']));
+      allow update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /instant_requests/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /urgent_requests/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /service_requests/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if isStaff() || isSignedIn();
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /road_hazards/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /micro_gigs/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /travel_routes/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /energy_stations/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /suspended_gifts/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /service_scouts/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /orders/{orderId} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(orderId);
+      allow read: if isStaff() || isSignedIn();
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /store_orders/{orderId} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(orderId);
+      allow read: if isStaff() || isSignedIn();
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /appointments/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read, create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /medical_appointments/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read, create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /notifications/{notifId} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(notifId);
+      allow read: if isStaff() || isSignedIn();
+      allow create: if isStaff() || isSignedIn();
+      allow update, delete: if isStaff();
     }
     match /payments/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if isStaff() || (isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.providerId == request.auth.uid));
+      allow create: if isStaff() || (
+        isSignedIn() &&
+        request.resource.data.amount is number &&
+        request.resource.data.amount > 0 &&
+        request.resource.data.status in ['PENDING', 'PROCESSING']
+      );
+      allow update, delete: if isStaff();
     }
     match /wallets/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if isStaff() || (isSignedIn() && (
+        resource == null ||
+        resource.data.userId == request.auth.uid ||
+        d == ('wallet_' + request.auth.uid)
+      ));
+      allow create, update, delete: if isStaff();
     }
     match /wallet_transactions/{txId} {
-      allow read, create: if true;
-      allow update, delete: if isStaff() || isTestDocId(txId);
+      allow read: if isStaff() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create, update, delete: if isStaff();
     }
     match /transactions/{d} {
-      allow read, create: if true;
-      allow update, delete: if isStaff() || isTestDocId(d);
+      allow read: if isStaff() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create, update, delete: if isStaff();
+    }
+    match /internal_wallets/{d} {
+      allow read: if isStaff() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create, update, delete: if isStaff();
     }
 
     // 8. المحادثات والرسائل والتواجد
     match /chat_channels/{channelId} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(channelId);
+      allow read, create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
 
       match /messages/{msgId} {
-        allow read, create, update: if true;
-        allow delete: if isStaff() || isTestDocId(channelId) || isTestDocId(msgId);
+        allow read: if isStaff() || isSignedIn();
+        allow create: if isStaff() || (
+          isSignedIn() &&
+          request.resource.data.keys().hasAll(['senderId'])
+        );
+        allow update, delete: if isStaff();
       }
     }
     match /chat_rooms/{roomId} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(roomId);
+      allow read, create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
       match /messages/{msgId} {
-        allow read, create, update: if true;
-        allow delete: if isStaff() || isTestDocId(roomId) || isTestDocId(msgId);
+        allow read, create: if isStaff() || isSignedIn();
+        allow update, delete: if isStaff();
       }
     }
     match /chats/{chatId} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(chatId);
+      allow read, create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
       match /messages/{msgId} {
-        allow read, create, update: if true;
-        allow delete: if isStaff() || isTestDocId(chatId) || isTestDocId(msgId);
+        allow read, create: if isStaff() || isSignedIn();
+        allow update, delete: if isStaff();
       }
     }
     match /presence/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /user_presence/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /fcm_tokens/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if isStaff() || (isSignedIn() && (d == request.auth.uid || resource.data.uid == request.auth.uid));
+      allow create, update: if isStaff() || (isSignedIn() && (d == request.auth.uid || request.resource.data.uid == request.auth.uid));
+      allow delete: if isStaff();
     }
     match /devices/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read, create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /calls/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
-    }
-    match /internal_wallets/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read, create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /payment_wallets/{d} {
       allow read: if true;
@@ -334,22 +457,36 @@ service cloud.firestore {
       allow write: if isOwnerOrAdmin();
     }
     match /job_listings/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create, update: if isStaff() || isSignedIn();
+      allow delete: if isStaff();
     }
     match /job_applications/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if isStaff() || isSignedIn();
+      allow create: if isStaff() || isSignedIn();
+      allow update, delete: if isStaff();
     }
 
     // 9. التقييمات والمراجعات وسجلات النظام
     match /reviews/{d} {
-      allow read, create, update: if true;
-      allow delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create: if isStaff() || (
+        isSignedIn() &&
+        request.resource.data.rating is number &&
+        request.resource.data.rating >= 1 &&
+        request.resource.data.rating <= 5
+      );
+      allow update, delete: if isStaff();
     }
     match /ratings/{d} {
-      allow read, create: if true;
-      allow update, delete: if isStaff() || isTestDocId(d);
+      allow read: if true;
+      allow create: if isStaff() || (
+        isSignedIn() &&
+        request.resource.data.rating is number &&
+        request.resource.data.rating >= 1 &&
+        request.resource.data.rating <= 5
+      );
+      allow update, delete: if isStaff();
     }
     match /audit_logs/{d} {
       allow read, write: if isStaff();
@@ -361,8 +498,9 @@ service cloud.firestore {
       allow read, write: if isStaff();
     }
     match /activity_logs/{d} {
-      allow read, create: if true;
-      allow update, delete: if isStaff() || isTestDocId(d);
+      allow read: if isStaff();
+      allow create: if isStaff() || isSignedIn();
+      allow update, delete: if isStaff();
     }
     match /admin_audit_logs/{d} {
       allow read, write: if isStaff();
@@ -371,21 +509,22 @@ service cloud.firestore {
       allow read, write: if isStaff();
     }
     match /reports/{d} {
-      allow read, create: if true;
-      allow update, delete: if isStaff() || isTestDocId(d);
+      allow read: if isStaff() || (isSignedIn() && resource.data.reporterId == request.auth.uid);
+      allow create: if isStaff() || isSignedIn();
+      allow update, delete: if isStaff();
     }
     match /database_backups/{d} {
-      allow read, write: if isOwnerOrAdmin() || isStaff();
+      allow read, write: if isOwnerOrAdmin();
     }
     match /settings_backups/{d} {
-      allow read, write: if isOwnerOrAdmin() || isStaff();
+      allow read, write: if isOwnerOrAdmin();
     }
     match /system_stats/{d} {
       allow read: if true;
       allow write: if isStaff();
     }
     match /staff/{d} {
-      allow read, write: if isOwnerOrAdmin() || isStaff();
+      allow read, write: if isOwnerOrAdmin();
     }
 
     // 10. الحظر والرفض الافتراضي العام لجميع المجموعات الأخرى (Deny by default)

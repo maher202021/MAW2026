@@ -378,7 +378,7 @@ open class BookingViewModel @Inject constructor(
                         }
                         com.serviseyem.MyApplication.logFirebaseEvent("submit_booking", bundle)
                     } catch (e: Exception) {
-                        e.printStackTrace()
+                        android.util.Log.w("BookingViewModel", "Booking operation error: ${e.message}", e)
                     }
 
                     // Auto-save user identity in memory if empty to ensure they can track notifications immediately
@@ -432,7 +432,7 @@ open class BookingViewModel @Inject constructor(
 
             triggerNotificationCallback?.invoke("تم إرسال طلب الحجز، سيتم مراجعته")
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("BookingViewModel", "Booking operation error: ${e.message}", e)
         }
     }
 

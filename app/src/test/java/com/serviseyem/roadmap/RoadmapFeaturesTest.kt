@@ -26,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [36])
 class RoadmapFeaturesTest {
 
     @Test
@@ -118,7 +118,7 @@ class RoadmapFeaturesTest {
         val defaultPalette = resolveThemePalette(defaultSettings)
         assertEquals("EMERALD_YEMEN", defaultPalette.activeId)
         assertEquals(Color(0xFF10B981), defaultPalette.primary)
-        assertEquals(Color(0xFF071A14), defaultPalette.background)
+        assertEquals(Color(0xFF061812), defaultPalette.background)
         assertTrue(defaultPalette.isDark)
 
         val royalBlue = resolveThemePalette(defaultSettings, "royal_blue")
@@ -130,7 +130,7 @@ class RoadmapFeaturesTest {
         val goldBlack = resolveThemePalette(defaultSettings, "gold_black")
         assertEquals("gold_black", goldBlack.activeId)
         assertEquals(Color(0xFFE8B84B), goldBlack.primary)
-        assertEquals(Color(0xFF0B0C10), goldBlack.background)
+        assertEquals(Color(0xFF0A0B0F), goldBlack.background)
         assertEquals(Color(0xFFFFFBEB), goldBlack.textPrimary)
         assertTrue(goldBlack.isDark)
 
@@ -152,7 +152,7 @@ class RoadmapFeaturesTest {
 
         val legacyEmerald = resolveThemePalette(defaultSettings, "EMERALD_YEMEN")
         assertEquals("EMERALD_YEMEN", legacyEmerald.activeId)
-        assertEquals(Color(0xFF071A14), legacyEmerald.background)
+        assertEquals(Color(0xFF061812), legacyEmerald.background)
         assertTrue(legacyEmerald.isDark)
 
         val amoled = resolveThemePalette(defaultSettings, "AMOLED_BLACK")
@@ -165,7 +165,7 @@ class RoadmapFeaturesTest {
         assertEquals("gold_black", forcedResult.activeId) // User override overridden by forceAdminTheme
 
         // New 5 themes added from user screenshots (preserving all previous themes)
-        assertEquals(13, BuiltInThemeRegistry.size)
+        assertEquals(17, BuiltInThemeRegistry.size)
 
         val mintBreeze = resolveThemePalette(defaultSettings, "mint_breeze")
         assertEquals("mint_breeze", mintBreeze.activeId)
@@ -175,12 +175,12 @@ class RoadmapFeaturesTest {
         val sageOlive = resolveThemePalette(defaultSettings, "sage_olive")
         assertEquals("sage_olive", sageOlive.activeId)
         assertFalse(sageOlive.isDark)
-        assertEquals(Color(0xFF1E3A24), sageOlive.textPrimary)
+        assertEquals(Color(0xFF1C3620), sageOlive.textPrimary)
 
         val royalNavyGold = resolveThemePalette(defaultSettings, "royal_navy_gold")
         assertEquals("royal_navy_gold", royalNavyGold.activeId)
         assertTrue(royalNavyGold.isDark)
-        assertEquals(Color(0xFF071D49), royalNavyGold.background)
+        assertEquals(Color(0xFF101633), royalNavyGold.background)
 
         val petrolCyan = resolveThemePalette(defaultSettings, "petrol_cyan")
         assertEquals("petrol_cyan", petrolCyan.activeId)

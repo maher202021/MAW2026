@@ -70,7 +70,7 @@ object OsmContributionManager {
                 )
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("OsmContribution", "Contribution submission failed: ${e.message}", e)
         }
         return list
     }

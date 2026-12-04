@@ -151,8 +151,95 @@ class WalletManager(private val context: Context? = null) {
         }
     }
 
+    private fun validateWalletAmount(amount: Double, currency: String): Result<String> {
+        val cur = currency.trim().uppercase()
+        if (cur !in setOf("YER", "USD", "SAR")) {
+            return Result.failure(IllegalArgumentException("العملة غير مدعومة: $currency"))
+        }
+        if (!amount.isFinite() || amount <= 0.0) {
+            return Result.failure(IllegalArgumentException("المبلغ المالي يجب أن يكون أكبر من الصفر."))
+        }
+        if (cur == "YER" && amount % 1.0 != 0.0) {
+            return Result.failure(IllegalArgumentException("الريال اليمني لا يدعم الكسور."))
+        }
+        return Result.success(cur)
+    }
+
+    private suspend fun invokeServerWalletOperation(
+        operation: String,
+        walletId: String,
+        amount: Double,
+        currency: String,
+        targetWalletId: String = "",
+        note: String = "",
+        referenceNumber: String = ""
+    ): Pair<Wallet, Transaction>? {
+        val currentUser = try {
+            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+        } catch (_: Throwable) {
+            null
+        } ?: return null
+
+        val payload = hashMapOf(
+            "operation" to operation,
+            "walletId" to walletId,
+            "targetWalletId" to targetWalletId,
+            "amount" to amount,
+            "currency" to currency,
+            "note" to note,
+            "referenceNumber" to referenceNumber,
+            "actorUid" to currentUser.uid
+        )
+
+        val result = com.google.firebase.functions.FirebaseFunctions.getInstance()
+            .getHttpsCallable("walletOperation")
+            .call(payload)
+            .await()
+
+        val root = result.data as? Map<*, *> ?: return null
+        val txMap = root["transaction"] as? Map<*, *> ?: return null
+        val walletMap = root["wallet"] as? Map<*, *>
+
+        val tx = Transaction(
+            id = (txMap["id"] as? String).orEmpty().ifBlank { "TXN-${UUID.randomUUID().toString().take(8).uppercase()}" },
+            walletId = (txMap["walletId"] as? String).orEmpty().ifBlank { walletId },
+            userId = (txMap["userId"] as? String).orEmpty().ifBlank { walletId.removePrefix("wallet_") },
+            type = (txMap["type"] as? String).orEmpty().ifBlank { operation },
+            amount = (txMap["amount"] as? Number)?.toDouble() ?: amount,
+            balanceAfter = (txMap["balanceAfter"] as? Number)?.toDouble() ?: 0.0,
+            currency = (txMap["currency"] as? String).orEmpty().ifBlank { currency },
+            targetWalletId = (txMap["targetWalletId"] as? String).orEmpty(),
+            referenceNumber = (txMap["referenceNumber"] as? String).orEmpty(),
+            note = (txMap["note"] as? String).orEmpty(),
+            timestamp = (txMap["timestamp"] as? Number)?.toLong() ?: System.currentTimeMillis(),
+            status = (txMap["status"] as? String).orEmpty().ifBlank { TransactionStatus.COMPLETED.name }
+        )
+        val wallet = Wallet(
+            id = (walletMap?.get("id") as? String).orEmpty().ifBlank { walletId },
+            userId = (walletMap?.get("userId") as? String).orEmpty().ifBlank { walletId.removePrefix("wallet_") },
+            type = (walletMap?.get("type") as? String).orEmpty().ifBlank { "USER" },
+            balanceYer = (walletMap?.get("balanceYer") as? Number)?.toDouble() ?: 0.0,
+            balanceUsd = (walletMap?.get("balanceUsd") as? Number)?.toDouble() ?: 0.0,
+            balanceSar = (walletMap?.get("balanceSar") as? Number)?.toDouble() ?: 0.0,
+            balance = (walletMap?.get("balance") as? Number)?.toDouble() ?: 0.0,
+            currency = (walletMap?.get("currency") as? String).orEmpty().ifBlank { "YER" },
+            status = (walletMap?.get("status") as? String).orEmpty().ifBlank { "ACTIVE" },
+            updatedAt = (walletMap?.get("updatedAt") as? Number)?.toLong() ?: System.currentTimeMillis()
+        )
+        return Pair(wallet, tx)
+    }
+
+    private fun cacheLocalResult(updated: Wallet, tx: Transaction) {
+        localWallets[updated.id] = updated
+        if (updated.userId.isNotBlank()) localWallets[updated.userId] = updated
+        val currentList = _transactionsFlow.value.toMutableList()
+        currentList.add(0, tx)
+        _transactionsFlow.value = currentList
+        saveTransactionsToCache(currentList)
+    }
+
     /**
-     * 2. إيداع رصيد في المحفظة بعملات متعددة باستخدام Transcation لضمان التزامن والأمان
+     * 2. إيداع رصيد في المحفظة بعملات متعددة باستخدام الخادم الآمن أو المعاملة الذرية
      */
     suspend fun deposit(
         walletId: String,
@@ -162,21 +249,44 @@ class WalletManager(private val context: Context? = null) {
         paymentMethod: String = "INTERNAL_WALLET"
     ): Result<Transaction> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
-            if (amount <= 0) return@withContext Result.failure(IllegalArgumentException("مبلغ الإيداع يجب أن يكون أكبر من الصفر"))
-            if (amount % 1 != 0.0 && currency.uppercase() == "YER") {
-                return@withContext Result.failure(IllegalArgumentException("الريال اليمني لا يدعم الكسور"))
+            val cleanWalletId = walletId.trim()
+            if (cleanWalletId.isBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("معرف المحفظة مطلوب."))
+            }
+            val cur = validateWalletAmount(amount, currency).getOrElse { return@withContext Result.failure(it) }
+
+            val serverPair = try {
+                invokeServerWalletOperation(
+                    operation = "DEPOSIT",
+                    walletId = cleanWalletId,
+                    amount = amount,
+                    currency = cur,
+                    note = note.ifBlank { "إيداع رصيد" }
+                )
+            } catch (e: com.google.firebase.functions.FirebaseFunctionsException) {
+                if (e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.PERMISSION_DENIED ||
+                    e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.INVALID_ARGUMENT ||
+                    e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION
+                ) {
+                    return@withContext Result.failure(e)
+                }
+                null
+            } catch (_: Throwable) {
+                null
             }
 
-            val cur = currency.uppercase()
-            val walletRef = firestore.collection("wallets").document(walletId)
+            if (serverPair != null) {
+                cacheLocalResult(serverPair.first, serverPair.second)
+                return@withContext Result.success(serverPair.second)
+            }
 
+            val walletRef = firestore.collection("wallets").document(cleanWalletId)
             val txResult = firestore.runTransaction { transaction ->
                 val snapshot = transaction.get(walletRef)
-                
                 val current = if (snapshot.exists()) {
-                    snapshot.toObject(Wallet::class.java) ?: Wallet(id = walletId, userId = walletId.replace("wallet_", ""))
+                    snapshot.toObject(Wallet::class.java) ?: Wallet(id = cleanWalletId, userId = cleanWalletId.removePrefix("wallet_"))
                 } else {
-                    Wallet(id = walletId, userId = walletId.replace("wallet_", ""))
+                    Wallet(id = cleanWalletId, userId = cleanWalletId.removePrefix("wallet_"))
                 }
 
                 if (current.status == "FROZEN") {
@@ -186,16 +296,14 @@ class WalletManager(private val context: Context? = null) {
                 val newYer = if (cur == "YER") current.balanceYer + amount else current.balanceYer
                 val newUsd = if (cur == "USD") current.balanceUsd + amount else current.balanceUsd
                 val newSar = if (cur == "SAR") current.balanceSar + amount else current.balanceSar
-                val primaryBalance = newYer
 
                 val updated = current.copy(
                     balanceYer = newYer,
                     balanceUsd = newUsd,
                     balanceSar = newSar,
-                    balance = primaryBalance,
+                    balance = newYer,
                     updatedAt = System.currentTimeMillis()
                 )
-                
                 transaction.set(walletRef, updated)
 
                 val tx = Transaction(
@@ -215,31 +323,19 @@ class WalletManager(private val context: Context? = null) {
                     timestamp = System.currentTimeMillis(),
                     status = TransactionStatus.COMPLETED.name
                 )
-
-                val txRef = firestore.collection("wallet_transactions").document(tx.id)
-                transaction.set(txRef, tx)
-
+                transaction.set(firestore.collection("wallet_transactions").document(tx.id), tx)
                 Pair(updated, tx)
             }.await()
 
-            val updated = txResult.first
-            val tx = txResult.second
-            
-            localWallets[updated.id] = updated
-            localWallets[updated.userId] = updated
-            val currentList = _transactionsFlow.value.toMutableList()
-            currentList.add(0, tx)
-            _transactionsFlow.value = currentList
-            saveTransactionsToCache(currentList)
-
-            Result.success(tx)
+            cacheLocalResult(txResult.first, txResult.second)
+            Result.success(txResult.second)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
     /**
-     * 3. سحب رصيد من المحفظة باستخدام runTransaction للأمان المالي
+     * 3. سحب رصيد من المحفظة باستخدام الخادم الآمن أو المعاملة الذرية
      */
     suspend fun withdraw(
         walletId: String,
@@ -248,21 +344,44 @@ class WalletManager(private val context: Context? = null) {
         note: String = "سحب رصيد"
     ): Result<Transaction> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
-            if (amount <= 0) return@withContext Result.failure(IllegalArgumentException("مبلغ السحب يجب أن يكون أكبر من الصفر"))
-            if (amount % 1 != 0.0 && currency.uppercase() == "YER") {
-                return@withContext Result.failure(IllegalArgumentException("الريال اليمني لا يدعم الكسور"))
+            val cleanWalletId = walletId.trim()
+            if (cleanWalletId.isBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("معرف المحفظة مطلوب."))
+            }
+            val cur = validateWalletAmount(amount, currency).getOrElse { return@withContext Result.failure(it) }
+
+            val serverPair = try {
+                invokeServerWalletOperation(
+                    operation = "WITHDRAWAL",
+                    walletId = cleanWalletId,
+                    amount = amount,
+                    currency = cur,
+                    note = note.ifBlank { "سحب رصيد" }
+                )
+            } catch (e: com.google.firebase.functions.FirebaseFunctionsException) {
+                if (e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.PERMISSION_DENIED ||
+                    e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.INVALID_ARGUMENT ||
+                    e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION
+                ) {
+                    return@withContext Result.failure(e)
+                }
+                null
+            } catch (_: Throwable) {
+                null
             }
 
-            val cur = currency.uppercase()
-            val walletRef = firestore.collection("wallets").document(walletId)
+            if (serverPair != null) {
+                cacheLocalResult(serverPair.first, serverPair.second)
+                return@withContext Result.success(serverPair.second)
+            }
 
+            val walletRef = firestore.collection("wallets").document(cleanWalletId)
             val txResult = firestore.runTransaction { transaction ->
                 val snapshot = transaction.get(walletRef)
-                
                 val current = if (snapshot.exists()) {
-                    snapshot.toObject(Wallet::class.java) ?: Wallet(id = walletId, userId = walletId.replace("wallet_", ""))
+                    snapshot.toObject(Wallet::class.java) ?: Wallet(id = cleanWalletId, userId = cleanWalletId.removePrefix("wallet_"))
                 } else {
-                    Wallet(id = walletId, userId = walletId.replace("wallet_", ""))
+                    Wallet(id = cleanWalletId, userId = cleanWalletId.removePrefix("wallet_"))
                 }
 
                 if (current.status == "FROZEN") {
@@ -274,7 +393,6 @@ class WalletManager(private val context: Context? = null) {
                     "SAR" -> current.balanceSar
                     else -> current.balanceYer
                 }
-
                 if (available < amount) {
                     throw IllegalStateException("الرصيد غير كافٍ. الرصيد المتاح: $available $cur")
                 }
@@ -290,7 +408,6 @@ class WalletManager(private val context: Context? = null) {
                     balance = newYer,
                     updatedAt = System.currentTimeMillis()
                 )
-                
                 transaction.set(walletRef, updated)
 
                 val tx = Transaction(
@@ -309,31 +426,19 @@ class WalletManager(private val context: Context? = null) {
                     timestamp = System.currentTimeMillis(),
                     status = TransactionStatus.COMPLETED.name
                 )
-                
-                val txRef = firestore.collection("wallet_transactions").document(tx.id)
-                transaction.set(txRef, tx)
-
+                transaction.set(firestore.collection("wallet_transactions").document(tx.id), tx)
                 Pair(updated, tx)
             }.await()
 
-            val updated = txResult.first
-            val tx = txResult.second
-            
-            localWallets[updated.id] = updated
-            localWallets[updated.userId] = updated
-            val currentList = _transactionsFlow.value.toMutableList()
-            currentList.add(0, tx)
-            _transactionsFlow.value = currentList
-            saveTransactionsToCache(currentList)
-
-            Result.success(tx)
+            cacheLocalResult(txResult.first, txResult.second)
+            Result.success(txResult.second)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
     /**
-     * 4. تحويل رصيد بين محفظتين باستخدام runTransaction المزدوج
+     * 4. تحويل رصيد بين محفظتين باستخدام الخادم الآمن أو المعاملة المزدوجة
      */
     suspend fun transfer(
         fromWalletId: String,
@@ -342,18 +447,51 @@ class WalletManager(private val context: Context? = null) {
         currency: String = "YER"
     ): Result<Transaction> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
-            if (amount <= 0) return@withContext Result.failure(IllegalArgumentException("مبلغ التحويل غير صالح"))
-            
-            val cur = currency.uppercase()
-            val senderRef = firestore.collection("wallets").document(fromWalletId)
-            val receiverRef = firestore.collection("wallets").document(toWalletId)
+            val cleanFrom = fromWalletId.trim()
+            val cleanTo = toWalletId.trim()
+            if (cleanFrom.isBlank() || cleanTo.isBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("معرف محفظة المرسل والمستلم مطلوب."))
+            }
+            if (cleanFrom == cleanTo) {
+                return@withContext Result.failure(IllegalArgumentException("لا يمكن التحويل إلى نفس المحفظة."))
+            }
+            val cur = validateWalletAmount(amount, currency).getOrElse { return@withContext Result.failure(it) }
+
+            val serverPair = try {
+                invokeServerWalletOperation(
+                    operation = "TRANSFER",
+                    walletId = cleanFrom,
+                    targetWalletId = cleanTo,
+                    amount = amount,
+                    currency = cur,
+                    note = "تحويل إلى $cleanTo"
+                )
+            } catch (e: com.google.firebase.functions.FirebaseFunctionsException) {
+                if (e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.PERMISSION_DENIED ||
+                    e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.INVALID_ARGUMENT ||
+                    e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION
+                ) {
+                    return@withContext Result.failure(e)
+                }
+                null
+            } catch (_: Throwable) {
+                null
+            }
+
+            if (serverPair != null) {
+                cacheLocalResult(serverPair.first, serverPair.second)
+                return@withContext Result.success(serverPair.second)
+            }
+
+            val senderRef = firestore.collection("wallets").document(cleanFrom)
+            val receiverRef = firestore.collection("wallets").document(cleanTo)
 
             val txResult = firestore.runTransaction { transaction ->
                 val senderSnap = transaction.get(senderRef)
                 val receiverSnap = transaction.get(receiverRef)
-                
-                val sender = if (senderSnap.exists()) senderSnap.toObject(Wallet::class.java)!! else Wallet(id = fromWalletId, userId = fromWalletId.replace("wallet_", ""))
-                val receiver = if (receiverSnap.exists()) receiverSnap.toObject(Wallet::class.java)!! else Wallet(id = toWalletId, userId = toWalletId.replace("wallet_", ""))
+
+                val sender = if (senderSnap.exists()) senderSnap.toObject(Wallet::class.java)!! else Wallet(id = cleanFrom, userId = cleanFrom.removePrefix("wallet_"))
+                val receiver = if (receiverSnap.exists()) receiverSnap.toObject(Wallet::class.java)!! else Wallet(id = cleanTo, userId = cleanTo.removePrefix("wallet_"))
 
                 if (sender.status == "FROZEN" || receiver.status == "FROZEN") {
                     throw IllegalStateException("إحدى المحافظ مجمدة")
@@ -364,7 +502,6 @@ class WalletManager(private val context: Context? = null) {
                     "SAR" -> sender.balanceSar
                     else -> sender.balanceYer
                 }
-
                 if (senderAvailable < amount) {
                     throw IllegalStateException("رصيد المرسل غير كافٍ")
                 }
@@ -376,7 +513,6 @@ class WalletManager(private val context: Context? = null) {
                     balance = if (cur == "YER") sender.balanceYer - amount else sender.balanceYer,
                     updatedAt = System.currentTimeMillis()
                 )
-
                 val updatedReceiver = receiver.copy(
                     balanceYer = if (cur == "YER") receiver.balanceYer + amount else receiver.balanceYer,
                     balanceUsd = if (cur == "USD") receiver.balanceUsd + amount else receiver.balanceUsd,
@@ -384,7 +520,7 @@ class WalletManager(private val context: Context? = null) {
                     balance = if (cur == "YER") receiver.balanceYer + amount else receiver.balanceYer,
                     updatedAt = System.currentTimeMillis()
                 )
-                
+
                 transaction.set(senderRef, updatedSender)
                 transaction.set(receiverRef, updatedReceiver)
 
@@ -401,28 +537,16 @@ class WalletManager(private val context: Context? = null) {
                     },
                     currency = cur,
                     targetWalletId = updatedReceiver.id,
-                    note = "تحويل إلى $toWalletId",
+                    note = "تحويل إلى $cleanTo",
                     timestamp = System.currentTimeMillis(),
                     status = TransactionStatus.COMPLETED.name
                 )
-                
-                val txRef = firestore.collection("wallet_transactions").document(tx.id)
-                transaction.set(txRef, tx)
-                
+                transaction.set(firestore.collection("wallet_transactions").document(tx.id), tx)
                 Pair(updatedSender, tx)
             }.await()
 
-            val updatedSender = txResult.first
-            val tx = txResult.second
-            
-            localWallets[updatedSender.id] = updatedSender
-            localWallets[updatedSender.userId] = updatedSender
-            val currentList = _transactionsFlow.value.toMutableList()
-            currentList.add(0, tx)
-            _transactionsFlow.value = currentList
-            saveTransactionsToCache(currentList)
-
-            Result.success(tx)
+            cacheLocalResult(txResult.first, txResult.second)
+            Result.success(txResult.second)
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -477,6 +601,7 @@ class WalletManager(private val context: Context? = null) {
     }
 
     fun freezeWallet(walletId: String, reason: String = ""): Result<Boolean> {
+        if (walletId.isBlank()) return Result.failure(IllegalArgumentException("معرف المحفظة مطلوب."))
         return try {
             val wallet = getOrCreateWallet(walletId)
             val now = System.currentTimeMillis()
@@ -499,6 +624,7 @@ class WalletManager(private val context: Context? = null) {
     }
 
     fun unfreezeWallet(walletId: String): Result<Boolean> {
+        if (walletId.isBlank()) return Result.failure(IllegalArgumentException("معرف المحفظة مطلوب."))
         return try {
             val wallet = getOrCreateWallet(walletId)
             val now = System.currentTimeMillis()
@@ -531,20 +657,49 @@ class WalletManager(private val context: Context? = null) {
         orderId: String
     ): Result<Transaction> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
-            if (amount <= 0) return@withContext Result.failure(IllegalArgumentException("مبلغ الحجز غير صالح"))
-            val cur = currency.uppercase()
-            val available = getBalance(walletId, cur)
+            val cleanWalletId = walletId.trim()
+            val cleanOrderId = orderId.trim()
+            if (cleanWalletId.isBlank() || cleanOrderId.isBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("معرف المحفظة ومعرف الطلب مطلوبان."))
+            }
+            val cur = validateWalletAmount(amount, currency).getOrElse { return@withContext Result.failure(it) }
+
+            val serverPair = try {
+                invokeServerWalletOperation(
+                    operation = "AUTHORIZE_HOLD",
+                    walletId = cleanWalletId,
+                    amount = amount,
+                    currency = cur,
+                    note = "حجز مالي مؤقت للطلب #$cleanOrderId",
+                    referenceNumber = cleanOrderId
+                )
+            } catch (e: com.google.firebase.functions.FirebaseFunctionsException) {
+                if (e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.PERMISSION_DENIED ||
+                    e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.INVALID_ARGUMENT ||
+                    e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION
+                ) {
+                    return@withContext Result.failure(e)
+                }
+                null
+            } catch (_: Throwable) {
+                null
+            }
+            if (serverPair != null) {
+                cacheLocalResult(serverPair.first, serverPair.second)
+                return@withContext Result.success(serverPair.second)
+            }
+
+            val available = getBalance(cleanWalletId, cur)
             if (available < amount) {
                 return@withContext Result.failure(IllegalStateException("رصيد المحفظة غير كافٍ للحجز"))
             }
 
-            // اقتطاع المبلغ ووضعه في حالة حجز مؤقت PENDING_HOLD
-            withdraw(walletId, amount, cur, "حجز مالي مؤقت للطلب #$orderId").fold(
+            withdraw(cleanWalletId, amount, cur, "حجز مالي مؤقت للطلب #$cleanOrderId").fold(
                 onSuccess = { tx ->
                     val holdTx = tx.copy(
                         status = "PENDING_HOLD",
-                        referenceNumber = orderId,
-                        note = "حجز مالي معلق للطلب #$orderId"
+                        referenceNumber = cleanOrderId,
+                        note = "حجز مالي معلق للطلب #$cleanOrderId"
                     )
                     Result.success(holdTx)
                 },
@@ -563,8 +718,41 @@ class WalletManager(private val context: Context? = null) {
         currency: String = "YER"
     ): Result<Boolean> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
-            // تحويل المبلغ المحجوز نهائياً لحساب الفني بعد إتمام وتسليم الخدمة
-            deposit(providerWalletId, amount, currency, "سداد مستحقات الخدمة من الحجز $holdTransactionId").fold(
+            val cleanWalletId = walletId.trim()
+            val cleanHoldId = holdTransactionId.trim()
+            val cleanProviderId = providerWalletId.trim()
+            if (cleanWalletId.isBlank() || cleanHoldId.isBlank() || cleanProviderId.isBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("بيانات التقاط المبلغ المعلق غير مكتملة."))
+            }
+            val cur = validateWalletAmount(amount, currency).getOrElse { return@withContext Result.failure(it) }
+
+            val serverPair = try {
+                invokeServerWalletOperation(
+                    operation = "CAPTURE_HOLD",
+                    walletId = cleanWalletId,
+                    targetWalletId = cleanProviderId,
+                    amount = amount,
+                    currency = cur,
+                    note = "سداد مستحقات الخدمة من الحجز $cleanHoldId",
+                    referenceNumber = cleanHoldId
+                )
+            } catch (e: com.google.firebase.functions.FirebaseFunctionsException) {
+                if (e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.PERMISSION_DENIED ||
+                    e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.INVALID_ARGUMENT ||
+                    e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION
+                ) {
+                    return@withContext Result.failure(e)
+                }
+                null
+            } catch (_: Throwable) {
+                null
+            }
+            if (serverPair != null) {
+                cacheLocalResult(serverPair.first, serverPair.second)
+                return@withContext Result.success(true)
+            }
+
+            deposit(cleanProviderId, amount, cur, "سداد مستحقات الخدمة من الحجز $cleanHoldId").fold(
                 onSuccess = { Result.success(true) },
                 onFailure = { Result.failure(it) }
             )
@@ -581,8 +769,39 @@ class WalletManager(private val context: Context? = null) {
         reason: String = "إلغاء الطلب"
     ): Result<Boolean> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
-            // تحرير الحجز وإعادة المبلغ فوراً لمحفظة العميل عند الإلغاء
-            deposit(walletId, amount, currency, "استرجاع مبلغ الحجز المعلق: $reason").fold(
+            val cleanWalletId = walletId.trim()
+            val cleanHoldId = holdTransactionId.trim()
+            if (cleanWalletId.isBlank() || cleanHoldId.isBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("بيانات تحرير المبلغ المعلق غير مكتملة."))
+            }
+            val cur = validateWalletAmount(amount, currency).getOrElse { return@withContext Result.failure(it) }
+
+            val serverPair = try {
+                invokeServerWalletOperation(
+                    operation = "RELEASE_HOLD",
+                    walletId = cleanWalletId,
+                    amount = amount,
+                    currency = cur,
+                    note = "استرجاع مبلغ الحجز المعلق: $reason",
+                    referenceNumber = cleanHoldId
+                )
+            } catch (e: com.google.firebase.functions.FirebaseFunctionsException) {
+                if (e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.PERMISSION_DENIED ||
+                    e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.INVALID_ARGUMENT ||
+                    e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION
+                ) {
+                    return@withContext Result.failure(e)
+                }
+                null
+            } catch (_: Throwable) {
+                null
+            }
+            if (serverPair != null) {
+                cacheLocalResult(serverPair.first, serverPair.second)
+                return@withContext Result.success(true)
+            }
+
+            deposit(cleanWalletId, amount, cur, "استرجاع مبلغ الحجز المعلق: $reason").fold(
                 onSuccess = { Result.success(true) },
                 onFailure = { Result.failure(it) }
             )

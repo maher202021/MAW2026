@@ -1,5 +1,12 @@
 # Proguard rules
--keepattributes Signature,Annotation,*Annotation*,InnerClasses,EnclosingMethod
+-keepattributes Signature,Annotation,*Annotation*,InnerClasses,EnclosingMethod,JavascriptInterface
+-keep @androidx.annotation.Keep class * { *; }
+-keepclassmembers class * {
+    @androidx.annotation.Keep *;
+}
+-keep class * extends androidx.lifecycle.ViewModel {
+    <init>(...);
+}
 -keep class com.google.firebase.** { *; }
 -keep class com.serviseyem.models.** { *; }
 -keepclassmembers class com.serviseyem.models.** { *; }
@@ -22,3 +29,5 @@
 -dontwarn com.google.firebase.**
 -dontnote com.google.firebase.**
 -dontwarn io.github.rallista.valhalla.**
+-dontwarn io.agora.**
+-dontwarn android.security.keystore.**

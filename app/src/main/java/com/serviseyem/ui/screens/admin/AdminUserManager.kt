@@ -379,7 +379,7 @@ fun UserItem(
                             val cleanPhone = phone.replace("+", "").replace(" ", "").trim()
                             val msg = android.net.Uri.encode("مرحباً $name، تواصل من إدارة تطبيق دليل خدمات اليمن:")
                             val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$cleanPhone?text=$msg"))
-                            try { context.startActivity(intent) } catch (e: Exception) { e.printStackTrace() }
+                            try { context.startActivity(intent) } catch (e: Exception) { android.util.Log.w("AdminUserManager", "External launch failed: ${e.message}", e) }
                         },
                         shape = RoundedCornerShape(8.dp),
                         border = BorderStroke(1.dp, Color(0xFF25D366)),
@@ -393,7 +393,7 @@ fun UserItem(
                             val cleanPhone = phone.replace("+", "").replace(" ", "").trim()
                             val msg = android.net.Uri.encode("مرحباً $name، تواصل من إدارة تطبيق دليل خدمات اليمن:")
                             val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/share/url?url=$cleanPhone&text=$msg"))
-                            try { context.startActivity(intent) } catch (e: Exception) { e.printStackTrace() }
+                            try { context.startActivity(intent) } catch (e: Exception) { android.util.Log.w("AdminUserManager", "External launch failed: ${e.message}", e) }
                         },
                         shape = RoundedCornerShape(8.dp),
                         border = BorderStroke(1.dp, Color(0xFF0088CC)),

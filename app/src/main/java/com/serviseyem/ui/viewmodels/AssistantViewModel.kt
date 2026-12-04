@@ -673,7 +673,7 @@ class AssistantViewModel : ViewModel() {
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("AssistantViewModel", "Gemini query error: ${e.message}", e)
         }
 
         val (localText, localEntities) = generateLocalOfflineResponse(prompt, mainViewModel)

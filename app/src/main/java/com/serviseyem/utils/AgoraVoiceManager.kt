@@ -151,7 +151,7 @@ class AgoraVoiceManager(private val context: Context) {
         try {
             audioManager.isMicrophoneMute = newMute
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("AgoraVoiceManager", "Audio call error: ${e.message}", e)
         }
     }
 
@@ -169,7 +169,7 @@ class AgoraVoiceManager(private val context: Context) {
             audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
             audioManager.isSpeakerphoneOn = speakerOn
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("AgoraVoiceManager", "Audio call error: ${e.message}", e)
         }
     }
 
@@ -212,7 +212,7 @@ class AgoraVoiceManager(private val context: Context) {
             audioManager.isSpeakerphoneOn = false
             audioManager.isMicrophoneMute = false
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("AgoraVoiceManager", "Audio call error: ${e.message}", e)
         }
 
         handler.postDelayed({

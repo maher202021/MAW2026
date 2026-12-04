@@ -30,7 +30,7 @@
             android:layout_marginEnd="@dimen/spacing_xs"
             android:background="@drawable/widget_btn_rounded"
             android:backgroundTint="#DC2626"
-            android:text="🚨 عاجل"
+            android:text="@string/widget_btn_urgent"
             android:textColor="#FFFFFF"
             android:textSize="@dimen/text_sm"
             android:textStyle="bold" />
@@ -43,7 +43,7 @@
             android:layout_marginEnd="@dimen/spacing_xs"
             android:background="@drawable/widget_btn_rounded"
             android:backgroundTint="#0284C7"
-            android:text="🗺️ خريطة"
+            android:text="@string/widget_btn_map"
             android:textColor="#FFFFFF"
             android:textSize="@dimen/text_sm"
             android:textStyle="bold" />
@@ -56,7 +56,7 @@
             android:layout_marginEnd="@dimen/spacing_xs"
             android:background="@drawable/widget_btn_rounded"
             android:backgroundTint="#059669"
-            android:text="📋 حجوزاتي"
+            android:text="@string/widget_btn_bookings"
             android:textColor="#FFFFFF"
             android:textSize="@dimen/text_sm"
             android:textStyle="bold" />
@@ -68,7 +68,7 @@
             android:layout_weight="1"
             android:background="@drawable/widget_btn_rounded"
             android:backgroundTint="#1E293B"
-            android:text="🌟 المجمع"
+            android:text="@string/widget_btn_community"
             android:textColor="#FFFFFF"
             android:textSize="@dimen/text_sm"
             android:textStyle="bold" />

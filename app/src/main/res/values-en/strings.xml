@@ -312,4 +312,10 @@
     <string name="about_website">Website</string>
     <string name="about_copyright">© %1$d All rights reserved</string>
 
+    <!-- HOME WIDGET -->
+    <string name="widget_btn_urgent">🚨 Urgent</string>
+    <string name="widget_btn_map">🗺️ Map</string>
+    <string name="widget_btn_bookings">📋 Bookings</string>
+    <string name="widget_btn_community">🌟 Community</string>
+
 </resources>

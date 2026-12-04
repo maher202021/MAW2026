@@ -310,4 +310,10 @@
     <string name="about_contact_phone">رقم الهاتف</string>
     <string name="about_website">الموقع الإلكتروني</string>
     <string name="about_copyright">© %1$d جميع الحقوق محفوظة</string>
+
+    <!-- HOME WIDGET -->
+    <string name="widget_btn_urgent">🚨 عاجل</string>
+    <string name="widget_btn_map">🗺️ خريطة</string>
+    <string name="widget_btn_bookings">📋 حجوزاتي</string>
+    <string name="widget_btn_community">🌟 المجمع</string>
 </resources>

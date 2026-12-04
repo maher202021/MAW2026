@@ -35,7 +35,7 @@ open class BaseViewModel : ViewModel() {
     open val firestoreListeners = java.util.concurrent.CopyOnWriteArrayList<ListenerRegistration>()
 
     val coroutineExceptionHandler = kotlinx.coroutines.CoroutineExceptionHandler { _, throwable ->
-        throwable.printStackTrace()
+        android.util.Log.e("BaseViewModel", "Uncaught coroutine error: ${throwable.message}", throwable)
         com.serviseyem.utils.AppErrorLogManager.logFirestoreError(
             "CoroutineUncaught",
             throwable.localizedMessage ?: "Unhandled Coroutine Exception",
@@ -51,12 +51,12 @@ open class BaseViewModel : ViewModel() {
                 try {
                     iterator.next().remove()
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("BaseViewModel", "Coroutine/Firestore error: ${e.message}", e)
                 }
             }
             firestoreListeners.clear()
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("BaseViewModel", "Coroutine/Firestore error: ${e.message}", e)
         }
     }
 
@@ -67,7 +67,7 @@ open class BaseViewModel : ViewModel() {
         try {
             block()
         } catch (e: Throwable) {
-            e.printStackTrace()
+            android.util.Log.w("BaseViewModel", "Coroutine/Firestore error: ${e.message}", e)
             com.serviseyem.utils.AppErrorLogManager.logFirestoreError(
                 "LaunchSafe",
                 e.localizedMessage ?: "Error in launchSafe",
@@ -129,7 +129,7 @@ open class BaseViewModel : ViewModel() {
             val result = operation()
             onSuccess(result)
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("BaseViewModel", "Coroutine/Firestore error: ${e.message}", e)
             com.serviseyem.utils.AppErrorLogManager.logFirestoreError("FirestoreCall", errorMessage, e)
             triggerNotification("❌ $errorMessage: ${e.localizedMessage}")
             onError(e)
@@ -149,7 +149,7 @@ open class BaseViewModel : ViewModel() {
             }
             onSuccess(result)
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("BaseViewModel", "Coroutine/Firestore error: ${e.message}", e)
             com.serviseyem.utils.AppErrorLogManager.logFirestoreError("FirestoreCoroutineException", errorMessage, e)
             triggerNotification("❌ $errorMessage: ${e.localizedMessage}")
             onError(e)
@@ -175,7 +175,7 @@ open class BaseViewModel : ViewModel() {
                 }
             )
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("BaseViewModel", "Coroutine/Firestore error: ${e.message}", e)
             com.serviseyem.utils.AppErrorLogManager.logFirestoreError("FirestoreException", errorMessage, e)
             triggerNotification("❌ $errorMessage: ${e.localizedMessage}")
             onError(e)
@@ -247,7 +247,7 @@ open class BaseViewModel : ViewModel() {
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("BaseViewModel", "Coroutine/Firestore error: ${e.message}", e)
             input
         }
     }
@@ -300,7 +300,7 @@ class FirestorePaginationHelper<T : Any>(
             return items
             
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("BaseViewModel", "Coroutine/Firestore error: ${e.message}", e)
             return emptyList()
         }
     }

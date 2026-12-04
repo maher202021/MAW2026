@@ -131,7 +131,7 @@ class ReportTestRunner(private val context: Context) {
                 "reporterName" to testReporterName,
                 "reportedEntityId" to testProviderId,
                 "reason" to "تلف ممتلكات أثناء الخدمة",
-                "imageUrl" to "https://example.com/uploads/damage.jpg",
+                "imageUrl" to "https://storage.serviseyem.local/uploads/damage.jpg",
                 "status" to "OPEN",
                 "createdAt" to System.currentTimeMillis()
             )

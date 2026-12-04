@@ -156,7 +156,7 @@ class GnssDiagnosticsManager(private val context: Context) {
                 isListening = true
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("GnssDiagnostics", "GNSS registration failed: ${e.message}", e)
         }
     }
 
@@ -169,7 +169,7 @@ class GnssDiagnosticsManager(private val context: Context) {
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("GnssDiagnostics", "GNSS unregister failed: ${e.message}", e)
         } finally {
             gnssCallback = null
             isListening = false

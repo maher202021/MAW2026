@@ -133,7 +133,7 @@ class ChatTestRunner(private val context: Context) {
                 senderPhone = clientPhone,
                 message = "صورة موقع العمل",
                 mediaType = MediaType.IMAGE,
-                mediaUrl = "https://example.com/images/work_site.jpg",
+                mediaUrl = "https://storage.serviseyem.local/images/work_site.jpg",
                 status = MessageStatus.SENT,
                 timestamp = System.currentTimeMillis()
             )

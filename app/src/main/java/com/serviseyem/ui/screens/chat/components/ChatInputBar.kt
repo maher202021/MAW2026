@@ -314,7 +314,7 @@ fun ChatInputBar(
             liveAmplitudes.clear()
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("ChatInputBar", "Chat input operation failed: ${e.message}", e)
             Toast.makeText(context, "تعذر تشغيل مسجل الصوت", Toast.LENGTH_SHORT).show()
             audioFile?.delete()
             audioFile = null
@@ -345,7 +345,7 @@ fun ChatInputBar(
                     file
                 )
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("ChatInputBar", "Chat input operation failed: ${e.message}", e)
                 null
             }
             if (uri == null) {
@@ -1129,7 +1129,7 @@ private fun sendCurrentLocation(
             Toast.makeText(context, "تم إرسال الموقع الجغرافي", Toast.LENGTH_SHORT).show()
         }
     } catch (e: Exception) {
-        e.printStackTrace()
+        android.util.Log.w("ChatInputBar", "Chat input operation failed: ${e.message}", e)
         Toast.makeText(context, "تعذر مشاركة الموقع: ${e.message}", Toast.LENGTH_SHORT).show()
     }
 }

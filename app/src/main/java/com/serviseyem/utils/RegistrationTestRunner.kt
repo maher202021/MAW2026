@@ -132,7 +132,7 @@ class RegistrationTestRunner(private val context: Context) {
             batch.commit().await()
             onProgress("✅ تم تنظيف جميع كولكشن الحسابات التجريبية بنجاح!")
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("RegistrationTestRunner", "Step error: ${e.message}", e)
             onProgress("⚠️ خطأ أثناء تنظيف البيانات: ${e.localizedMessage}")
         }
     }
@@ -229,7 +229,7 @@ class RegistrationTestRunner(private val context: Context) {
                 step.adminCanSee = true
                 step.notes = "تم كتابة الطلب بنجاح بنظام PENDING"
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("RegistrationTestRunner", "Step error: ${e.message}", e)
                 step.registered = false
                 step.notes = "خطأ في الحقن: ${e.localizedMessage}"
             }
@@ -278,7 +278,7 @@ class RegistrationTestRunner(private val context: Context) {
                         step.notes = "الحالة بعد الرفض في قاعدة البيانات: $statusInDb"
                     }
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("RegistrationTestRunner", "Step error: ${e.message}", e)
                     step.notes = "فشل في الرفض: ${e.localizedMessage}"
                 }
             } else {
@@ -323,7 +323,7 @@ class RegistrationTestRunner(private val context: Context) {
                         step.notes = "تمت الموافقة ولكن المستند لم يظهر في الكولكشن النهائي بعد."
                     }
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("RegistrationTestRunner", "Step error: ${e.message}", e)
                     step.notes = "فشل في الموافقة: ${e.localizedMessage}"
                 }
             }
@@ -380,7 +380,7 @@ class RegistrationTestRunner(private val context: Context) {
 
             file.writeText(sb.toString())
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("RegistrationTestRunner", "Step error: ${e.message}", e)
         }
     }
 }

@@ -84,7 +84,7 @@ fun PropertyCreateEditDialog(
                     pdfBase64Text = base64
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("PropertyCreateEditDialog", "Property image error: ${e.message}", e)
             }
         }
     }

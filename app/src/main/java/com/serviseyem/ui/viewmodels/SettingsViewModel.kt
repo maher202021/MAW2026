@@ -337,7 +337,7 @@ fun initColorSync(context: android.content.Context) {
         colorSchemeListener = db.collection("app_settings").document("color_scheme")
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    error.printStackTrace()
+                    android.util.Log.w("SettingsViewModel", "Color sync listener error: ${error.message}", error)
                     _colorSyncStatus.value = com.serviseyem.data.ColorSyncStatus.NOT_SYNCED
                     return@addSnapshotListener
                 }
@@ -405,7 +405,7 @@ fun initColorSync(context: android.content.Context) {
                             }
                         }
                     } catch (e: Exception) {
-                        e.printStackTrace()
+                        android.util.Log.w("SettingsViewModel", "Settings operation error: ${e.message}", e)
                         _colorSyncStatus.value = com.serviseyem.data.ColorSyncStatus.NOT_SYNCED
                     }
                 } else {
@@ -448,7 +448,7 @@ fun initColorSync(context: android.content.Context) {
                                         }
                                     }
                                 } catch (e: Exception) {
-                                    e.printStackTrace()
+                                    android.util.Log.w("SettingsViewModel", "Settings operation error: ${e.message}", e)
                                 }
                             }
                         }
@@ -815,7 +815,7 @@ fun createSystemBackup(onComplete: (Boolean, String) -> Unit) {
                     onComplete(true, jsonStr)
                 }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("SettingsViewModel", "Settings operation error: ${e.message}", e)
             onComplete(false, e.message ?: "Unknown error")
         }
     }
@@ -928,7 +928,7 @@ fun restoreSystemFromBackup(jsonStr: String, onComplete: (Boolean, String) -> Un
             mainViewModel.triggerNotification("💚 تم استعادة قاعدة البيانات الشاملة بنجاح ومزامنتها سحابياً!")
             onComplete(true, "Success")
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("SettingsViewModel", "Settings operation error: ${e.message}", e)
             onComplete(false, e.message ?: "Unknown parsing error")
         }
     }
