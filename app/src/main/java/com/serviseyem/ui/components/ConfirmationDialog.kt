@@ -54,7 +54,8 @@ fun ConfirmationDialog(
     isDestructive: Boolean = false,
     isLoading: Boolean = false,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    themeColors: com.serviseyem.utils.VisualThemePalette? = null
 ) {
     if (!isVisible) return
 
@@ -65,7 +66,7 @@ fun ConfirmationDialog(
     when (dialogType) {
         ConfirmationDialogType.CONFIRM -> {
             icon = Icons.Default.Info
-            primaryColor = if (isDestructive) Color(0xFFEF4444) else Color(0xFF00E5FF)
+            primaryColor = if (isDestructive) Color(0xFFEF4444) else (themeColors?.accent ?: Color(0xFF00E5FF))
             secondaryBgColor = primaryColor.copy(alpha = 0.12f)
         }
         ConfirmationDialogType.WARNING -> {
@@ -85,6 +86,18 @@ fun ConfirmationDialog(
         }
     }
 
+    val containerColor = themeColors?.surface ?: Color(0xFF0F172A)
+    val titleColor = themeColors?.textPrimary ?: Color.White
+    val messageColor = themeColors?.textSecondary ?: Color(0xFFCBD5E1)
+    val cancelBorderColor = themeColors?.border ?: Color(0xFF475569)
+    val cancelTextColor = themeColors?.textSecondary ?: Color(0xFF94A3B8)
+    val confirmBgColor = if (isDestructive) Color(0xFFDC2626) else (themeColors?.primary ?: primaryColor)
+    val confirmContentColor = if (isDestructive || dialogType == ConfirmationDialogType.ERROR) {
+        Color.White
+    } else {
+        themeColors?.onPrimary ?: Color(0xFF0F172A)
+    }
+
     Dialog(
         onDismissRequest = { if (!isLoading) onDismiss() },
         properties = DialogProperties(dismissOnBackPress = !isLoading, dismissOnClickOutside = !isLoading)
@@ -95,7 +108,7 @@ fun ConfirmationDialog(
         ) {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                colors = CardDefaults.cardColors(containerColor = containerColor),
                 border = BorderStroke(1.5.dp, primaryColor.copy(alpha = 0.6f)),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -129,7 +142,7 @@ fun ConfirmationDialog(
                         text = title,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = titleColor,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.testTag("confirmation_dialog_title")
                     )
@@ -138,7 +151,7 @@ fun ConfirmationDialog(
                     Text(
                         text = message,
                         fontSize = 13.sp,
-                        color = Color(0xFFCBD5E1),
+                        color = messageColor,
                         textAlign = TextAlign.Center,
                         lineHeight = 19.sp,
                         modifier = Modifier.testTag("confirmation_dialog_message")
@@ -156,13 +169,13 @@ fun ConfirmationDialog(
                             onClick = onDismiss,
                             enabled = !isLoading,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFF475569)),
+                            border = BorderStroke(1.dp, cancelBorderColor),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = Color(0xFF94A3B8)
+                                contentColor = cancelTextColor
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(44.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("confirmation_dialog_cancel_button")
                         ) {
                             Text(
@@ -178,18 +191,18 @@ fun ConfirmationDialog(
                             enabled = !isLoading,
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isDestructive) Color(0xFFDC2626) else primaryColor,
-                                contentColor = if (isDestructive || dialogType == ConfirmationDialogType.ERROR) Color.White else Color(0xFF0F172A)
+                                containerColor = confirmBgColor,
+                                contentColor = confirmContentColor
                             ),
                             modifier = Modifier
                                 .weight(1.2f)
-                                .height(44.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("confirmation_dialog_confirm_button")
                         ) {
                             if (isLoading) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
-                                    color = if (isDestructive) Color.White else Color(0xFF0F172A),
+                                    color = confirmContentColor,
                                     strokeWidth = 2.dp
                                 )
                             } else {

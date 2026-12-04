@@ -63,6 +63,19 @@ class MainActivity : ComponentActivity() {
     private var lastBackPressTime = 0L
     
     private var voiceResultCallback: ((String) -> Unit)? = null
+    private val showMicRationaleDialog = mutableStateOf(false)
+    private val recordAudioPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            Toast.makeText(this, "🎙️ تم تفعيل الميكروفون بنجاح!", Toast.LENGTH_SHORT).show()
+            voiceResultCallback?.let { callback ->
+                startVoiceInput(callback)
+            }
+        } else {
+            Toast.makeText(this, "❌ تم رفض إذن الميكروفون. يمكنك البحث بالكتابة.", Toast.LENGTH_SHORT).show()
+        }
+    }
     private val voiceRecognitionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -82,29 +95,18 @@ class MainActivity : ComponentActivity() {
     }
 
     fun startVoiceInput(onResult: (String) -> Unit) {
+        voiceResultCallback = onResult
         if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             if (androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(this, android.Manifest.permission.RECORD_AUDIO)) {
-                android.app.AlertDialog.Builder(this)
-                    .setTitle("🎙️ إذن الميكروفون")
-                    .setMessage("نحتاج إلى إذن الميكروفون لتمكين ميزة البحث الصوتي والأوامر الصوتية الذكية مع المساعد الذكي لمساعدتك بسرعة وسهولة.")
-                    .setPositiveButton("منح الإذن 👍") { _, _ ->
-                        androidx.core.app.ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.RECORD_AUDIO), 101)
-                    }
-                    .setNegativeButton("إلغاء ❌") { dialog, _ ->
-                        dialog.dismiss()
-                        Toast.makeText(this, "تم إلغاء منح إذن الصوت. يمكنك البحث بالكتابة بدلاً من ذلك.", Toast.LENGTH_SHORT).show()
-                    }
-                    .create()
-                    .show()
+                showMicRationaleDialog.value = true
             } else {
-                androidx.core.app.ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.RECORD_AUDIO), 101)
+                recordAudioPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
                 Toast.makeText(this, "⚠️ فضلاً وافق على إذن استخدام المايك في النافذة المنبثقة لخدمتك بالكامل", Toast.LENGTH_LONG).show()
             }
             return
         }
 
         runOnUiThread {
-            voiceResultCallback = onResult
             val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ar-YE")
@@ -114,7 +116,7 @@ class MainActivity : ComponentActivity() {
             try {
                 voiceRecognitionLauncher.launch(intent)
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("MainActivity", "Voice activity unavailable, falling back: ${e.message}")
                 try {
                     try {
                         fallbackSpeechRecognizer?.destroy()
@@ -153,7 +155,7 @@ class MainActivity : ComponentActivity() {
                     })
                     recognizer.startListening(intent)
                 } catch (ex: Exception) {
-                    ex.printStackTrace()
+                    android.util.Log.w("MainActivity", "SpeechRecognizer fallback unavailable: ${ex.message}")
                     Toast.makeText(this@MainActivity, "عذراً، نظام هاتفك لا يدعم التعرف الصوتي المباشر.", Toast.LENGTH_LONG).show()
                 }
             }
@@ -200,7 +202,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("MainActivity", "Location update error: ${e.message}")
         }
     }
 
@@ -212,7 +214,7 @@ class MainActivity : ComponentActivity() {
                     val fusedLocationClient = com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(applicationContext)
                     fusedLocationClient.removeLocationUpdates(callback)
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("MainActivity", "Remove location error: ${e.message}")
                 }
             }
             locationCallback = null
@@ -223,7 +225,7 @@ class MainActivity : ComponentActivity() {
                     val cm = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
                     cm?.unregisterNetworkCallback(cb)
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("MainActivity", "Unregister network error: ${e.message}")
                 }
             }
             networkCallback = null
@@ -233,17 +235,17 @@ class MainActivity : ComponentActivity() {
                 fallbackSpeechRecognizer?.destroy()
                 fallbackSpeechRecognizer = null
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("MainActivity", "Destroy speech recognizer error: ${e.message}")
             }
             
             // تحرير TextToSpeech الموحد
             try {
                 VoiceManager.shutdown()
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("MainActivity", "VoiceManager shutdown error: ${e.message}")
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("MainActivity", "onDestroy cleanup error: ${e.message}")
         }
         super.onDestroy()
     }
@@ -273,11 +275,12 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(Unit) {
                 try {
+                    com.serviseyem.ui.LocaleManager.init(context.applicationContext)
                     initializeAdminVaultIfNeeded()
                     viewModel.loadUserThemeOverride(context)
                     viewModel.initializeUserIdentity(context)
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("MainActivity", "Startup init error: ${e.message}")
                 }
                 try {
                     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
@@ -301,13 +304,13 @@ class MainActivity : ComponentActivity() {
                         cm.registerNetworkCallback(request, newCb)
                     }
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("MainActivity", "Connectivity callback error: ${e.message}")
                 }
                 try {
                     kotlinx.coroutines.delay(500)
                     VoiceManager.init(context.applicationContext)
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("MainActivity", "VoiceManager init error: ${e.message}")
                 }
             }
 
@@ -335,7 +338,7 @@ class MainActivity : ComponentActivity() {
                         startFusedLocationUpdates(this@MainActivity, viewModel)
                     }
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("MainActivity", "Location check error: ${e.message}")
                 }
             }
 
@@ -385,7 +388,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     } catch (e: Exception) {
-                        e.printStackTrace()
+                        android.util.Log.w("MainActivity", "Deep link routing error: ${e.message}")
                     } finally {
                         pendingNavigationIntent.value = null
                     }
@@ -410,11 +413,7 @@ class MainActivity : ComponentActivity() {
                 typography = com.serviseyem.ui.theme.YemenTypography,
                 shapes = com.serviseyem.ui.theme.YemenShapes
             ) {
-                val appStrings = if (currentLang == "en") com.serviseyem.ui.EnStrings else com.serviseyem.ui.ArStrings
-                CompositionLocalProvider(
-                    LocalLayoutDirection provides (if (currentLang == "en") LayoutDirection.Ltr else LayoutDirection.Rtl),
-                    com.serviseyem.ui.LocalAppStrings provides appStrings
-                ) {
+                com.serviseyem.ui.LocalizationProvider(langCode = currentLang) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = colors.background
@@ -459,6 +458,22 @@ class MainActivity : ComponentActivity() {
                                     onSkip = { showWelcomeSplash = false }
                                 )
                             }
+                            com.serviseyem.ui.components.ConfirmationDialog(
+                                isVisible = showMicRationaleDialog.value,
+                                title = "🎙️ إذن الميكروفون",
+                                message = "نحتاج إلى إذن الميكروفون لتمكين ميزة البحث الصوتي والأوامر الصوتية الذكية مع المساعد الذكي لمساعدتك بسرعة وسهولة.",
+                                confirmLabel = "منح الإذن",
+                                cancelLabel = "إلغاء",
+                                onConfirm = {
+                                    showMicRationaleDialog.value = false
+                                    recordAudioPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+                                },
+                                onDismiss = {
+                                    showMicRationaleDialog.value = false
+                                    Toast.makeText(context, "تم إلغاء منح إذن الصوت. يمكنك البحث بالكتابة بدلاً من ذلك.", Toast.LENGTH_SHORT).show()
+                                },
+                                themeColors = colors
+                            )
                         }
                     }
                 }
@@ -475,34 +490,6 @@ class MainActivity : ComponentActivity() {
                 com.serviseyem.utils.SecureAdminStorage.ensureDefaultCredentialsIfMissing(this@MainActivity)
             } catch (e: Exception) {
                 android.util.Log.e("MainActivity", "Vault init error: ${e.message}")
-            }
-        }
-    }
-
-    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
-        super.onConfigurationChanged(newConfig)
-        // لا تفعل شيئاً - منع إعادة الإنشاء
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        when (requestCode) {
-            101 -> {
-                if (grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    Toast.makeText(this, "🎙️ تم تفعيل الميكروفون بنجاح!", Toast.LENGTH_SHORT).show()
-                    voiceResultCallback?.let { callback ->
-                        startVoiceInput(callback)
-                    }
-                } else {
-                    Toast.makeText(this, "❌ تم رفض إذن الميكروفون. يمكنك البحث بالكتابة.", Toast.LENGTH_SHORT).show()
-                }
-            }
-            102 -> {
-                if (grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    Toast.makeText(this, "🔔 تم تفعيل الإشعارات بنجاح!", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(this, "⚠️ تم رفض الإشعارات. لن تتلقى تنبيهات بالرسائل الجديدة.", Toast.LENGTH_SHORT).show()
-                }
             }
         }
     }

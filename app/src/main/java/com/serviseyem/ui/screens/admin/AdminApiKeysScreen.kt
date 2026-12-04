@@ -61,7 +61,7 @@ fun AdminApiKeysScreenContent(
 
     var geminiApiKey by remember { mutableStateOf("") }
     var openaiApiKey by remember { mutableStateOf("") }
-    var selectedAiModel by remember { mutableStateOf("gemini-1.5-flash") }
+    var selectedAiModel by remember { mutableStateOf("gemini-2.5-flash") }
     var showGeminiKey by remember { mutableStateOf(false) }
 
     var osmTilesEndpoint by remember { mutableStateOf("") }
@@ -87,7 +87,7 @@ fun AdminApiKeysScreenContent(
     LaunchedEffect(Unit) {
         geminiApiKey = apiKeyRepository.getApiKey("geminiApiKey").getOrDefault("")
         openaiApiKey = apiKeyRepository.getApiKey("openaiApiKey").getOrDefault("")
-        selectedAiModel = apiKeyRepository.getApiKey("selectedAiModel").getOrDefault("gemini-1.5-flash")
+        selectedAiModel = apiKeyRepository.getApiKey("selectedAiModel").getOrDefault("gemini-2.5-flash")
         osmTilesEndpoint = apiKeyRepository.getApiKey("osmTilesEndpoint").getOrDefault("")
         nominatimApiKey = apiKeyRepository.getApiKey("nominatimApiKey").getOrDefault("")
         selectedMapEngine = apiKeyRepository.getApiKey("selectedMapEngine").getOrDefault("LEAFLET_OSM")
@@ -121,17 +121,26 @@ fun AdminApiKeysScreenContent(
         Text("🔌 إدارة مفاتيح الربط والخدمات السحابية (API Keys)", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
         Text("صلاحية كاملة لإضافة، تعديل، أو حذف مفاتيح API للمساعد الذكي، الخرائط، ومحافظ الدفع والارتباط السحابي:", fontSize = 11.sp, color = themeColors.textSecondary)
 
+        val fieldColors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = themeColors.textPrimary,
+            unfocusedTextColor = themeColors.textPrimary,
+            focusedLabelColor = themeColors.accent,
+            unfocusedLabelColor = themeColors.textSecondary,
+            focusedBorderColor = themeColors.accent,
+            unfocusedBorderColor = themeColors.border
+        )
+
         // 1. مفاتيح المساعد الذكي
         Card(
             colors = CardDefaults.cardColors(containerColor = themeColors.surface),
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+            border = BorderStroke(1.dp, themeColors.border.copy(alpha = 0.5f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.AccountBox, contentDescription = null, tint = Color(0xFF60A5FA))
-                    Text("🤖 مفاتيح المساعد الذكي (AI Assistant)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("🤖 مفاتيح المساعد الذكي (AI Assistant)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                 }
 
                 OutlinedTextField(
@@ -141,12 +150,12 @@ fun AdminApiKeysScreenContent(
                     visualTransformation = if (showGeminiKey) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { showGeminiKey = !showGeminiKey }) {
-                            Icon(if (showGeminiKey) Icons.Default.Close else Icons.Default.Done, contentDescription = null, tint = Color.Gray)
+                            Icon(if (showGeminiKey) Icons.Default.Close else Icons.Default.Done, contentDescription = null, tint = themeColors.textSecondary)
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = fieldColors
                 )
 
                 OutlinedTextField(
@@ -156,7 +165,7 @@ fun AdminApiKeysScreenContent(
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = fieldColors
                 )
             }
         }
@@ -165,19 +174,19 @@ fun AdminApiKeysScreenContent(
         Card(
             colors = CardDefaults.cardColors(containerColor = themeColors.surface),
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+            border = BorderStroke(1.dp, themeColors.border.copy(alpha = 0.5f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color(0xFF34D399))
-                    Text("🗺️ إعدادات محرك الخرائط المفتوح (OSM / Valhalla / Leaflet)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("🗺️ إعدادات محرك الخرائط المفتوح (OSM / Valhalla / Leaflet)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                 }
 
                 Text(
                     "يعتمد التطبيق بالكامل على محرك Leaflet + OpenStreetMap + Esri + EOX + Valhalla بدون الحاجة لمفاتيح مدفوعة.",
                     fontSize = 11.sp,
-                    color = Color(0xFF34D399)
+                    color = Color(0xFF10B981)
                 )
 
                 OutlinedTextField(
@@ -187,12 +196,12 @@ fun AdminApiKeysScreenContent(
                     visualTransformation = if (showMapsKey) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { showMapsKey = !showMapsKey }) {
-                            Icon(if (showMapsKey) Icons.Default.Close else Icons.Default.Done, contentDescription = null, tint = Color.Gray)
+                            Icon(if (showMapsKey) Icons.Default.Close else Icons.Default.Done, contentDescription = null, tint = themeColors.textSecondary)
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = fieldColors
                 )
 
                 OutlinedTextField(
@@ -201,7 +210,7 @@ fun AdminApiKeysScreenContent(
                     label = { Text("رابط أو مفتاح البحث الجغرافي Nominatim / Overpass (اختياري)") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = fieldColors
                 )
             }
         }
@@ -210,19 +219,19 @@ fun AdminApiKeysScreenContent(
         Card(
             colors = CardDefaults.cardColors(containerColor = themeColors.surface),
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+            border = BorderStroke(1.dp, themeColors.border.copy(alpha = 0.5f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = Color(0xFFFBBF24))
-                    Text("💳 محافظ وبوابات الدفع الإلكتروني", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("💳 محافظ وبوابات الدفع الإلكتروني", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                 }
 
                 Surface(
-                    color = Color(0xFF0F172A),
+                    color = themeColors.surfaceHighlight,
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.3f)),
+                    border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -246,7 +255,7 @@ fun AdminApiKeysScreenContent(
                             Text(
                                 "هذه المفاتيح الحساسة (بنك الكريمي، جوال بي، فلوسك، ون كاش) تُدار من Cloud Functions، لا حاجة لإدخالها هنا لضمان أقصى درجات الأمان وحماية البيانات المالية.",
                                 fontSize = 11.sp,
-                                color = Color.LightGray,
+                                color = themeColors.textSecondary,
                                 lineHeight = 16.sp
                             )
                         }
@@ -259,13 +268,13 @@ fun AdminApiKeysScreenContent(
         Card(
             colors = CardDefaults.cardColors(containerColor = themeColors.surface),
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+            border = BorderStroke(1.dp, themeColors.border.copy(alpha = 0.5f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Share, contentDescription = null, tint = Color(0xFFA78BFA))
-                    Text("☁️ الارتباط السحابي والويب هوك (Webhooks & SMS)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("☁️ الارتباط السحابي والويب هوك (Webhooks & SMS)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                 }
 
                 OutlinedTextField(
@@ -274,7 +283,7 @@ fun AdminApiKeysScreenContent(
                     label = { Text("رابط الخادم السحابي (Cloud Webhook URL)") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = fieldColors
                 )
 
                 OutlinedTextField(
@@ -283,7 +292,7 @@ fun AdminApiKeysScreenContent(
                     label = { Text("مفتاح واتساب للأعمال (WhatsApp Cloud API Token)") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = fieldColors
                 )
 
                 OutlinedTextField(
@@ -292,7 +301,7 @@ fun AdminApiKeysScreenContent(
                     label = { Text("مفتاح بوابة الرسائل القصيرة (SMS Gateway Key)") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = fieldColors
                 )
             }
         }
@@ -301,7 +310,7 @@ fun AdminApiKeysScreenContent(
         Card(
             colors = CardDefaults.cardColors(containerColor = themeColors.surface),
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+            border = BorderStroke(1.dp, themeColors.border.copy(alpha = 0.5f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -310,24 +319,26 @@ fun AdminApiKeysScreenContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("➕ المفاتيح السحابية المخصصة", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("➕ المفاتيح السحابية المخصصة", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                     Button(
                         onClick = { showAddCustomKeyDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
+                        colors = ButtonDefaults.buttonColors(containerColor = themeColors.primary, contentColor = themeColors.onPrimary),
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
-                        Text("+ إضافة مفتاح جديد", color = Color.Black, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                        Text("+ إضافة مفتاح جديد", color = themeColors.onPrimary, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
                 if (customKeys.isEmpty()) {
-                    Text("لا توجد مفاتيح مخصصة مضافة حالياً.", fontSize = 11.sp, color = Color.Gray)
+                    Text("لا توجد مفاتيح مخصصة مضافة حالياً.", fontSize = 11.sp, color = themeColors.textSecondary)
                 } else {
                     customKeys.forEachIndexed { index, (name, key, endpoint) ->
                         Surface(
-                            color = Color(0xFF1E293B),
+                            color = themeColors.surfaceHighlight,
                             shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, themeColors.border.copy(alpha = 0.4f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -336,24 +347,24 @@ fun AdminApiKeysScreenContent(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(name, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
-                                    Text("Endpoint: $endpoint", fontSize = 10.sp, color = Color.LightGray)
+                                    Text(name, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = themeColors.textPrimary)
+                                    Text("Endpoint: $endpoint", fontSize = 10.sp, color = themeColors.textSecondary)
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     IconButton(
                                         onClick = {
                                             clipboardManager.setText(AnnotatedString(key))
                                             Toast.makeText(context, "تم نسخ المفتاح للحافظة", Toast.LENGTH_SHORT).show()
                                         },
-                                        modifier = Modifier.size(28.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
-                                        Icon(Icons.Default.Share, contentDescription = "نسخ", tint = Color.LightGray, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.Share, contentDescription = "نسخ", tint = themeColors.textSecondary, modifier = Modifier.size(18.dp))
                                     }
                                     IconButton(
                                         onClick = { customKeys.removeAt(index) },
-                                        modifier = Modifier.size(28.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
-                                        Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color.Red, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
@@ -396,20 +407,21 @@ fun AdminApiKeysScreenContent(
                     }
                 }
             },
-            colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
+            colors = ButtonDefaults.buttonColors(containerColor = themeColors.primary, contentColor = themeColors.onPrimary),
             shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth().height(48.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
         ) {
-            Icon(Icons.Default.Check, contentDescription = null, tint = Color.Black)
+            Icon(Icons.Default.Check, contentDescription = null, tint = themeColors.onPrimary)
             Spacer(modifier = Modifier.width(8.dp))
-            Text("💾 حفظ ومزامنة كافة المفاتيح سحابياً الآن", color = Color.Black, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+            Text("💾 حفظ ومزامنة كافة المفاتيح سحابياً الآن", color = themeColors.onPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
         }
     }
 
     if (showAddCustomKeyDialog) {
         AlertDialog(
             onDismissRequest = { showAddCustomKeyDialog = false },
-            title = { Text("➕ إضافة مفتاح ربط سحابي مخصص", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White) },
+            containerColor = themeColors.surface,
+            title = { Text("➕ إضافة مفتاح ربط سحابي مخصص", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -444,14 +456,14 @@ fun AdminApiKeysScreenContent(
                             Toast.makeText(context, "تمت إضافة المفتاح بنجاح", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent)
+                    colors = ButtonDefaults.buttonColors(containerColor = themeColors.primary, contentColor = themeColors.onPrimary)
                 ) {
-                    Text("إضافة", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("إضافة", color = themeColors.onPrimary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddCustomKeyDialog = false }) {
-                    Text("إلغاء", color = Color.White)
+                    Text("إلغاء", color = themeColors.textPrimary)
                 }
             }
         )

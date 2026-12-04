@@ -2,11 +2,18 @@ package com.serviseyem
 
 import android.app.Application
 import android.os.Bundle
+import android.util.Log
 import com.google.firebase.analytics.FirebaseAnalytics
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 @HiltAndroidApp
 class MyApplication : Application() {
+
+    private val appInitScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     companion object {
         @Volatile
@@ -24,7 +31,7 @@ class MyApplication : Application() {
             try {
                 firebaseAnalytics?.logEvent(name, params)
             } catch (e: Exception) {
-                e.printStackTrace()
+                Log.w("MyApplication", "Analytics event failed: ${e.message}")
             }
         }
     }
@@ -37,20 +44,26 @@ class MyApplication : Application() {
         firebaseAnalytics = AppFirebaseAndSyncInitializer.initializeFirebaseServices(this)
 
         // تشغيل مهام التهيئة الثقيلة (قنوات الإشعارات، WorkManager، والملفات) في الخلفية لمنع تجميد شاشة الإقلاع
-        Thread {
+        appInitScope.launch {
             try {
-                AppFirebaseAndSyncInitializer.initializeNotificationChannelsAndSync(this)
-            } catch (_: Throwable) {
+                initializeCrashlyticsSafely()
+            } catch (e: Throwable) {
+                Log.w("MyApplication", "Crashlytics init warning: ${e.message}")
             }
             try {
-                com.serviseyem.utils.OfflineTileInterceptor.migrateCacheIfNeeded(this)
-                com.serviseyem.utils.BundledPacks.installIfNeeded(this)
-            } catch (_: Throwable) {
+                AppFirebaseAndSyncInitializer.initializeNotificationChannelsAndSync(this@MyApplication)
+            } catch (e: Throwable) {
+                Log.w("MyApplication", "Notification/Sync init warning: ${e.message}")
             }
-        }.start()
+            try {
+                com.serviseyem.utils.OfflineTileInterceptor.migrateCacheIfNeeded(this@MyApplication)
+                com.serviseyem.utils.BundledPacks.installIfNeeded(this@MyApplication)
+            } catch (e: Throwable) {
+                Log.w("MyApplication", "Offline map asset init warning: ${e.message}")
+            }
+        }
     }
 
-    @Suppress("unused")
     private fun initializeCrashlyticsSafely() {
         AppCrashDiagnosticsInitializer.initializeCrashlyticsSafely(
             context = this,

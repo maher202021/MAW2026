@@ -55,7 +55,7 @@ class MainViewModel @Inject constructor(
         try {
             realtimeSyncHelper?.clearListeners()
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("MainViewModel", "Error clearing listeners: ${e.message}")
         }
     }
     val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
@@ -684,6 +684,29 @@ class MainViewModel @Inject constructor(
 
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             realtimeSyncHelper?.loadOnDemandInitialData(appState)
+        }
+    }
+
+    val hasMoreProviders: StateFlow<Boolean> get() = appState.hasMoreProviders
+    val hasMoreStores: StateFlow<Boolean> get() = appState.hasMoreStores
+    val hasMoreProperties: StateFlow<Boolean> get() = appState.hasMoreProperties
+    val isLoadingMore: StateFlow<Boolean> get() = appState.isLoadingMore
+
+    fun loadMoreProviders() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            realtimeSyncHelper.loadNextProvidersPage(appState)
+        }
+    }
+
+    fun loadMoreStores() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            realtimeSyncHelper.loadNextStoresPage(appState)
+        }
+    }
+
+    fun loadMoreProperties() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            realtimeSyncHelper.loadNextPropertiesPage(appState)
         }
     }
     fun seedFirestoreIfEmpty(force: Boolean = false) {

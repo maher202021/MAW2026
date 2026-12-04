@@ -17,19 +17,32 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
 
     companion object {
         /**
-         * Real-time listeners limit (default 50). Configurable to avoid excessive bandwidth/reads
-         * while keeping active entities responsive. For full catalogs, pagination is used.
+         * Real-time listeners limit (default 50). Additional pages are fetched on demand via Firestore cursor pagination.
          */
-        var REALTIME_QUERY_LIMIT: Long = 50L // TODO: Real pagination when data > 50
+        var REALTIME_QUERY_LIMIT: Long = 50L
 
         /**
-         * Default on-demand query limit for paginated data loading.
+         * Default on-demand query limit for cursor-based paginated data loading.
          */
-        var ON_DEMAND_FETCH_LIMIT: Long = 50L // TODO: Real pagination when data > 50
+        var ON_DEMAND_FETCH_LIMIT: Long = 50L
     }
 
     val firestoreListeners = java.util.concurrent.CopyOnWriteArrayList<ListenerRegistration>()
     val staffListeners = java.util.concurrent.CopyOnWriteArrayList<ListenerRegistration>()
+
+    @Volatile
+    private var lastProviderDoc: DocumentSnapshot? = null
+
+    @Volatile
+    private var lastStoreDoc: DocumentSnapshot? = null
+
+    @Volatile
+    private var lastPropertyDoc: DocumentSnapshot? = null
+
+    private val paginationLock = Any()
+    private val paginatedProvidersExtra = linkedMapOf<String, ProviderEntity>()
+    private val paginatedStoresExtra = linkedMapOf<String, StoreEntity>()
+    private val paginatedPropertiesExtra = linkedMapOf<String, PropertyEntity>()
 
     private fun Query.addStaffSnapshotListenerReg(listener: EventListener<QuerySnapshot>): ListenerRegistration? {
         return try {
@@ -37,7 +50,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
             staffListeners.add(reg)
             reg
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("RealtimeSyncHelper", "Failed to add staff listener: ${e.message}")
             null
         }
     }
@@ -48,7 +61,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
             firestoreListeners.add(reg)
             reg
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("RealtimeSyncHelper", "Failed to add Query listener: ${e.message}")
             com.serviseyem.utils.AppErrorLogManager.logFirestoreError("RealtimeSyncHelper", "Failed to add Query listener", e)
             null
         }
@@ -60,7 +73,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
             firestoreListeners.add(reg)
             reg
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("RealtimeSyncHelper", "Failed to add Document listener: ${e.message}")
             com.serviseyem.utils.AppErrorLogManager.logFirestoreError("RealtimeSyncHelper", "Failed to add Document listener", e)
             null
         }
@@ -73,29 +86,199 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                 try {
                     iterator.next().remove()
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("RealtimeSyncHelper", "Failed to remove staff listener: ${e.message}")
                 }
             }
             staffListeners.clear()
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("RealtimeSyncHelper", "clearStaffListeners warning: ${e.message}")
         }
     }
 
     fun clearListeners() {
         clearStaffListeners()
+        synchronized(paginationLock) {
+            lastProviderDoc = null
+            lastStoreDoc = null
+            lastPropertyDoc = null
+            paginatedProvidersExtra.clear()
+            paginatedStoresExtra.clear()
+            paginatedPropertiesExtra.clear()
+        }
         try {
             val iterator = firestoreListeners.iterator()
             while (iterator.hasNext()) {
                 try {
                     iterator.next().remove()
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("RealtimeSyncHelper", "Failed to remove listener: ${e.message}")
                 }
             }
             firestoreListeners.clear()
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("RealtimeSyncHelper", "clearListeners warning: ${e.message}")
+        }
+    }
+
+    private fun parseProviderDoc(doc: DocumentSnapshot): ProviderEntity? {
+        return try {
+            val parsed = doc.toObject(ProviderEntity::class.java)
+            parsed?.copy(id = doc.id)
+        } catch (e: Exception) {
+            android.util.Log.w("RealtimeSyncHelper", "Fallback parseProviderDoc for ${doc.id}: ${e.message}")
+            try {
+                ProviderEntity(
+                    id = doc.id,
+                    name = doc.getString("name") ?: "",
+                    phone = doc.getString("phone") ?: "",
+                    categoryId = doc.getString("categoryId") ?: "",
+                    area = doc.getString("area") ?: doc.getString("localArea") ?: "",
+                    isVip = doc.getBoolean("isVip") ?: doc.getBoolean("vip") ?: false,
+                    subscriptionStatus = doc.getString("subscriptionStatus") ?: "APPROVED",
+                    isAvailable = doc.getBoolean("isAvailable") ?: doc.getBoolean("available") ?: true,
+                    cityId = doc.getString("cityId") ?: "",
+                    localNeighborhood = doc.getString("localNeighborhood") ?: "",
+                    rating = (doc.getDouble("rating") ?: doc.getLong("rating")?.toDouble() ?: 5.0).toFloat(),
+                    points = (doc.getLong("points") ?: 0L).toInt(),
+                    isVerified = doc.getBoolean("isVerified") ?: doc.getBoolean("verified") ?: true,
+                    isRecommended = doc.getBoolean("isRecommended") ?: doc.getBoolean("recommended") ?: true,
+                    numReviews = (doc.getLong("numReviews") ?: 0L).toInt(),
+                    coverImage = doc.getString("coverImage") ?: "",
+                    profileImage = doc.getString("profileImage") ?: "",
+                    previewPrice = doc.getDouble("previewPrice") ?: 1500.0,
+                    latitude = doc.getDouble("latitude") ?: doc.getString("latitude")?.toDoubleOrNull() ?: 0.0,
+                    longitude = doc.getDouble("longitude") ?: doc.getString("longitude")?.toDoubleOrNull() ?: 0.0,
+                    customCategoryName = doc.getString("customCategoryName") ?: "",
+                    profession = doc.getString("profession") ?: "",
+                    specialization = doc.getString("specialization") ?: "",
+                    isBlocked = doc.getBoolean("isBlocked") ?: doc.getBoolean("blocked") ?: false,
+                    isChatDisabled = doc.getBoolean("isChatDisabled") ?: doc.getBoolean("chatDisabled") ?: false,
+                    isDeleted = doc.getBoolean("isDeleted") ?: doc.getBoolean("deleted") ?: false,
+                    providerType = doc.getString("providerType") ?: ""
+                )
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    private fun parseStoreDoc(doc: DocumentSnapshot): StoreEntity? {
+        return try {
+            val obj = doc.toObject(StoreEntity::class.java)
+            if (obj != null) {
+                val isDel = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true
+                val act = doc.getBoolean("isActive") ?: doc.getBoolean("active") ?: true
+                val appr = doc.getBoolean("isApproved") ?: doc.getBoolean("approved") ?: false
+                val pin = doc.getBoolean("isPinned") == true || doc.getBoolean("pinned") == true
+                val vip = doc.getBoolean("isVip") == true || doc.getBoolean("vip") == true
+                val rec = doc.getBoolean("isRecommended") == true || doc.getBoolean("recommended") == true
+                val ver = doc.getBoolean("isVerified") == true || doc.getBoolean("verified") == true
+                val blk = doc.getBoolean("isBlocked") == true || doc.getBoolean("blocked") == true
+                val chatDis = doc.getBoolean("isChatDisabled") == true || doc.getBoolean("chatDisabled") == true
+                obj.copy(
+                    id = doc.id,
+                    isDeleted = isDel,
+                    isActive = act,
+                    isApproved = appr,
+                    isPinned = pin,
+                    isVip = vip,
+                    isRecommended = rec,
+                    isVerified = ver,
+                    isBlocked = blk,
+                    isChatDisabled = chatDis
+                )
+            } else null
+        } catch (e: Exception) {
+            android.util.Log.w("RealtimeSyncHelper", "Fallback parseStoreDoc for ${doc.id}: ${e.message}")
+            try {
+                StoreEntity(
+                    id = doc.id,
+                    sectionId = doc.getString("sectionId") ?: "stores",
+                    name = doc.getString("name") ?: "",
+                    description = doc.getString("description") ?: "",
+                    phone = doc.getString("phone") ?: "",
+                    categoryId = doc.getString("categoryId") ?: "",
+                    cityId = doc.getString("cityId") ?: "",
+                    localNeighborhood = doc.getString("localNeighborhood") ?: "",
+                    coverImage = doc.getString("coverImage") ?: "",
+                    logoImage = doc.getString("logoImage") ?: "",
+                    rating = (doc.getDouble("rating") ?: doc.getLong("rating")?.toDouble() ?: 5.0).toFloat(),
+                    numReviews = (doc.getLong("numReviews") ?: 0L).toInt(),
+                    isActive = doc.getBoolean("isActive") ?: doc.getBoolean("active") ?: true,
+                    isPinned = doc.getBoolean("isPinned") == true || doc.getBoolean("pinned") == true,
+                    latitude = doc.getDouble("latitude") ?: doc.getString("latitude")?.toDoubleOrNull() ?: 0.0,
+                    longitude = doc.getDouble("longitude") ?: doc.getString("longitude")?.toDoubleOrNull() ?: 0.0,
+                    isDeleted = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true,
+                    isApproved = doc.getBoolean("isApproved") ?: doc.getBoolean("approved") ?: false,
+                    isVip = doc.getBoolean("isVip") == true || doc.getBoolean("vip") == true,
+                    isVerified = doc.getBoolean("isVerified") == true || doc.getBoolean("verified") == true,
+                    isRecommended = doc.getBoolean("isRecommended") == true || doc.getBoolean("recommended") == true,
+                    isBlocked = doc.getBoolean("isBlocked") == true || doc.getBoolean("blocked") == true,
+                    medicalLicenseNo = doc.getString("medicalLicenseNo") ?: "",
+                    commercialRegisterNo = doc.getString("commercialRegisterNo") ?: "",
+                    providerType = doc.getString("providerType") ?: ""
+                )
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    private fun parsePropertyDoc(doc: DocumentSnapshot): PropertyEntity? {
+        return try {
+            val obj = doc.toObject(PropertyEntity::class.java)
+            if (obj != null) {
+                val isDel = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true
+                val act = doc.getBoolean("isActive") ?: doc.getBoolean("active") ?: true
+                val appr = doc.getBoolean("isApproved") ?: doc.getBoolean("approved") ?: false
+                val pin = doc.getBoolean("isPinned") == true || doc.getBoolean("pinned") == true
+                val vip = doc.getBoolean("isVip") == true || doc.getBoolean("vip") == true
+                val rec = doc.getBoolean("isRecommended") == true || doc.getBoolean("recommended") == true
+                val ver = doc.getBoolean("isVerified") == true || doc.getBoolean("verified") == true
+                val blk = doc.getBoolean("isBlocked") == true || doc.getBoolean("blocked") == true
+                obj.copy(
+                    id = doc.id,
+                    isDeleted = isDel,
+                    isActive = act,
+                    isApproved = appr,
+                    isPinned = pin,
+                    isVip = vip,
+                    isRecommended = rec,
+                    isVerified = ver,
+                    isBlocked = blk
+                )
+            } else null
+        } catch (e: Exception) {
+            android.util.Log.w("RealtimeSyncHelper", "Fallback parsePropertyDoc for ${doc.id}: ${e.message}")
+            try {
+                PropertyEntity(
+                    id = doc.id,
+                    sectionId = doc.getString("sectionId") ?: "properties",
+                    title = doc.getString("title") ?: "",
+                    description = doc.getString("description") ?: "",
+                    price = doc.getDouble("price") ?: doc.getLong("price")?.toDouble() ?: 0.0,
+                    currency = doc.getString("currency") ?: "YER",
+                    type = doc.getString("type") ?: "rent",
+                    propertyType = doc.getString("propertyType") ?: "apartment",
+                    phone = doc.getString("phone") ?: "",
+                    cityId = doc.getString("cityId") ?: "",
+                    localNeighborhood = doc.getString("localNeighborhood") ?: "",
+                    rating = (doc.getDouble("rating") ?: doc.getLong("rating")?.toDouble() ?: 5.0).toFloat(),
+                    numReviews = (doc.getLong("numReviews") ?: 0L).toInt(),
+                    isActive = doc.getBoolean("isActive") ?: doc.getBoolean("active") ?: true,
+                    isPinned = doc.getBoolean("isPinned") == true || doc.getBoolean("pinned") == true,
+                    latitude = doc.getDouble("latitude") ?: doc.getString("latitude")?.toDoubleOrNull() ?: 0.0,
+                    longitude = doc.getDouble("longitude") ?: doc.getString("longitude")?.toDoubleOrNull() ?: 0.0,
+                    isDeleted = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true,
+                    isApproved = doc.getBoolean("isApproved") ?: doc.getBoolean("approved") ?: false,
+                    isVip = doc.getBoolean("isVip") == true || doc.getBoolean("vip") == true,
+                    isVerified = doc.getBoolean("isVerified") == true || doc.getBoolean("verified") == true,
+                    isRecommended = doc.getBoolean("isRecommended") == true || doc.getBoolean("recommended") == true,
+                    isBlocked = doc.getBoolean("isBlocked") == true || doc.getBoolean("blocked") == true
+                )
+            } catch (_: Exception) {
+                null
+            }
         }
     }
 
@@ -169,200 +352,62 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
             }
         }
 
-        // 4. Providers (Realtime limit with pagination support) (Listener 4)
+        // 4. Providers (Realtime first page + cursor pagination) (Listener 4)
         db.collection("providers").limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
             appState._isProvidersLoading.value = false
             if (error != null) {
-                error.printStackTrace()
+                android.util.Log.w("RealtimeSyncHelper", "Providers listener error: ${error.message}")
                 return@addSnapshotListenerReg
             }
             if (snapshot != null) {
-                val allList = snapshot.documents.mapNotNull { doc ->
-                    try {
-                        val parsed = doc.toObject(ProviderEntity::class.java)
-                        parsed?.copy(id = doc.id)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        try {
-                            ProviderEntity(
-                                id = doc.id,
-                                name = doc.getString("name") ?: "",
-                                phone = doc.getString("phone") ?: "",
-                                categoryId = doc.getString("categoryId") ?: "",
-                                area = doc.getString("area") ?: doc.getString("localArea") ?: "",
-                                isVip = doc.getBoolean("isVip") ?: doc.getBoolean("vip") ?: false,
-                                subscriptionStatus = doc.getString("subscriptionStatus") ?: "APPROVED",
-                                isAvailable = doc.getBoolean("isAvailable") ?: doc.getBoolean("available") ?: true,
-                                cityId = doc.getString("cityId") ?: "",
-                                localNeighborhood = doc.getString("localNeighborhood") ?: "",
-                                rating = (doc.getDouble("rating") ?: doc.getLong("rating")?.toDouble() ?: 5.0).toFloat(),
-                                points = (doc.getLong("points") ?: 0L).toInt(),
-                                isVerified = doc.getBoolean("isVerified") ?: doc.getBoolean("verified") ?: true,
-                                isRecommended = doc.getBoolean("isRecommended") ?: doc.getBoolean("recommended") ?: true,
-                                numReviews = (doc.getLong("numReviews") ?: 0L).toInt(),
-                                coverImage = doc.getString("coverImage") ?: "",
-                                profileImage = doc.getString("profileImage") ?: "",
-                                previewPrice = doc.getDouble("previewPrice") ?: 1500.0,
-                                latitude = doc.getDouble("latitude") ?: doc.getString("latitude")?.toDoubleOrNull() ?: 0.0,
-                                longitude = doc.getDouble("longitude") ?: doc.getString("longitude")?.toDoubleOrNull() ?: 0.0,
-                                customCategoryName = doc.getString("customCategoryName") ?: "",
-                                profession = doc.getString("profession") ?: "",
-                                specialization = doc.getString("specialization") ?: "",
-                                isBlocked = doc.getBoolean("isBlocked") ?: doc.getBoolean("blocked") ?: false,
-                                isChatDisabled = doc.getBoolean("isChatDisabled") ?: doc.getBoolean("chatDisabled") ?: false,
-                                isDeleted = doc.getBoolean("isDeleted") ?: doc.getBoolean("deleted") ?: false,
-                                providerType = doc.getString("providerType") ?: ""
-                            )
-                        } catch (ex: Exception) {
-                            ex.printStackTrace()
-                            null
-                        }
+                val headList = snapshot.documents.mapNotNull { parseProviderDoc(it) }
+                val mergedAll = synchronized(paginationLock) {
+                    if (paginatedProvidersExtra.isEmpty()) {
+                        lastProviderDoc = snapshot.documents.lastOrNull()
+                        appState._hasMoreProviders.value = snapshot.documents.size.toLong() >= REALTIME_QUERY_LIMIT
                     }
+                    (headList + paginatedProvidersExtra.values).distinctBy { it.id }
                 }
 
-                val rawProviders = allList.filter { !it.isDeleted }
+                val rawProviders = mergedAll.filter { !it.isDeleted }
                 val activeList = rawProviders.filter { !it.isBlocked && (it.subscriptionStatus == "APPROVED" || it.subscriptionStatus == "ACTIVE" || it.subscriptionStatus.isBlank()) }
-                val deletedList = allList.filter { it.isDeleted }
+                val deletedList = mergedAll.filter { it.isDeleted }
                 appState._allProvidersRaw.value = rawProviders
                 appState._providers.value = activeList
                 appState._deletedProviders.value = deletedList
             }
         }
 
-        // 5. Stores (Realtime limit with pagination support) (Listener 5)
+        // 5. Stores (Realtime first page + cursor pagination) (Listener 5)
         db.collection("stores").limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
             if (error == null && snapshot != null) {
-                val fetched = snapshot.documents.mapNotNull { doc ->
-                    try {
-                        val obj = doc.toObject(StoreEntity::class.java)
-                        if (obj != null) {
-                            val isDel = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true
-                            val act = doc.getBoolean("isActive") ?: doc.getBoolean("active") ?: true
-                            val appr = doc.getBoolean("isApproved") ?: doc.getBoolean("approved") ?: false
-                            val pin = doc.getBoolean("isPinned") == true || doc.getBoolean("pinned") == true
-                            val vip = doc.getBoolean("isVip") == true || doc.getBoolean("vip") == true
-                            val rec = doc.getBoolean("isRecommended") == true || doc.getBoolean("recommended") == true
-                            val ver = doc.getBoolean("isVerified") == true || doc.getBoolean("verified") == true
-                            val blk = doc.getBoolean("isBlocked") == true || doc.getBoolean("blocked") == true
-                            val chatDis = doc.getBoolean("isChatDisabled") == true || doc.getBoolean("chatDisabled") == true
-                            obj.copy(
-                                id = doc.id,
-                                isDeleted = isDel,
-                                isActive = act,
-                                isApproved = appr,
-                                isPinned = pin,
-                                isVip = vip,
-                                isRecommended = rec,
-                                isVerified = ver,
-                                isBlocked = blk,
-                                isChatDisabled = chatDis
-                            )
-                        } else null
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        try {
-                            StoreEntity(
-                                id = doc.id,
-                                sectionId = doc.getString("sectionId") ?: "stores",
-                                name = doc.getString("name") ?: "",
-                                description = doc.getString("description") ?: "",
-                                phone = doc.getString("phone") ?: "",
-                                categoryId = doc.getString("categoryId") ?: "",
-                                cityId = doc.getString("cityId") ?: "",
-                                localNeighborhood = doc.getString("localNeighborhood") ?: "",
-                                coverImage = doc.getString("coverImage") ?: "",
-                                logoImage = doc.getString("logoImage") ?: "",
-                                rating = (doc.getDouble("rating") ?: doc.getLong("rating")?.toDouble() ?: 5.0).toFloat(),
-                                numReviews = (doc.getLong("numReviews") ?: 0L).toInt(),
-                                isActive = doc.getBoolean("isActive") ?: doc.getBoolean("active") ?: true,
-                                isPinned = doc.getBoolean("isPinned") == true || doc.getBoolean("pinned") == true,
-                                latitude = doc.getDouble("latitude") ?: doc.getString("latitude")?.toDoubleOrNull() ?: 0.0,
-                                longitude = doc.getDouble("longitude") ?: doc.getString("longitude")?.toDoubleOrNull() ?: 0.0,
-                                isDeleted = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true,
-                                isApproved = doc.getBoolean("isApproved") ?: doc.getBoolean("approved") ?: false,
-                                isVip = doc.getBoolean("isVip") == true || doc.getBoolean("vip") == true,
-                                isVerified = doc.getBoolean("isVerified") == true || doc.getBoolean("verified") == true,
-                                isRecommended = doc.getBoolean("isRecommended") == true || doc.getBoolean("recommended") == true,
-                                isBlocked = doc.getBoolean("isBlocked") == true || doc.getBoolean("blocked") == true,
-                                medicalLicenseNo = doc.getString("medicalLicenseNo") ?: "",
-                                commercialRegisterNo = doc.getString("commercialRegisterNo") ?: "",
-                                providerType = doc.getString("providerType") ?: ""
-                            )
-                        } catch (ex: Exception) {
-                            ex.printStackTrace()
-                            null
-                        }
+                val headList = snapshot.documents.mapNotNull { parseStoreDoc(it) }
+                val mergedAll = synchronized(paginationLock) {
+                    if (paginatedStoresExtra.isEmpty()) {
+                        lastStoreDoc = snapshot.documents.lastOrNull()
+                        appState._hasMoreStores.value = snapshot.documents.size.toLong() >= REALTIME_QUERY_LIMIT
                     }
+                    (headList + paginatedStoresExtra.values).distinctBy { it.id }
                 }
-                val rawStores = fetched.filter { !it.isDeleted }
+                val rawStores = mergedAll.filter { !it.isDeleted }
                 val activeStores = rawStores.filter { it.isApproved && it.isActive && !it.isBlocked }
                 appState._allStoresRaw.value = rawStores
                 appState._stores.value = activeStores
             }
         }
 
-        // 6. Properties (Realtime limit with pagination support) (Listener 6)
+        // 6. Properties (Realtime first page + cursor pagination) (Listener 6)
         db.collection("properties").limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
             if (error == null && snapshot != null) {
-                val fetched = snapshot.documents.mapNotNull { doc ->
-                    try {
-                        val obj = doc.toObject(PropertyEntity::class.java)
-                        if (obj != null) {
-                            val isDel = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true
-                            val act = doc.getBoolean("isActive") ?: doc.getBoolean("active") ?: true
-                            val appr = doc.getBoolean("isApproved") ?: doc.getBoolean("approved") ?: false
-                            val pin = doc.getBoolean("isPinned") == true || doc.getBoolean("pinned") == true
-                            val vip = doc.getBoolean("isVip") == true || doc.getBoolean("vip") == true
-                            val rec = doc.getBoolean("isRecommended") == true || doc.getBoolean("recommended") == true
-                            val ver = doc.getBoolean("isVerified") == true || doc.getBoolean("verified") == true
-                            val blk = doc.getBoolean("isBlocked") == true || doc.getBoolean("blocked") == true
-                            obj.copy(
-                                id = doc.id,
-                                isDeleted = isDel,
-                                isActive = act,
-                                isApproved = appr,
-                                isPinned = pin,
-                                isVip = vip,
-                                isRecommended = rec,
-                                isVerified = ver,
-                                isBlocked = blk
-                            )
-                        } else null
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        try {
-                            PropertyEntity(
-                                id = doc.id,
-                                sectionId = doc.getString("sectionId") ?: "properties",
-                                title = doc.getString("title") ?: "",
-                                description = doc.getString("description") ?: "",
-                                price = doc.getDouble("price") ?: doc.getLong("price")?.toDouble() ?: 0.0,
-                                currency = doc.getString("currency") ?: "YER",
-                                type = doc.getString("type") ?: "rent",
-                                propertyType = doc.getString("propertyType") ?: "apartment",
-                                phone = doc.getString("phone") ?: "",
-                                cityId = doc.getString("cityId") ?: "",
-                                localNeighborhood = doc.getString("localNeighborhood") ?: "",
-                                rating = (doc.getDouble("rating") ?: doc.getLong("rating")?.toDouble() ?: 5.0).toFloat(),
-                                numReviews = (doc.getLong("numReviews") ?: 0L).toInt(),
-                                isActive = doc.getBoolean("isActive") ?: doc.getBoolean("active") ?: true,
-                                isPinned = doc.getBoolean("isPinned") == true || doc.getBoolean("pinned") == true,
-                                latitude = doc.getDouble("latitude") ?: doc.getString("latitude")?.toDoubleOrNull() ?: 0.0,
-                                longitude = doc.getDouble("longitude") ?: doc.getString("longitude")?.toDoubleOrNull() ?: 0.0,
-                                isDeleted = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true,
-                                isApproved = doc.getBoolean("isApproved") ?: doc.getBoolean("approved") ?: false,
-                                isVip = doc.getBoolean("isVip") == true || doc.getBoolean("vip") == true,
-                                isVerified = doc.getBoolean("isVerified") == true || doc.getBoolean("verified") == true,
-                                isRecommended = doc.getBoolean("isRecommended") == true || doc.getBoolean("recommended") == true,
-                                isBlocked = doc.getBoolean("isBlocked") == true || doc.getBoolean("blocked") == true
-                            )
-                        } catch (ex: Exception) {
-                            ex.printStackTrace()
-                            null
-                        }
+                val headList = snapshot.documents.mapNotNull { parsePropertyDoc(it) }
+                val mergedAll = synchronized(paginationLock) {
+                    if (paginatedPropertiesExtra.isEmpty()) {
+                        lastPropertyDoc = snapshot.documents.lastOrNull()
+                        appState._hasMoreProperties.value = snapshot.documents.size.toLong() >= REALTIME_QUERY_LIMIT
                     }
+                    (headList + paginatedPropertiesExtra.values).distinctBy { it.id }
                 }
-                val rawProps = fetched.filter { !it.isDeleted }
+                val rawProps = mergedAll.filter { !it.isDeleted }
                 val activeProps = rawProps.filter { it.isApproved && it.isActive && !it.isBlocked }
                 appState._allPropertiesRaw.value = rawProps
                 appState._properties.value = activeProps
@@ -743,7 +788,100 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
             appState._products.value = loadProducts(ON_DEMAND_FETCH_LIMIT)
             appState._jobListings.value = loadJobListings(ON_DEMAND_FETCH_LIMIT)
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("RealtimeSyncHelper", "Initial data fetch error: ${e.message}")
+        }
+    }
+
+    suspend fun loadNextProvidersPage(appState: AppState, pageSize: Long = ON_DEMAND_FETCH_LIMIT): Boolean {
+        val cursor = synchronized(paginationLock) { lastProviderDoc }
+        if (!appState._hasMoreProviders.value || appState._isLoadingMore.value || cursor == null) return false
+        appState._isLoadingMore.value = true
+        return try {
+            val snap = db.collection("providers")
+                .startAfter(cursor)
+                .limit(pageSize)
+                .get()
+                .await()
+            val docs = snap.documents
+            val parsed = docs.mapNotNull { parseProviderDoc(it) }
+            val merged = synchronized(paginationLock) {
+                lastProviderDoc = docs.lastOrNull() ?: lastProviderDoc
+                appState._hasMoreProviders.value = docs.size.toLong() >= pageSize
+                parsed.forEach { paginatedProvidersExtra[it.id] = it }
+                (appState._allProvidersRaw.value + parsed).distinctBy { it.id }
+            }
+            val rawProviders = merged.filter { !it.isDeleted }
+            val activeList = rawProviders.filter { !it.isBlocked && (it.subscriptionStatus == "APPROVED" || it.subscriptionStatus == "ACTIVE" || it.subscriptionStatus.isBlank()) }
+            appState._allProvidersRaw.value = rawProviders
+            appState._providers.value = activeList
+            docs.isNotEmpty()
+        } catch (e: Exception) {
+            android.util.Log.w("RealtimeSyncHelper", "loadNextProvidersPage failed: ${e.message}")
+            false
+        } finally {
+            appState._isLoadingMore.value = false
+        }
+    }
+
+    suspend fun loadNextStoresPage(appState: AppState, pageSize: Long = ON_DEMAND_FETCH_LIMIT): Boolean {
+        val cursor = synchronized(paginationLock) { lastStoreDoc }
+        if (!appState._hasMoreStores.value || appState._isLoadingMore.value || cursor == null) return false
+        appState._isLoadingMore.value = true
+        return try {
+            val snap = db.collection("stores")
+                .startAfter(cursor)
+                .limit(pageSize)
+                .get()
+                .await()
+            val docs = snap.documents
+            val parsed = docs.mapNotNull { parseStoreDoc(it) }
+            val merged = synchronized(paginationLock) {
+                lastStoreDoc = docs.lastOrNull() ?: lastStoreDoc
+                appState._hasMoreStores.value = docs.size.toLong() >= pageSize
+                parsed.forEach { paginatedStoresExtra[it.id] = it }
+                (appState._allStoresRaw.value + parsed).distinctBy { it.id }
+            }
+            val rawStores = merged.filter { !it.isDeleted }
+            val activeStores = rawStores.filter { it.isApproved && it.isActive && !it.isBlocked }
+            appState._allStoresRaw.value = rawStores
+            appState._stores.value = activeStores
+            docs.isNotEmpty()
+        } catch (e: Exception) {
+            android.util.Log.w("RealtimeSyncHelper", "loadNextStoresPage failed: ${e.message}")
+            false
+        } finally {
+            appState._isLoadingMore.value = false
+        }
+    }
+
+    suspend fun loadNextPropertiesPage(appState: AppState, pageSize: Long = ON_DEMAND_FETCH_LIMIT): Boolean {
+        val cursor = synchronized(paginationLock) { lastPropertyDoc }
+        if (!appState._hasMoreProperties.value || appState._isLoadingMore.value || cursor == null) return false
+        appState._isLoadingMore.value = true
+        return try {
+            val snap = db.collection("properties")
+                .startAfter(cursor)
+                .limit(pageSize)
+                .get()
+                .await()
+            val docs = snap.documents
+            val parsed = docs.mapNotNull { parsePropertyDoc(it) }
+            val merged = synchronized(paginationLock) {
+                lastPropertyDoc = docs.lastOrNull() ?: lastPropertyDoc
+                appState._hasMoreProperties.value = docs.size.toLong() >= pageSize
+                parsed.forEach { paginatedPropertiesExtra[it.id] = it }
+                (appState._allPropertiesRaw.value + parsed).distinctBy { it.id }
+            }
+            val rawProps = merged.filter { !it.isDeleted }
+            val activeProps = rawProps.filter { it.isApproved && it.isActive && !it.isBlocked }
+            appState._allPropertiesRaw.value = rawProps
+            appState._properties.value = activeProps
+            docs.isNotEmpty()
+        } catch (e: Exception) {
+            android.util.Log.w("RealtimeSyncHelper", "loadNextPropertiesPage failed: ${e.message}")
+            false
+        } finally {
+            appState._isLoadingMore.value = false
         }
     }
 

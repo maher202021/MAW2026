@@ -17,7 +17,7 @@ import kotlinx.coroutines.tasks.await
 data class ApiKeysEntity(
     val geminiApiKey: String = "",
     val openaiApiKey: String = "",
-    val selectedAiModel: String = "gemini-1.5-flash",
+    val selectedAiModel: String = "gemini-2.5-flash",
     val osmTilesEndpoint: String = "",
     val nominatimApiKey: String = "",
     val selectedMapEngine: String = "LEAFLET_OSM",

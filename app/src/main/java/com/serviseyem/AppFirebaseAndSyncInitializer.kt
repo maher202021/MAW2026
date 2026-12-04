@@ -22,6 +22,17 @@ internal object AppFirebaseAndSyncInitializer {
             if (FirebaseApp.getApps(context).isEmpty()) {
                 FirebaseApp.initializeApp(context)
             }
+            try {
+                val appCheck = com.google.firebase.appcheck.FirebaseAppCheck.getInstance()
+                val providerFactory = if (BuildConfig.DEBUG) {
+                    com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory.getInstance()
+                } else {
+                    com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory.getInstance()
+                }
+                appCheck.installAppCheckProviderFactory(providerFactory)
+            } catch (e: Throwable) {
+                Log.w("MyApplication", "⚠️ AppCheck setup notice: ${e.message}")
+            }
             Log.d("MyApplication", "✅ Firebase initialized successfully")
         } catch (e: Throwable) {
             Log.e("MyApplication", "❌ Firebase initialization failed: ${e.message}")

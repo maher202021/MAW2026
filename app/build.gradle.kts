@@ -26,12 +26,7 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("String", "SIGNATURE_HASH", "\"\"")
     buildConfigField("boolean", "IS_PAYMENT_ENABLED", "false")
-    val agoraProps = Properties()
-    val agoraPropsFile = rootProject.file("local.properties")
-    if (agoraPropsFile.exists()) {
-        agoraProps.load(FileInputStream(agoraPropsFile))
-    }
-    val agoraId = agoraProps.getProperty("AGORA_APP_ID") ?: System.getenv("AGORA_APP_ID") ?: ""
+    val agoraId = System.getenv("AGORA_APP_ID") ?: ""
     buildConfigField("String", "AGORA_APP_ID", "\"$agoraId\"")
 
     ndk {
@@ -127,6 +122,8 @@ android {
           "-XX:+EnableDynamicAgentLoading",
           "-Djdk.attach.allowAttachSelf=true"
         )
+        it.systemProperty("robolectric.offline", "true")
+        it.systemProperty("robolectric.dependency.dir", "/tmp/robo_jars")
       }
     }
   }
@@ -177,9 +174,9 @@ dependencies {
   // implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)
   implementation(libs.firebase.auth)
-  // implementation(libs.firebase.appcheck)
-  // implementation(libs.firebase.appcheck.playintegrity)
-  // implementation(libs.firebase.appcheck.debug)
+  implementation(libs.firebase.appcheck)
+  implementation(libs.firebase.appcheck.playintegrity)
+  implementation(libs.firebase.appcheck.debug)
   implementation(libs.firebase.firestore)
   implementation("com.google.firebase:firebase-database")
   implementation(libs.firebase.storage)

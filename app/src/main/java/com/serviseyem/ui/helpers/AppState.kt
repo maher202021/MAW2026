@@ -167,4 +167,16 @@ class AppState @Inject constructor() {
 
     internal val _rolePermissionsMap = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     val rolePermissionsMap: StateFlow<Map<String, List<String>>> = _rolePermissionsMap.asStateFlow()
+
+    internal val _hasMoreProviders = MutableStateFlow(true)
+    val hasMoreProviders: StateFlow<Boolean> = _hasMoreProviders.asStateFlow()
+
+    internal val _hasMoreStores = MutableStateFlow(true)
+    val hasMoreStores: StateFlow<Boolean> = _hasMoreStores.asStateFlow()
+
+    internal val _hasMoreProperties = MutableStateFlow(true)
+    val hasMoreProperties: StateFlow<Boolean> = _hasMoreProperties.asStateFlow()
+
+    internal val _isLoadingMore = MutableStateFlow(false)
+    val isLoadingMore: StateFlow<Boolean> = _isLoadingMore.asStateFlow()
 }

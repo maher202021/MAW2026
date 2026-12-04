@@ -1,0 +1,12 @@
+{
+  "name": "serviseyem-cloud-functions",
+  "description": "Cloud Functions for Al-Yemen Services Platform (API Secrets, Admin Claims, Wallet Escrow & Verified Yemeni Webhooks)",
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^12.6.0",
+    "firebase-functions": "^6.1.0"
+  }
+}
