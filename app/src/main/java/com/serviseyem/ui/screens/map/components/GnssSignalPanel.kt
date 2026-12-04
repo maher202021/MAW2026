@@ -93,7 +93,7 @@ fun GnssSignalPanel(
                     }
                 }
 
-                Divider(color = Color.White.copy(alpha = 0.15f))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
 
                 // Summary Stats Card
                 Card(

@@ -64,9 +64,9 @@ fun FilterPanelDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            colors = CardDefaults.cardColors(containerColor = themeColors.surface),
             shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.15f)),
+            border = BorderStroke(1.5.dp, themeColors.border),
             modifier = Modifier.fillMaxWidth().padding(8.dp)
         ) {
             Column(
@@ -81,9 +81,9 @@ fun FilterPanelDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("⚙️ تصفية وبحث ذكي 🔍", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.White.copy(alpha = 0.6f))
+                    Text("⚙️ تصفية وبحث ذكي 🔍", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = themeColors.textSecondary)
                     }
                 }
 
@@ -118,7 +118,7 @@ fun FilterPanelDialog(
                             )
                         }
                     }
-                    Divider(color = Color.White.copy(alpha = 0.1f))
+                    HorizontalDivider(color = themeColors.border)
                 }
 
                 // 2. Cities
@@ -143,7 +143,7 @@ fun FilterPanelDialog(
                     }
                 }
                 
-                Divider(color = Color.White.copy(alpha = 0.1f))
+                HorizontalDivider(color = themeColors.border)
 
                 // Neighborhood Input
                 OutlinedTextField(
@@ -167,8 +167,8 @@ fun FilterPanelDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("الفنيون المميزون (VIP)", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("عرض النخبة المعتمدين فقط", fontSize = 10.sp, color = Color.Gray)
+                        Text("الفنيون المميزون (VIP)", fontSize = 12.sp, color = themeColors.textPrimary, fontWeight = FontWeight.Bold)
+                        Text("عرض النخبة المعتمدين فقط", fontSize = 10.sp, color = themeColors.textSecondary)
                     }
                     Switch(
                         checked = isVipOnly,
@@ -183,8 +183,8 @@ fun FilterPanelDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("المتاحون حالياً 🟢", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("عرض من هم في وضع الخدمة الآن", fontSize = 10.sp, color = Color.Gray)
+                        Text("المتاحون حالياً 🟢", fontSize = 12.sp, color = themeColors.textPrimary, fontWeight = FontWeight.Bold)
+                        Text("عرض من هم في وضع الخدمة الآن", fontSize = 10.sp, color = themeColors.textSecondary)
                     }
                     Switch(
                         checked = isAvailableOnly,
@@ -195,11 +195,11 @@ fun FilterPanelDialog(
 
                 Button(
                     onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
+                    colors = ButtonDefaults.buttonColors(containerColor = themeColors.primary),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
-                    Text("تطبيق الفلاتر والبحث ✅", color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                    Text("تطبيق الفلاتر والبحث ✅", color = themeColors.onPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                 }
             }
         }
@@ -229,7 +229,7 @@ fun StoreQuickDetailsDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            colors = CardDefaults.cardColors(containerColor = themeColors.surface),
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(1.5.dp, themeColors.accent),
             modifier = Modifier.fillMaxWidth().padding(8.dp)
@@ -246,9 +246,9 @@ fun StoreQuickDetailsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("$typeIcon ${store.name}", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.Red)
+                    Text("$typeIcon ${store.name}", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = themeColors.accent, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color(0xFFEF4444))
                     }
                 }
 
@@ -266,25 +266,25 @@ fun StoreQuickDetailsDialog(
 
                 Text("نوع المنشأة: $typeTitle", fontSize = 11.5.sp, color = themeColors.accent, fontWeight = FontWeight.SemiBold)
                 if (store.ownerName.isNotEmpty()) {
-                    Text("المالك / المدير: ${store.ownerName}", fontSize = 11.5.sp, color = Color.White)
+                    Text("المالك / المدير: ${store.ownerName}", fontSize = 11.5.sp, color = themeColors.textPrimary)
                 }
-                Text("الموقع: ${store.cityId} - ${store.localNeighborhood}", fontSize = 11.sp, color = Color.LightGray)
+                Text("الموقع: ${store.cityId} - ${store.localNeighborhood}", fontSize = 11.sp, color = themeColors.textSecondary)
                 if (store.workingHours.isNotEmpty()) {
-                    Text("أوقات العمل: ${store.workingHours}", fontSize = 10.5.sp, color = Color.LightGray)
+                    Text("أوقات العمل: ${store.workingHours}", fontSize = 10.5.sp, color = themeColors.textSecondary)
                 }
                 if (store.description.isNotEmpty()) {
-                    Text(store.description, fontSize = 10.5.sp, color = Color.Gray)
+                    Text(store.description, fontSize = 10.5.sp, color = themeColors.textSecondary)
                 }
 
                 Button(
                     onClick = onOpenDetails,
-                    colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
+                    colors = ButtonDefaults.buttonColors(containerColor = themeColors.primary),
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().height(42.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Default.Info, contentDescription = null, tint = Color.Black)
+                    Icon(Icons.Default.Info, contentDescription = null, tint = themeColors.onPrimary)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("🛒 عرض صفحة المتجر والمنتجات بالكامل", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("🛒 عرض صفحة المتجر والمنتجات بالكامل", color = themeColors.onPrimary, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
 
                 Button(
@@ -294,7 +294,7 @@ fun StoreQuickDetailsDialog(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().height(42.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.Phone, contentDescription = null, tint = Color.White)
                     Spacer(modifier = Modifier.width(6.dp))
@@ -315,7 +315,7 @@ fun PropertyQuickDetailsDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            colors = CardDefaults.cardColors(containerColor = themeColors.surface),
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(1.5.dp, themeColors.accent),
             modifier = Modifier.fillMaxWidth().padding(8.dp)
@@ -340,7 +340,7 @@ fun PropertyQuickDetailsDialog(
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.Red)
+                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color(0xFFEF4444))
                     }
                 }
 
@@ -357,21 +357,21 @@ fun PropertyQuickDetailsDialog(
                 }
 
                 Text("السعر: ${property.price.toInt()} ${property.currency}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
-                Text("النوع: ${property.propertyType} (${property.type}) • ${property.areaSqm.toInt()} م² • ${property.rooms} غرف", fontSize = 11.sp, color = Color.White)
-                Text("الموقع: ${property.cityId} - ${property.localNeighborhood}", fontSize = 11.sp, color = Color.LightGray)
+                Text("النوع: ${property.propertyType} (${property.type}) • ${property.areaSqm.toInt()} م² • ${property.rooms} غرف", fontSize = 11.sp, color = themeColors.textPrimary)
+                Text("الموقع: ${property.cityId} - ${property.localNeighborhood}", fontSize = 11.sp, color = themeColors.textSecondary)
                 if (property.description.isNotBlank()) {
-                    Text(property.description, fontSize = 10.5.sp, color = Color.Gray, maxLines = 3)
+                    Text(property.description, fontSize = 10.5.sp, color = themeColors.textSecondary, maxLines = 3)
                 }
 
                 Button(
                     onClick = onOpenDetails,
-                    colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
+                    colors = ButtonDefaults.buttonColors(containerColor = themeColors.primary),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Default.Info, contentDescription = null, tint = Color.Black)
+                    Icon(Icons.Default.Info, contentDescription = null, tint = themeColors.onPrimary)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("🏡 عرض صفحة العقار بالكامل والمواصفات", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                    Text("🏡 عرض صفحة العقار بالكامل والمواصفات", color = themeColors.onPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                 }
 
                 if (property.phone.isNotBlank()) {
@@ -404,7 +404,7 @@ fun JobQuickDetailsDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            colors = CardDefaults.cardColors(containerColor = themeColors.surface),
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(1.5.dp, themeColors.accent),
             modifier = Modifier.fillMaxWidth().padding(8.dp)
@@ -421,30 +421,30 @@ fun JobQuickDetailsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("💼 ${job.title}", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.Red)
+                    Text("💼 ${job.title}", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = themeColors.accent, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color(0xFFEF4444))
                     }
                 }
 
-                Text("جهة العمل: ${job.companyName}", fontSize = 11.5.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                Text("جهة العمل: ${job.companyName}", fontSize = 11.5.sp, color = themeColors.textPrimary, fontWeight = FontWeight.Bold)
                 Text("الراتب المتوقع: ${job.salary}", fontSize = 11.sp, color = themeColors.accent)
-                Text("الموقع والنوع: ${job.cityId} - ${job.jobType}", fontSize = 11.sp, color = Color.LightGray)
+                Text("الموقع والنوع: ${job.cityId} - ${job.jobType}", fontSize = 11.sp, color = themeColors.textSecondary)
                 if (job.description.isNotEmpty()) {
-                    Text("تفاصيل الوظيفة:\n${job.description}", fontSize = 10.5.sp, color = Color.Gray)
+                    Text("تفاصيل الوظيفة:\n${job.description}", fontSize = 10.5.sp, color = themeColors.textSecondary)
                 }
 
                 Button(
                     onClick = {
                         onApply()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
+                    colors = ButtonDefaults.buttonColors(containerColor = themeColors.primary),
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().height(44.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, tint = Color.Black)
+                    Icon(Icons.Default.Add, contentDescription = null, tint = themeColors.onPrimary)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("التقديم على هذه الوظيفة 📩", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                    Text("التقديم على هذه الوظيفة 📩", color = themeColors.onPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                 }
 
                 Button(
@@ -454,7 +454,7 @@ fun JobQuickDetailsDialog(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().height(44.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.Phone, contentDescription = null, tint = Color.White)
                     Spacer(modifier = Modifier.width(6.dp))

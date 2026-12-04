@@ -81,7 +81,7 @@ fun ReviewOffersDialog(
                     }
                 }
                 
-                Divider(color = Color.DarkGray, modifier = Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(color = Color.DarkGray, modifier = Modifier.padding(vertical = 8.dp))
                 
                 // Sorting options
                 Row(

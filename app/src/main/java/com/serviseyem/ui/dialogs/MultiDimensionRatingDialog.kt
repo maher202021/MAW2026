@@ -82,8 +82,8 @@ fun MultiDimensionRatingDialog(
                             color = Color.White
                         )
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.LightGray)
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = themeColors.textSecondary)
                     }
                 }
 
@@ -123,7 +123,7 @@ fun MultiDimensionRatingDialog(
                         onRatingChange = { priceRating = it }
                     )
 
-                    Divider(color = Color.DarkGray, thickness = 1.dp)
+                    HorizontalDivider(color = Color.DarkGray, thickness = 1.dp)
 
                     // Overall summary
                     Row(
@@ -140,7 +140,15 @@ fun MultiDimensionRatingDialog(
                         onValueChange = { commentInput = it },
                         label = { Text("أكتب تفاصيل تجربتك الصادقة لمساعدة العملاء الآخرين", fontSize = 10.sp) },
                         modifier = Modifier.fillMaxWidth(),
-                        minLines = 2
+                        minLines = 2,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = themeColors.textPrimary,
+                            unfocusedTextColor = themeColors.textPrimary,
+                            focusedBorderColor = themeColors.accent,
+                            unfocusedBorderColor = themeColors.textSecondary.copy(alpha = 0.5f),
+                            focusedLabelColor = themeColors.accent,
+                            unfocusedLabelColor = themeColors.textSecondary
+                        )
                     )
 
                     Button(
@@ -188,7 +196,7 @@ fun MultiDimensionRatingDialog(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFA000)),
                         shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth().height(42.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Text("نشر التقييم المعتمد ⭐", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                     }
@@ -230,14 +238,19 @@ fun RatingDimensionRow(
         Text(title, fontSize = 11.sp, color = Color.LightGray, modifier = Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             for (i in 1..5) {
-                Icon(
-                    imageVector = Icons.Default.Star,
-                    contentDescription = null,
-                    tint = if (i <= rating) Color(0xFFFFB300) else Color.DarkGray,
+                Box(
                     modifier = Modifier
-                        .size(18.dp)
-                        .clickable { onRatingChange(i.toFloat()) }
-                )
+                        .defaultMinSize(minWidth = 34.dp, minHeight = 44.dp)
+                        .clickable { onRatingChange(i.toFloat()) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = "تقييم $i نجوم",
+                        tint = if (i <= rating) Color(0xFFFFB300) else Color.DarkGray,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }

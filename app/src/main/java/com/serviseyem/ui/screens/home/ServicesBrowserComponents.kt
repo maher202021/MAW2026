@@ -233,7 +233,7 @@ fun ServicesFilterBottomSheet(
                     Icon(Icons.Default.Settings, contentDescription = null, tint = themeColors.accent, modifier = Modifier.size(18.dp))
                     Text("معايير التصفية والبحث المتقدم", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                 }
-                IconButton(onClick = onDismissRequest, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = onDismissRequest, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.Clear, contentDescription = "إغلاق", tint = themeColors.textPrimary, modifier = Modifier.size(18.dp))
                 }
             }

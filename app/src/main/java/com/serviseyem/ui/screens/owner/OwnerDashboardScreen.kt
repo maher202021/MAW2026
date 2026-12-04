@@ -159,7 +159,7 @@ fun OwnerDashboardScreen(
                 )
             }
 
-            Divider(color = Color.Gray.copy(alpha = 0.2f))
+            HorizontalDivider(color = Color.Gray.copy(alpha = 0.2f))
 
             // 4 Quick Actions Grid
             Text("⚡ الأعمال والعمليات السريعة:", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
@@ -200,7 +200,7 @@ fun OwnerDashboardScreen(
                 )
             }
 
-            Divider(color = Color.Gray.copy(alpha = 0.2f))
+            HorizontalDivider(color = Color.Gray.copy(alpha = 0.2f))
 
             // Management Navigation Banner
             Card(

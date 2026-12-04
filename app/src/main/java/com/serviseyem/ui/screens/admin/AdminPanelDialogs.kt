@@ -33,7 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -1079,7 +1079,7 @@ internal fun AdminPanelDialogs(
                     Text("نوع الحساب: ${wallet.ownerType} | الرقم: ${wallet.ownerPhone}", fontSize = 11.sp, color = Color.LightGray)
                     Text("الرصيد الحالي: ${wallet.balance} ريال يمني 🇾🇪", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
 
-                    Divider(color = Color.White.copy(alpha = 0.1f))
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
 
                     Text("اختر نوع العملية المالية:", fontSize = 11.sp, color = Color.White)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1294,7 +1294,7 @@ internal fun AdminPanelDialogs(
                     Text("العميل: ${booking.customerName} - الحي: ${booking.customerArea}", fontSize = 11.sp, color = themeColors.textSecondary)
                     Text("الفني الحالي: ${booking.providerName}", fontSize = 11.sp, color = themeColors.accent)
 
-                    Divider(color = Color.Gray.copy(alpha = 0.3f))
+                    HorizontalDivider(color = Color.Gray.copy(alpha = 0.3f))
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(

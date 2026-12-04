@@ -26,7 +26,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.Divider
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -154,7 +153,7 @@ internal fun LazyListScope.adminPaymentsAndWalletsSection(
                     themeColors = themeColors
                 )
 
-                Divider(color = Color.White.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 4.dp))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 4.dp))
 
                 Text("🔗 ربط الحجز الفوري والدفع المتقدم وحالات العربون الخاص", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
 
@@ -182,7 +181,7 @@ internal fun LazyListScope.adminPaymentsAndWalletsSection(
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
                 )
 
-                Divider(color = Color.White.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 4.dp))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 4.dp))
 
                 Text("📞 نظام المكالمات الصوتية المباشرة داخل التطبيق", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
 
@@ -663,9 +662,9 @@ internal fun LazyListScope.adminPaymentsAndWalletsSection(
 
                                 IconButton(
                                     onClick = { viewModel.deletePaymentWallet(wallet.id) },
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(48.dp)
                                 ) {
-                                    Text("🗑️", fontSize = 12.sp)
+                                    Text("🗑️", fontSize = 16.sp)
                                 }
                             }
                         }
@@ -760,7 +759,7 @@ internal fun LazyListScope.adminPaymentsAndWalletsSection(
                                 Text("📅 رقم طلب الحجز: ${payment.bookingId}", fontSize = 11.sp, color = themeColors.accent)
                             }
 
-                            Divider(color = Color.White.copy(alpha = 0.05f))
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
 
                             Text("طريقة الدفع: ${if (payment.method == "mobileWallet") "محفظة جوال" else payment.method}", fontSize = 11.sp, color = Color.White)
                             if (payment.walletProvider.isNotEmpty()) {
@@ -795,7 +794,7 @@ internal fun LazyListScope.adminPaymentsAndWalletsSection(
                             }
 
                             if (payment.status == "PROCESSING" || payment.status == "PENDING") {
-                                Divider(color = Color.White.copy(alpha = 0.05f), modifier = Modifier.padding(vertical = 4.dp))
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.05f), modifier = Modifier.padding(vertical = 4.dp))
 
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
@@ -821,7 +820,7 @@ internal fun LazyListScope.adminPaymentsAndWalletsSection(
                                     }
                                 }
                             } else if (payment.status == "COMPLETED") {
-                                Divider(color = Color.White.copy(alpha = 0.05f), modifier = Modifier.padding(vertical = 4.dp))
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.05f), modifier = Modifier.padding(vertical = 4.dp))
                                 Button(
                                     onClick = {
                                         state.refundingPaymentObj = payment

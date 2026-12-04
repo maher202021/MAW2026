@@ -192,21 +192,31 @@ fun AdminActionButtons(
         if (onEdit != null) {
             IconButton(
                 onClick = onEdit,
-                modifier = Modifier
-                    .size(32.dp)
-                    .background(Color.White.copy(alpha = 0.08f), CircleShape)
+                modifier = Modifier.size(48.dp)
             ) {
-                Icon(Icons.Default.Edit, contentDescription = "تعديل", tint = themeColors.accent, modifier = Modifier.size(16.dp))
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .background(Color.White.copy(alpha = 0.08f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = "تعديل", tint = themeColors.accent, modifier = Modifier.size(16.dp))
+                }
             }
         }
         if (onDelete != null) {
             IconButton(
                 onClick = onDelete,
-                modifier = Modifier
-                    .size(32.dp)
-                    .background(Color(0xFFEF5350).copy(alpha = 0.15f), CircleShape)
+                modifier = Modifier.size(48.dp)
             ) {
-                Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFFEF5350), modifier = Modifier.size(16.dp))
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .background(Color(0xFFEF5350).copy(alpha = 0.15f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFFEF5350), modifier = Modifier.size(16.dp))
+                }
             }
         }
     }
@@ -370,7 +380,7 @@ fun AdminSectionEntityCard(
                 if (coverUrl.isNotBlank()) {
                     AsyncImage(
                         model = coverUrl,
-                        contentDescription = null,
+                        contentDescription = "غلاف $title",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -406,7 +416,7 @@ fun AdminSectionEntityCard(
                     if (logoUrl.isNotBlank()) {
                         AsyncImage(
                             model = logoUrl,
-                            contentDescription = null,
+                            contentDescription = "شعار $title",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.size(36.dp).clip(CircleShape)
                         )
@@ -459,9 +469,16 @@ fun AdminSectionEntityCard(
 
                 IconButton(
                     onClick = onDelete,
-                    modifier = Modifier.size(32.dp).background(Color(0xFFEF5350).copy(alpha = 0.15f), CircleShape)
+                    modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFFEF5350), modifier = Modifier.size(16.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .background(Color(0xFFEF5350).copy(alpha = 0.15f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFFEF5350), modifier = Modifier.size(16.dp))
+                    }
                 }
             }
         }

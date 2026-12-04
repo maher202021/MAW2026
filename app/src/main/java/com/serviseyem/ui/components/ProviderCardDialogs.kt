@@ -304,7 +304,7 @@ fun ProviderDetailsDialog(
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f).height(44.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp)
                             ) {
                                 Icon(Icons.Default.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -324,7 +324,7 @@ fun ProviderDetailsDialog(
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f).height(44.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp)
                             ) {
                                 Icon(Icons.Default.Phone, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -340,7 +340,7 @@ fun ProviderDetailsDialog(
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f).height(44.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp)
                             ) {
                                 Text("حجز موعد 📅", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.Black)
@@ -610,13 +610,13 @@ private fun AddReviewForm(
         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("تقييمك العام لمقدم الخدمة:", fontSize = 11.5.sp, color = Color.White, fontWeight = FontWeight.Bold)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 (1..5).forEach { star ->
                     IconButton(
                         onClick = { ratingStars = star },
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
-                        Text(if (star <= ratingStars) "⭐" else "☆", fontSize = 16.sp)
+                        Text(if (star <= ratingStars) "⭐" else "☆", fontSize = 18.sp)
                     }
                 }
             }
@@ -689,7 +689,7 @@ private fun AddReviewForm(
                     onSubmitted()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 enabled = !isSending,
                 shape = RoundedCornerShape(8.dp)
             ) {
@@ -784,7 +784,7 @@ fun ProviderReviewsListDialog(
                     (1..5).forEach { star ->
                         IconButton(
                             onClick = { selectedRating = star },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Text(
                                 text = if (star <= selectedRating) "⭐" else "☆",

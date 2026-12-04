@@ -33,9 +33,14 @@ service firebase.storage {
     // التحقق من الأدمن
     function isAdmin() {
       return isAuthenticated() && (
+        request.auth.token.isOwner == true ||
+        request.auth.token.isSuperAdmin == true ||
         request.auth.token.admin == true ||
         request.auth.token.role in ['admin', 'owner', 'super_admin', 'ADMIN', 'OWNER', 'SUPER_ADMIN', 'MAIN_ADMIN'] ||
-        request.auth.token.email in ['mah73646@gmail.com', 'meh777644@gmail.com']
+        (
+          request.auth.token.email_verified == true &&
+          request.auth.token.email in ['mah73646@gmail.com', 'meh777644@gmail.com']
+        )
       );
     }
 
@@ -117,24 +122,36 @@ service firebase.storage {
     // 3. وسائط مزودي الخدمات والفنيين (/providers/{providerId}/{allPaths=**})
     match /providers/{providerId}/{allPaths=**} {
       allow read: if true;
-      allow write: if isAuthenticated() &&
+      allow write: if (isAdmin() || (
+                        isAuthenticated() &&
+                        (resource == null || resource.metadata.ownerUid == request.auth.uid || request.auth.uid == providerId)
+                      )) &&
                       isValidMediaSize() &&
+                      isSafeFileName(allPaths) &&
                       (isAllowedImageType() || isAllowedDocType());
     }
 
     // 4. صور المتاجر ومنتجاتها (/stores/{storeId}/{allPaths=**})
     match /stores/{storeId}/{allPaths=**} {
       allow read: if true;
-      allow write: if isAuthenticated() &&
+      allow write: if (isAdmin() || (
+                        isAuthenticated() &&
+                        (resource == null || resource.metadata.ownerUid == request.auth.uid || request.auth.uid == storeId)
+                      )) &&
                       isValidImageSize() &&
+                      isSafeFileName(allPaths) &&
                       isAllowedImageType();
     }
 
     // 5. صور العقارات المعروضة (/properties/{propertyId}/{allPaths=**})
     match /properties/{propertyId}/{allPaths=**} {
       allow read: if true;
-      allow write: if isAuthenticated() &&
+      allow write: if (isAdmin() || (
+                        isAuthenticated() &&
+                        (resource == null || resource.metadata.ownerUid == request.auth.uid || request.auth.uid == propertyId)
+                      )) &&
                       isValidImageSize() &&
+                      isSafeFileName(allPaths) &&
                       isAllowedImageType();
     }
 

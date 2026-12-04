@@ -388,7 +388,7 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
                     )
                 }
 
-                Divider(color = Color.DarkGray, modifier = Modifier.padding(vertical = 4.dp))
+                HorizontalDivider(color = Color.DarkGray, modifier = Modifier.padding(vertical = 4.dp))
 
                 Text("🎨 شكل أيقونة تبديل اللغة:", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -743,7 +743,7 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
         }
 
         // --- Custom Top Bar Icons Controls ---
-        Divider(color = themeColors.accent.copy(alpha = 0.3f), thickness = 1.dp)
+        HorizontalDivider(color = themeColors.accent.copy(alpha = 0.3f), thickness = 1.dp)
         Text("🎨 تخصيص وترتيب أيقونات شريط الرأس العلوي (Header):", fontSize = 12.sp, color = themeColors.accent, fontWeight = FontWeight.Bold)
 
         Row(
@@ -826,7 +826,7 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
         }
 
         // --- Custom Categories Layout Controls ---
-        Divider(color = themeColors.accent.copy(alpha = 0.3f), thickness = 1.dp)
+        HorizontalDivider(color = themeColors.accent.copy(alpha = 0.3f), thickness = 1.dp)
         Text("📁 طريقة عرض وحركة الأقسام (التصنيفات):", fontSize = 12.sp, color = themeColors.accent, fontWeight = FontWeight.Bold)
         
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -857,7 +857,7 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
         }
 
         // --- Custom Booking dynamic layouts & rules controls ---
-        Divider(color = themeColors.accent.copy(alpha = 0.3f), thickness = 1.dp)
+        HorizontalDivider(color = themeColors.accent.copy(alpha = 0.3f), thickness = 1.dp)
         Text("📅 تخصيص شروط واستمارة الحجز اليمني (كاملة بالتفصيل):", fontSize = 12.sp, color = themeColors.accent, fontWeight = FontWeight.Bold)
 
         OutlinedTextField(
@@ -900,7 +900,7 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
             colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
         )
 
-        Divider(color = themeColors.accent.copy(alpha = 0.3f), thickness = 1.dp)
+        HorizontalDivider(color = themeColors.accent.copy(alpha = 0.3f), thickness = 1.dp)
         Text("🔐 بيانات المدير (Admin) والمصادقة الآمنة:", fontSize = 12.sp, color = themeColors.accent, fontWeight = FontWeight.Bold)
 
         OutlinedTextField(
@@ -923,7 +923,7 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
         }
 
         Spacer(modifier = Modifier.height(4.dp))
-        Divider(color = themeColors.accent.copy(alpha = 0.3f), thickness = 1.dp)
+        HorizontalDivider(color = themeColors.accent.copy(alpha = 0.3f), thickness = 1.dp)
         Text("ℹ️ تخصيص صفحة معلومات عن التطبيق (المحتوى والغلاف):", fontSize = 12.sp, color = themeColors.accent, fontWeight = FontWeight.Bold)
 
         Text("نوع غلاف الصفحة المعروض:", fontSize = 11.sp, color = Color.White)
@@ -1084,7 +1084,7 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
         Text("مفاتيح الترتيب المدعومة: COVER, LOGO, TITLE, ANNOUNCEMENT, ABOUT_CARD, DOWNLOAD_BTN, CONTACTS, SOCIALS", fontSize = 9.sp, color = Color.LightGray)
 
         // 📢 Dynamic App Banner Configuration UI
-        Divider(color = themeColors.accent.copy(alpha = 0.3f), thickness = 1.dp)
+        HorizontalDivider(color = themeColors.accent.copy(alpha = 0.3f), thickness = 1.dp)
         Text("📢 إعداد وتخصيص البنر الإعلاني بالأعلى (الرئيسي):", fontSize = 13.sp, color = themeColors.accent, fontWeight = FontWeight.Bold)
         
         Row(
@@ -1222,7 +1222,7 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
             }
         }
 
-        Divider(color = themeColors.accent.copy(alpha = 0.3f), thickness = 1.dp)
+        HorizontalDivider(color = themeColors.accent.copy(alpha = 0.3f), thickness = 1.dp)
 
         Spacer(modifier = Modifier.height(4.dp))
         Text("🖼️ شعار التطبيق المستخدم بالمنصة:", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)

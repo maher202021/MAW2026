@@ -705,7 +705,7 @@ fun StoreListItemCard(
                 }
             }
 
-            Divider(color = Color.Gray.copy(alpha = 0.15f), modifier = Modifier.padding(horizontal = 10.dp))
+            HorizontalDivider(color = Color.Gray.copy(alpha = 0.15f), modifier = Modifier.padding(horizontal = 10.dp))
 
             // Communication & Action Buttons Bar (1-click Call, WhatsApp, Chat, Details)
             Row(

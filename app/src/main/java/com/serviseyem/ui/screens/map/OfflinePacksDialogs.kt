@@ -175,7 +175,7 @@ fun ValhallaOfflineDialog(
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .defaultMinSize(minHeight = 44.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("valhalla_import_from_storage_button")
                         ) {
                             Icon(
@@ -205,7 +205,7 @@ fun ValhallaOfflineDialog(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 44.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("valhalla_open_places_db_button")
                     ) {
                         Text(
@@ -227,7 +227,7 @@ fun ValhallaOfflineDialog(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 44.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("valhalla_open_regions_button")
                     ) {
                         Text(
@@ -250,7 +250,7 @@ fun ValhallaOfflineDialog(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
                         modifier = Modifier
-                            .defaultMinSize(minHeight = 44.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("valhalla_start_nav_button")
                     ) {
                         Text("بدء الملاحة الآن 🧭", color = Color.Black, fontWeight = FontWeight.Bold)
@@ -287,7 +287,7 @@ fun ValhallaOfflineDialog(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
                         modifier = Modifier
-                            .defaultMinSize(minHeight = 44.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("valhalla_download_online_button")
                     ) {
                         Text("تحميل الآن من الموقع", color = Color.Black, fontWeight = FontWeight.Bold)
@@ -303,7 +303,7 @@ fun ValhallaOfflineDialog(
                         isBusy = false
                         statusText = "تم إلغاء التحميل"
                     },
-                    modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
                     Text("إلغاء التحميل ✕", color = Color(0xFFEF4444), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
@@ -335,14 +335,14 @@ fun ValhallaOfflineDialog(
                                     }
                                 }
                             },
-                            modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                         ) {
                             Text("إعادة التنزيل 🔄", color = Color(0xFF00E5FF), fontSize = 12.sp)
                         }
                     }
                     TextButton(
                         onClick = onDismiss,
-                        modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
                         Text("التحميل لاحقاً ⏳", color = Color(0xFFFBBF24), fontWeight = FontWeight.Bold)
                     }

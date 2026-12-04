@@ -41,7 +41,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -981,7 +981,7 @@ internal fun LazyListScope.adminSecurityAndSystemSections(
                             Text("تم توليد الكود الاحتياطي بنجاح (${state.backupJsonStringState.length} حرفاً). احتفظ به في مكان آمن.", fontSize = 10.sp, color = Color.Green)
                         }
 
-                        Divider(color = Color.Gray.copy(alpha = 0.5f), thickness = 1.dp)
+                        HorizontalDivider(color = Color.Gray.copy(alpha = 0.5f), thickness = 1.dp)
 
                         Text("📥 استعادة النظام من نسخة احتياطية سابقة (ملف أو كود)", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
 
@@ -1063,7 +1063,7 @@ internal fun LazyListScope.adminSecurityAndSystemSections(
                             Text("تأكيد استعادة قواعد البيانات ومزامنتها سحابياً ⚠️", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
 
-                        Divider(color = Color.Gray.copy(alpha = 0.5f), thickness = 1.dp)
+                        HorizontalDivider(color = Color.Gray.copy(alpha = 0.5f), thickness = 1.dp)
 
                         Text("🔥 ربط وإدارة المزامنة المزدوجة مع حساب Firebase ثانوي", fontSize = 12.sp, color = Color(0xFFF59E0B), fontWeight = FontWeight.Bold)
 
@@ -1231,7 +1231,7 @@ internal fun LazyListScope.adminSecurityAndSystemSections(
                             )
                         }
 
-                        Divider(color = themeColors.accent.copy(alpha = 0.2f))
+                        HorizontalDivider(color = themeColors.accent.copy(alpha = 0.2f))
 
                         val itemsList = listOf(
                             Triple("الفنيين ومقدمي الخدمات الحقيقيين 👤", state.wipeProvidersChecked) { v: Boolean -> state.wipeProvidersChecked = v },
@@ -1412,7 +1412,7 @@ internal fun LazyListScope.adminSecurityAndSystemSections(
                                         Text("إلغاء الحظر ✅", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
-                                Divider(color = Color.White.copy(alpha = 0.05f))
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
                             }
                         }
                     }
@@ -1468,7 +1468,7 @@ internal fun LazyListScope.adminSecurityAndSystemSections(
                                         Text("استعادة حساب الفني 🟢", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
-                                Divider(color = Color.White.copy(alpha = 0.05f))
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
                             }
                         }
                     }
@@ -1571,7 +1571,7 @@ internal fun LazyListScope.adminSecurityAndSystemSections(
                         )
                         Text("إجمالي أحداث السجل النشط: ${activityLogs.size} | سجل أخطاء النظام: ${errorLogs.size}", fontSize = 11.5.sp, color = Color.LightGray)
                         if (activityLogs.isNotEmpty()) {
-                            Divider(color = Color.White.copy(alpha = 0.1f))
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
                             Text("أحدث عمليات الإدارة المسجلة:", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
                             activityLogs.take(5).forEach { log ->
                                 Text("• ${log.action}", fontSize = 10.5.sp, color = Color.White)

@@ -116,7 +116,7 @@ fun BookingEditDialog(
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF00E5FF)
                     )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color(0xFF94A3B8))
                     }
                 }

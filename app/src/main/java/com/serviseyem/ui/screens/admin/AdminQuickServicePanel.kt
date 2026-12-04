@@ -119,7 +119,7 @@ fun AdminQuickServicePanel(
                 color = themeColors.textSecondary
             )
 
-            Divider(color = Color.DarkGray)
+            HorizontalDivider(color = Color.DarkGray)
 
             OutlinedTextField(
                 value = quickServiceTitle,
@@ -137,7 +137,7 @@ fun AdminQuickServicePanel(
                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
             )
 
-            Divider(color = Color.DarkGray)
+            HorizontalDivider(color = Color.DarkGray)
 
             Text("🎙️ والوسائط المسموح بها في الطلب:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
 
@@ -180,7 +180,7 @@ fun AdminQuickServicePanel(
                 )
             }
 
-            Divider(color = Color.DarkGray)
+            HorizontalDivider(color = Color.DarkGray)
 
             Text("📡 نطاق الرادار والبث الجغرافي:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
 

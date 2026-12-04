@@ -47,6 +47,28 @@ service cloud.firestore {
         (!('isDeleted' in request.resource.data) || request.resource.data.isDeleted == resource.data.isDeleted);
     }
 
+    function isBookingOrOrderParticipant(data) {
+      return isSignedIn() && (
+        data.get('ownerId', '') == request.auth.uid ||
+        data.get('uid', '') == request.auth.uid ||
+        data.get('userId', '') == request.auth.uid ||
+        data.get('clientUserId', '') == request.auth.uid ||
+        data.get('providerUserId', '') == request.auth.uid ||
+        data.get('customerId', '') == request.auth.uid ||
+        data.get('providerId', '') == request.auth.uid ||
+        data.get('storeId', '') == request.auth.uid ||
+        (data.get('clientUserId', '') == '' && data.get('userId', '') == '' && data.get('ownerId', '') == '')
+      );
+    }
+
+    function canModifyLegacyOrOwnedEntity(data) {
+      return isEntityOwner(data) || (
+        data.get('ownerId', '') == '' &&
+        data.get('uid', '') == '' &&
+        data.get('userId', '') == ''
+      );
+    }
+
     // 1. المتاجر ومزودي الخدمات والعقارات والمنتجات والعروض والأقسام والمدن والبانرات
     match /stores/{d} {
       allow read: if true;
@@ -89,8 +111,13 @@ service cloud.firestore {
     }
     match /products/{productId} {
       allow read: if true;
-      allow create, update: if isStaff() || isSignedIn();
-      allow delete: if isStaff();
+      allow create: if isStaff() || (
+        isSignedIn() &&
+        request.resource.data.keys().hasAll(['name']) &&
+        (!('ownerId' in request.resource.data) || request.resource.data.ownerId == '' || request.resource.data.ownerId == request.auth.uid)
+      );
+      allow update: if isStaff() || (isSignedIn() && canModifyLegacyOrOwnedEntity(resource.data));
+      allow delete: if isStaff() || (isSignedIn() && isEntityOwner(resource.data));
     }
     match /categories/{d} {
       allow read: if true;
@@ -106,8 +133,12 @@ service cloud.firestore {
     }
     match /offers/{d} {
       allow read: if true;
-      allow create, update: if isStaff() || isSignedIn();
-      allow delete: if isStaff();
+      allow create: if isStaff() || (
+        isSignedIn() &&
+        (!('ownerId' in request.resource.data) || request.resource.data.ownerId == '' || request.resource.data.ownerId == request.auth.uid)
+      );
+      allow update: if isStaff() || (isSignedIn() && canModifyLegacyOrOwnedEntity(resource.data));
+      allow delete: if isStaff() || (isSignedIn() && isEntityOwner(resource.data));
     }
     match /custom_profile_tabs/{d} {
       allow read: if true;
@@ -133,13 +164,15 @@ service cloud.firestore {
     }
     match /jobs/{d} {
       allow read: if true;
-      allow create, update: if isStaff() || isSignedIn();
-      allow delete: if isStaff();
+      allow create: if isStaff() || (isSignedIn() && (!('ownerId' in request.resource.data) || request.resource.data.ownerId == '' || request.resource.data.ownerId == request.auth.uid));
+      allow update: if isStaff() || (isSignedIn() && canModifyLegacyOrOwnedEntity(resource.data));
+      allow delete: if isStaff() || (isSignedIn() && isEntityOwner(resource.data));
     }
     match /job_seekers/{d} {
       allow read: if true;
-      allow create, update: if isStaff() || isSignedIn();
-      allow delete: if isStaff();
+      allow create: if isStaff() || (isSignedIn() && (!('uid' in request.resource.data) || request.resource.data.uid == '' || request.resource.data.uid == request.auth.uid));
+      allow update: if isStaff() || (isSignedIn() && canModifyLegacyOrOwnedEntity(resource.data));
+      allow delete: if isStaff() || (isSignedIn() && isEntityOwner(resource.data));
     }
 
     // 3. مستخدمي الإدارة والمالك والمشرفين وبيانات الاعتماد السرية
@@ -215,13 +248,25 @@ service cloud.firestore {
       allow write: if isStaff();
     }
     match /favorites/{d} {
-      allow read, create, update: if isStaff() || isSignedIn();
-      allow delete: if isStaff() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow read: if isStaff() || (isSignedIn() && (
+        resource == null ||
+        resource.data.get('userId', '') == request.auth.uid ||
+        resource.data.get('uid', '') == request.auth.uid
+      ));
+      allow create: if isStaff() || (isSignedIn() && (
+        request.resource.data.get('userId', request.auth.uid) == request.auth.uid ||
+        request.resource.data.get('uid', request.auth.uid) == request.auth.uid
+      ));
+      allow update, delete: if isStaff() || (isSignedIn() && (
+        resource.data.get('userId', '') == request.auth.uid ||
+        resource.data.get('uid', '') == request.auth.uid
+      ));
     }
     match /galleries/{d} {
       allow read: if true;
-      allow create, update: if isStaff() || isSignedIn();
-      allow delete: if isStaff();
+      allow create: if isStaff() || (isSignedIn() && (!('ownerId' in request.resource.data) || request.resource.data.ownerId == '' || request.resource.data.ownerId == request.auth.uid));
+      allow update: if isStaff() || (isSignedIn() && canModifyLegacyOrOwnedEntity(resource.data));
+      allow delete: if isStaff() || (isSignedIn() && isEntityOwner(resource.data));
     }
     match /doctors/{d} {
       allow read: if true;
@@ -291,9 +336,9 @@ service cloud.firestore {
 
     // 7. الحجوزات والطلبات والمحافظ والإشعارات (قواعد مالية مقيدة بالخادم و Cloud Functions)
     match /bookings/{bookingId} {
-      allow read: if isStaff() || isSignedIn();
+      allow read: if isStaff() || isBookingOrOrderParticipant(resource.data);
       allow create: if isStaff() || (isSignedIn() && request.resource.data.keys().hasAll(['serviceType']));
-      allow update: if isStaff() || isSignedIn();
+      allow update: if isStaff() || isBookingOrOrderParticipant(resource.data);
       allow delete: if isStaff();
     }
     match /instant_requests/{d} {
@@ -342,25 +387,36 @@ service cloud.firestore {
       allow delete: if isStaff();
     }
     match /orders/{orderId} {
-      allow read: if isStaff() || isSignedIn();
-      allow create, update: if isStaff() || isSignedIn();
+      allow read: if isStaff() || isBookingOrOrderParticipant(resource.data);
+      allow create: if isStaff() || isSignedIn();
+      allow update: if isStaff() || isBookingOrOrderParticipant(resource.data);
       allow delete: if isStaff();
     }
     match /store_orders/{orderId} {
-      allow read: if isStaff() || isSignedIn();
-      allow create, update: if isStaff() || isSignedIn();
+      allow read: if isStaff() || isBookingOrOrderParticipant(resource.data);
+      allow create: if isStaff() || isSignedIn();
+      allow update: if isStaff() || isBookingOrOrderParticipant(resource.data);
       allow delete: if isStaff();
     }
     match /appointments/{d} {
-      allow read, create, update: if isStaff() || isSignedIn();
+      allow read, update: if isStaff() || isBookingOrOrderParticipant(resource.data);
+      allow create: if isStaff() || isSignedIn();
       allow delete: if isStaff();
     }
     match /medical_appointments/{d} {
-      allow read, create, update: if isStaff() || isSignedIn();
+      allow read, update: if isStaff() || isBookingOrOrderParticipant(resource.data);
+      allow create: if isStaff() || isSignedIn();
       allow delete: if isStaff();
     }
     match /notifications/{notifId} {
-      allow read: if isStaff() || isSignedIn();
+      allow read: if isStaff() || (isSignedIn() && (
+        resource.data.get('userId', '') == request.auth.uid ||
+        resource.data.get('targetUid', '') == request.auth.uid ||
+        resource.data.get('targetUserId', '') == request.auth.uid ||
+        resource.data.get('isBroadcast', false) == true ||
+        resource.data.get('targetRole', '') == 'ALL' ||
+        (resource.data.get('userId', '') == '' && resource.data.get('targetUid', '') == '' && resource.data.get('targetUserId', '') == '')
+      ));
       allow create: if isStaff() || isSignedIn();
       allow update, delete: if isStaff();
     }
@@ -441,11 +497,26 @@ service cloud.firestore {
       allow delete: if isStaff();
     }
     match /devices/{d} {
-      allow read, create, update: if isStaff() || isSignedIn();
+      allow read: if isStaff() || (isSignedIn() && (
+        resource == null ||
+        resource.data.get('userId', '') == request.auth.uid ||
+        resource.data.get('uid', '') == request.auth.uid ||
+        (resource.data.get('userId', '') == '' && resource.data.get('uid', '') == '')
+      ));
+      allow create, update: if isStaff() || (isSignedIn() && (
+        request.resource.data.get('userId', request.auth.uid) == request.auth.uid ||
+        request.resource.data.get('uid', request.auth.uid) == request.auth.uid
+      ));
       allow delete: if isStaff();
     }
     match /calls/{d} {
-      allow read, create, update: if isStaff() || isSignedIn();
+      allow read, update: if isStaff() || (isSignedIn() && (
+        resource.data.get('callerId', '') == request.auth.uid ||
+        resource.data.get('receiverId', '') == request.auth.uid ||
+        resource.data.get('calleeId', '') == request.auth.uid ||
+        canModifyLegacyOrOwnedEntity(resource.data)
+      ));
+      allow create: if isStaff() || isSignedIn();
       allow delete: if isStaff();
     }
     match /payment_wallets/{d} {
@@ -458,13 +529,21 @@ service cloud.firestore {
     }
     match /job_listings/{d} {
       allow read: if true;
-      allow create, update: if isStaff() || isSignedIn();
-      allow delete: if isStaff();
+      allow create: if isStaff() || (isSignedIn() && (!('ownerId' in request.resource.data) || request.resource.data.ownerId == '' || request.resource.data.ownerId == request.auth.uid));
+      allow update: if isStaff() || (isSignedIn() && canModifyLegacyOrOwnedEntity(resource.data));
+      allow delete: if isStaff() || (isSignedIn() && isEntityOwner(resource.data));
     }
     match /job_applications/{d} {
-      allow read: if isStaff() || isSignedIn();
+      allow read: if isStaff() || (isSignedIn() && (
+        resource.data.get('applicantId', '') == request.auth.uid ||
+        resource.data.get('userId', '') == request.auth.uid ||
+        resource.data.get('uid', '') == request.auth.uid ||
+        resource.data.get('employerId', '') == request.auth.uid ||
+        resource.data.get('ownerId', '') == request.auth.uid ||
+        (resource.data.get('applicantId', '') == '' && resource.data.get('userId', '') == '' && resource.data.get('ownerId', '') == '')
+      ));
       allow create: if isStaff() || isSignedIn();
-      allow update, delete: if isStaff();
+      allow update, delete: if isStaff() || (isSignedIn() && isEntityOwner(resource.data));
     }
 
     // 9. التقييمات والمراجعات وسجلات النظام

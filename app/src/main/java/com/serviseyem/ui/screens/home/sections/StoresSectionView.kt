@@ -108,7 +108,7 @@ fun StoresSectionView(
             Box(modifier = Modifier.fillMaxSize()) {
                 AsyncImage(
                     model = "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&fit=crop&w=800&q=80",
-                    contentDescription = null,
+                    contentDescription = "بانر عروض المتاجر الأسبوعية",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().alpha(0.85f)
                 )

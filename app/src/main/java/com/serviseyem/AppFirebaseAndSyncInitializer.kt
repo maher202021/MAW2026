@@ -41,9 +41,11 @@ internal object AppFirebaseAndSyncInitializer {
         // ===================== تهيئة Firestore الموحدة =====================
         try {
             val firestore = FirebaseFirestore.getInstance()
+            val cacheSettings = com.google.firebase.firestore.PersistentCacheSettings.newBuilder()
+                .setSizeBytes(100 * 1024 * 1024L) // 100MB limit to prevent storage bloat
+                .build()
             val settings = FirebaseFirestoreSettings.Builder()
-                .setPersistenceEnabled(true)
-                .setCacheSizeBytes(100 * 1024 * 1024L) // 100MB limit to prevent storage bloat
+                .setLocalCacheSettings(cacheSettings)
                 .build()
             firestore.firestoreSettings = settings
             Log.d("MyApplication", "✅ FirebaseFirestore settings initialized successfully")

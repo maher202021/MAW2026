@@ -441,7 +441,7 @@ fun RegionsDialog(
                                     )
                                     TextButton(
                                         onClick = { workManager.cancelWorkById(info.id) },
-                                        modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                     ) {
                                         Text("إلغاء", color = Color(0xFFEF4444), fontSize = 12.sp)
                                     }
@@ -510,7 +510,7 @@ fun RegionsDialog(
                                     },
                                     border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.7f)),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                    modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,
@@ -566,7 +566,7 @@ fun RegionsDialog(
                             )
                             IconButton(
                                 onClick = { refreshTick++ },
-                                modifier = Modifier.size(40.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
@@ -627,7 +627,7 @@ fun RegionsDialog(
                                     isDownloading -> {
                                         TextButton(
                                             onClick = { RegionPackManager.cancel(context, pack.id) },
-                                            modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                         ) {
                                             Text("إلغاء", color = Color(0xFFEF4444), fontSize = 12.sp)
                                         }
@@ -642,7 +642,7 @@ fun RegionsDialog(
                                             },
                                             border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.7f)),
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                            modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Delete,
@@ -660,7 +660,7 @@ fun RegionsDialog(
                                             onClick = { RegionPackManager.enqueue(context, pack, wifiOnly) },
                                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                            modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.CloudDownload,

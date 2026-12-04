@@ -4,7 +4,9 @@ import com.serviseyem.utils.*
 
 import android.Manifest
 import android.content.Context
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -167,9 +169,27 @@ class AgoraVoiceManager(private val context: Context) {
     private fun configureAudioRouting(speakerOn: Boolean) {
         try {
             audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
-            audioManager.isSpeakerphoneOn = speakerOn
+            setSpeakerphoneEnabled(speakerOn)
         } catch (e: Exception) {
             android.util.Log.w("AgoraVoiceManager", "Audio call error: ${e.message}", e)
+        }
+    }
+
+    private fun setSpeakerphoneEnabled(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (enabled) {
+                val speaker = audioManager.availableCommunicationDevices.firstOrNull {
+                    it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                }
+                if (speaker != null) {
+                    audioManager.setCommunicationDevice(speaker)
+                }
+            } else {
+                audioManager.clearCommunicationDevice()
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.isSpeakerphoneOn = enabled
         }
     }
 
@@ -209,7 +229,7 @@ class AgoraVoiceManager(private val context: Context) {
         try {
             // ✅ تحرير جميع موارد الصوت
             audioManager.mode = AudioManager.MODE_NORMAL
-            audioManager.isSpeakerphoneOn = false
+            setSpeakerphoneEnabled(false)
             audioManager.isMicrophoneMute = false
         } catch (e: Exception) {
             android.util.Log.w("AgoraVoiceManager", "Audio call error: ${e.message}", e)

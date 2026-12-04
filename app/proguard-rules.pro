@@ -1,5 +1,5 @@
 # Proguard rules
--keepattributes Signature,Annotation,*Annotation*,InnerClasses,EnclosingMethod,JavascriptInterface
+-keepattributes Signature,Annotation,*Annotation*,InnerClasses,EnclosingMethod,JavascriptInterface,SourceFile,LineNumberTable
 -keep @androidx.annotation.Keep class * { *; }
 -keepclassmembers class * {
     @androidx.annotation.Keep *;
@@ -31,3 +31,7 @@
 -dontwarn io.github.rallista.valhalla.**
 -dontwarn io.agora.**
 -dontwarn android.security.keystore.**
+-dontwarn javax.annotation.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

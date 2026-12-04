@@ -221,8 +221,8 @@ fun StoreCreateEditDialog(
                         fontWeight = FontWeight.Bold,
                         color = themeColors.accent
                     )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Default.Close, null, tint = Color.Red)
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.Red)
                     }
                 }
 
@@ -411,9 +411,14 @@ fun StoreCreateEditDialog(
                                     }
                                     IconButton(
                                         onClick = { storePhotosList = storePhotosList.filterIndexed { idx, _ -> idx != index } },
-                                        modifier = Modifier.align(Alignment.TopEnd).size(18.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape)
+                                        modifier = Modifier.align(Alignment.TopEnd).size(40.dp)
                                     ) {
-                                        Icon(Icons.Default.Close, null, tint = Color.White, modifier = Modifier.size(10.dp))
+                                        Box(
+                                            modifier = Modifier.size(22.dp).background(Color.Black.copy(alpha = 0.7f), CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(Icons.Default.Close, contentDescription = "حذف الصورة", tint = Color.White, modifier = Modifier.size(12.dp))
+                                        }
                                     }
                                 }
                             }

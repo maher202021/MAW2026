@@ -180,7 +180,7 @@ fun PropertyDetailsDialog(
                         }
                     }
 
-                    Divider(color = themeColors.accent.copy(alpha = 0.15f))
+                    HorizontalDivider(color = themeColors.accent.copy(alpha = 0.15f))
 
                     Text("📝 تفاصيل و مواصفات العقار:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
                     Text(property.description, fontSize = 11.sp, color = Color.White)
@@ -279,7 +279,7 @@ fun PropertyDetailsDialog(
                         }
                     }
 
-                    Divider(color = themeColors.accent.copy(alpha = 0.15f))
+                    HorizontalDivider(color = themeColors.accent.copy(alpha = 0.15f))
 
                     // Reviews/Comments list
                     Text("💬 الاستفسارات والتعليقات (${propReviews.size}):", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
