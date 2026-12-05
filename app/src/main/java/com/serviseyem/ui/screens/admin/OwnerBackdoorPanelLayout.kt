@@ -504,38 +504,19 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            val themes = listOf(
-                "mint_breeze", "sage_olive", "royal_navy_gold", "petrol_cyan", "emerald_peacock",
-                "royal_blue", "gold_black", "emerald", "royal_purple", "ocean", "rose_gold",
-                "EMERALD_YEMEN", "COSMIC_SILVER", "LUXURY_GOLD", "CUSTOM_THEME"
-            )
-            themes.forEach { th ->
-                val label = when (th) {
-                    "mint_breeze" -> "النعناعي الفاتح ❄️"
-                    "sage_olive" -> "المريمية الزيتونية 🌿"
-                    "royal_navy_gold" -> "البحري والذهب 👑"
-                    "petrol_cyan" -> "الأزرق البترولي 💠"
-                    "emerald_peacock" -> "الزمردي الطاووسي 🦚"
-                    "royal_blue" -> "الأزرق الملكي 👑"
-                    "gold_black" -> "الأسود والذهب ✨"
-                    "emerald" -> "الزمردي 🟢"
-                    "royal_purple" -> "الأرجواني 🟣"
-                    "ocean" -> "المحيطي 🌊"
-                    "rose_gold" -> "الوردي النحاسي 🌸"
-                    "EMERALD_YEMEN" -> "الزمرد التراثي السابق 🏛️"
-                    "COSMIC_SILVER" -> "كوزميك سيلفر 🪐"
-                    "LUXURY_GOLD" -> "الذهبي الفاخر 🌟"
-                    "CUSTOM_THEME" -> "سمة مخصصة 🎨"
-                    else -> th
-                }
+            val themes = remember {
+                com.serviseyem.utils.BuiltInThemeRegistry.map { it.id to it.name } + listOf("CUSTOM" to "سمة مخصصة 🎨")
+            }
+            themes.forEach { (th, label) ->
+                val isSelected = activeThemeId.equals(th, ignoreCase = true)
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (activeThemeId == th) themeColors.accent else themeColors.surface)
+                        .background(if (isSelected) themeColors.accent else themeColors.surface)
                         .clickable { activeThemeId = th }
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
-                    Text(label, fontSize = 9.sp, color = if (activeThemeId == th) Color.Black else themeColors.textPrimary, fontWeight = FontWeight.Bold)
+                    Text(label, fontSize = 9.sp, color = if (isSelected) Color.Black else themeColors.textPrimary, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -546,7 +527,7 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier.fillMaxWidth().height(40.dp)
         ) {
-            Text("🎨 فتح مدير ومزامنة الثيمات المتقدم (13 ثيماً + معاينة حية)", fontSize = 11.5.sp, color = themeColors.onPrimary, fontWeight = FontWeight.Bold)
+            Text("🎨 فتح مدير ومزامنة الثيمات المتقدم (${com.serviseyem.utils.BuiltInThemeRegistry.size} ثيماً + معاينة حية)", fontSize = 11.5.sp, color = themeColors.onPrimary, fontWeight = FontWeight.Bold)
         }
 
         Row(

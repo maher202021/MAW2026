@@ -293,7 +293,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                 try {
                     snapshot.toObject(AdminSettingsEntity::class.java)?.let { raw ->
                         val rawTheme = raw.activeThemeId.trim()
-                        val effectiveTheme = rawTheme.ifBlank { "EMERALD_YEMEN" }
+                        val effectiveTheme = rawTheme.ifBlank { "royal_burgundy_gold" }
                         val normalized = raw.copy(
                             ownerPassword = "",
                             activeThemeId = effectiveTheme

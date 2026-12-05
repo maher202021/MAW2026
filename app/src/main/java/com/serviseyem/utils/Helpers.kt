@@ -109,6 +109,17 @@ data class AppThemeSpec(
 )
 
 val BuiltInThemeRegistry = listOf(
+    AppThemeSpec("royal_burgundy_gold", "العنابي الملكي والذهب (الأساسي)", "#E5B769", "#9A6F21", "#FCE09B", "#4B0B1E", "#2B0410", "#4A0B1E", "#FFFBF2", "#F0CA86", "#2B0410", "dark"),
+    AppThemeSpec("midnight_navy_amber", "الأزرق الليلي والعنبر المضيء", "#38BDF8", "#0284C7", "#7DD3FC", "#0F2752", "#06132B", "#0C1F42", "#FFFFFF", "#FDE68A", "#06132B", "dark"),
+    AppThemeSpec("platinum_silver_chrome", "البلاتيني الفضي المصقول", "#64748B", "#334155", "#CBD5E1", "#E2E8F0", "#DCE2E9", "#EEF2F6", "#1E293B", "#475569", "#FFFFFF", "light"),
+    AppThemeSpec("lavender_amethyst", "اللافندر والجمشت الملكي", "#6D28D9", "#4C1D95", "#A78BFA", "#E8DCF5", "#EFE7F8", "#F9F5FE", "#2E1065", "#6B21A8", "#FFFFFF", "light"),
+    AppThemeSpec("imperial_gold_ivory", "الذهبي الإمبراطوري والعاج", "#C5891C", "#8C5A08", "#F4C95D", "#F4E4C0", "#E8CA82", "#FAF0D7", "#2E1A04", "#6B4411", "#FFFFFF", "light"),
+    AppThemeSpec("sapphire_gold_trim", "الياقوت الأزرق والحواف الذهبية", "#E5B84B", "#A67C10", "#FDE68A", "#0D314F", "#05192D", "#0A2942", "#FFFFFF", "#F5C451", "#05192D", "dark"),
+    AppThemeSpec("copper_obsidian_glow", "البرونز الداكن وتوهج النحاس", "#F97316", "#B44709", "#FDBA74", "#36181D", "#1A0B0E", "#2C1418", "#FFF7ED", "#FDBA74", "#1A0B0E", "dark"),
+    AppThemeSpec("ancient_olive_gold", "الزيتوني العتيق والذهب التراثي", "#D4A438", "#8C6812", "#F6D77E", "#2D381F", "#161C0E", "#242E18", "#FAF8F0", "#DEC070", "#161C0E", "dark"),
+    AppThemeSpec("deep_teal_emerald_gold", "الزمرد المحيطي والذهب", "#10B981", "#065F46", "#34D399", "#0B464D", "#03262A", "#0A3E45", "#FFFFFF", "#F3D06B", "#03262A", "dark"),
+    AppThemeSpec("aqua_crystal_frost", "الأكوا الكريستالي المثلج", "#1B8CA1", "#0E6273", "#5CD2E6", "#DCF6FA", "#C8EEF4", "#F0FCFE", "#073542", "#1B5E70", "#FFFFFF", "light"),
+    AppThemeSpec("dark_bronze_carbon", "البرونز الكربوني والذهب المعتق", "#E5B84B", "#9A7414", "#FBE08A", "#272A1B", "#14150E", "#212417", "#FBF9F2", "#D9B95B", "#14150E", "dark"),
     AppThemeSpec("EMERALD_YEMEN", "الزمردي التراثي", "#10B981", "#065F46", "#34D399", "#0D2B22", "#071A14", "#0E2C22", "#FFFFFF", "#A7F3D0", "#FFFFFF", "dark"),
     AppThemeSpec("royal_navy_gold", "البحري الملكي والذهب", "#E3BE57", "#A67C00", "#F6DF8E", "#1B244D", "#101633", "#1C244D", "#FFFBEB", "#E5CC82", "#0F1530", "dark"),
     AppThemeSpec("sage_olive", "المريمية الزيتونية الفاتحة", "#557C58", "#3B5B3E", "#7FA682", "#DCE5D0", "#E4EAD9", "#DCE4CF", "#1E3A24", "#4A6B50", "#FFFFFF", "light"),
@@ -137,6 +148,17 @@ data class PresetPalette(
 )
 
 val colorsPresetsList = listOf(
+    PresetPalette("🍷 العنابي الملكي والذهب", "#E5B769", "#9A6F21", "#2B0410", "#4A0B1E"),
+    PresetPalette("🌌 الأزرق الليلي والعنبر", "#38BDF8", "#0284C7", "#06132B", "#0C1F42"),
+    PresetPalette("🪙 البلاتيني الفضي المصقول", "#64748B", "#334155", "#DCE2E9", "#EEF2F6"),
+    PresetPalette("🪻 اللافندر والجمشت الملكي", "#6D28D9", "#4C1D95", "#EFE7F8", "#F9F5FE"),
+    PresetPalette("👑 الذهبي الإمبراطوري والعاج", "#C5891C", "#8C5A08", "#E8CA82", "#FAF0D7"),
+    PresetPalette("💎 الياقوت الأزرق والذهب", "#E5B84B", "#A67C10", "#05192D", "#0A2942"),
+    PresetPalette("🔥 البرونز الداكن والنحاس", "#F97316", "#B44709", "#1A0B0E", "#2C1418"),
+    PresetPalette("🫒 الزيتوني العتيق والذهب", "#D4A438", "#8C6812", "#161C0E", "#242E18"),
+    PresetPalette("🦚 الزمرد المحيطي والذهب", "#10B981", "#065F46", "#03262A", "#0A3E45"),
+    PresetPalette("🧊 الأكوا الكريستالي المثلج", "#1B8CA1", "#0E6273", "#C8EEF4", "#F0FCFE"),
+    PresetPalette("🏺 البرونز الكربوني المعتق", "#E5B84B", "#9A7414", "#14150E", "#212417"),
     PresetPalette("🟢 الزمردي التراثي", "#10B981", "#065F46", "#071A14", "#0E2C22"),
     PresetPalette("👑 البحري الملكي والذهب", "#E3BE57", "#A67C00", "#101633", "#1C244D"),
     PresetPalette("🌿 المريمية الزيتونية الفاتحة", "#557C58", "#3B5B3E", "#E4EAD9", "#DCE4CF"),
@@ -1407,58 +1429,620 @@ fun resolveThemePalette(
             )
         }
 
-        // Default Fallback: الزمردي التراثي اليماني الفاخر
-        else -> {
-            val primary = Color(0xFF10B981)
-            val primaryDark = Color(0xFF065F46)
-            val primaryLight = Color(0xFF34D399)
-            val tint = Color(0xFF0E3227)
-            val bg = Color(0xFF061812)
-            val surface = Color(0xFF0E2C22)
+        // 18. midnight_navy_amber (الأزرق الليلي والعنبر المضيء - الصورة 1)
+        "midnight_navy_amber" -> {
+            val primary = Color(0xFF38BDF8)
+            val primaryDark = Color(0xFF0284C7)
+            val primaryLight = Color(0xFF7DD3FC)
+            val tint = Color(0xFF0F2752)
+            val bg = Color(0xFF06132B)
+            val surface = Color(0xFF0C1F42)
             val text = Color(0xFFFFFFFF)
-            val muted = Color(0xFFA7F3D0)
-            val border = Color(0xFF225C49)
-            val tabBg = Color(0xFF09231B)
-            val tabItem = muted
+            val muted = Color(0xFFFDE68A)
+            val onPrimary = Color(0xFF06132B)
+            val border = Color(0xFF8C6D32)
+            val tabBg = Color(0xFF071633)
+            val tabItem = Color(0xFFCBD5E1)
             VisualThemePalette(
-                activeId = "EMERALD_YEMEN",
+                activeId = "midnight_navy_amber",
                 primary = primary,
                 primaryDark = primaryDark,
                 primaryLight = primaryLight,
-                secondary = primaryDark,
+                secondary = Color(0xFFF59E0B),
                 background = bg,
                 surface = surface,
-                surfaceHighlight = Color(0xFF143C2F),
+                surfaceHighlight = Color(0xFF132C5C),
+                textPrimary = text,
+                textSecondary = muted,
+                accent = Color(0xFFF97316),
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                dockActive = Color(0xFFFBBF24),
+                isDark = true,
+                ordersBg = Color(0xFFF97316),
+                ordersBorder = Color(0xFFFDBA74),
+                ordersText = Color(0xFF1F0E02),
+                bannerStart = Color(0xFF0E3A66),
+                bannerEnd = Color(0xFF071D3D),
+                bannerText = Color.White,
+                bannerArtTint = Color(0xFFE2C37B),
+                bannerArtStyle = "LEAVES",
+                chip1Bg = Color(0xFF0E234B), chip1Fg = Color(0xFFFFFFFF), chip1Border = Color(0xFFB68F40),
+                chip2Bg = Color(0xFF0E234B), chip2Fg = Color(0xFFFDE68A), chip2Border = Color(0xFFB68F40),
+                chip3Bg = Color(0xFF0E234B), chip3Fg = Color(0xFFFBBF24), chip3Border = Color(0xFFB68F40),
+                heroOrbBg = Color(0xFFF59E0B), heroOrbDark = Color(0xFFB45309), heroOrbContent = Color.White, heroOrbGlow = Color(0xFFFDE68A),
+                topOrbBg = tint, topOrbIconColor = primaryLight,
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFF081A3B), bg)),
+                scheme = darkColorScheme(primary = primary, secondary = Color(0xFFF59E0B), background = bg, surface = surface, onPrimary = onPrimary, onBackground = text, onSurface = text)
+            )
+        }
+
+        // 19. platinum_silver_chrome (البلاتيني الفضي المصقول - الصورة 2)
+        "platinum_silver_chrome" -> {
+            val primary = Color(0xFF475569)
+            val primaryDark = Color(0xFF1E293B)
+            val primaryLight = Color(0xFF94A3B8)
+            val tint = Color(0xFFE2E8F0)
+            val bg = Color(0xFFDCE2E9)
+            val surface = Color(0xFFEEF2F6)
+            val text = Color(0xFF1E293B)
+            val muted = Color(0xFF475569)
+            val onPrimary = Color(0xFFFFFFFF)
+            val border = Color(0xFF94A3B8)
+            val tabBg = Color(0xFFD5DCE4)
+            val tabItem = Color(0xFF334155)
+            VisualThemePalette(
+                activeId = "platinum_silver_chrome",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = Color(0xFFC26D32),
+                background = bg,
+                surface = surface,
+                surfaceHighlight = Color(0xFFFFFFFF),
+                textPrimary = text,
+                textSecondary = muted,
+                accent = Color(0xFFC26D32),
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                dockActive = primaryDark,
+                isDark = false,
+                ordersBg = Color(0xFFB8632B),
+                ordersBorder = Color(0xFF8C4618),
+                ordersText = Color.White,
+                bannerStart = Color(0xFFCFD7E0),
+                bannerEnd = Color(0xFFE5EAF0),
+                bannerText = Color(0xFF1E293B),
+                bannerArtTint = Color(0xFF64748B),
+                bannerArtStyle = "GEOMETRIC",
+                chip1Bg = Color(0xFF7B8B9C), chip1Fg = Color.White, chip1Border = Color(0xFFCBD5E1),
+                chip2Bg = Color(0xFF8A99A8), chip2Fg = Color.White, chip2Border = Color(0xFFCBD5E1),
+                chip3Bg = Color(0xFF7B8B9C), chip3Fg = Color.White, chip3Border = Color(0xFFCBD5E1),
+                heroOrbBg = Color(0xFFE2C87B), heroOrbDark = Color(0xFFB89642), heroOrbContent = Color(0xFF1E293B), heroOrbGlow = Color(0xFFFFF3C4),
+                topOrbBg = Color(0xFFE9EEF4), topOrbIconColor = primaryDark,
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFFF1F5F9), bg)),
+                scheme = lightColorScheme(primary = primary, secondary = Color(0xFFC26D32), background = bg, surface = surface, onPrimary = onPrimary, onBackground = text, onSurface = text)
+            )
+        }
+
+        // 20. royal_burgundy_gold (العنابي الملكي والذهب - الثيم الثالث والأساسي الافتراضي)
+        "royal_burgundy_gold", "burgundy_gold", "maroon_gold" -> {
+            val primary = Color(0xFFE5B769)
+            val primaryDark = Color(0xFF9A6F21)
+            val primaryLight = Color(0xFFFCE09B)
+            val tint = Color(0xFF4B0B1E)
+            val bg = Color(0xFF2B0410)
+            val surface = Color(0xFF4A0B1E)
+            val text = Color(0xFFFFFBF2)
+            val muted = Color(0xFFF0CA86)
+            val onPrimary = Color(0xFF2B0410)
+            val border = Color(0xFFD4A44A)
+            val tabBg = Color(0xFF320513)
+            val tabItem = Color(0xFFE8C88C)
+            VisualThemePalette(
+                activeId = "royal_burgundy_gold",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = Color(0xFFD97706),
+                background = bg,
+                surface = surface,
+                surfaceHighlight = Color(0xFF5C1027),
                 textPrimary = text,
                 textSecondary = muted,
                 accent = Color(0xFFF59E0B),
                 border = border,
                 tint = tint,
-                onPrimary = Color.White,
+                onPrimary = onPrimary,
                 tabBg = tabBg,
                 tabItem = tabItem,
                 dockActive = primaryLight,
                 isDark = true,
-                ordersBg = Color(0xFFD97706),
-                ordersBorder = Color(0xFFFBBF24),
-                ordersText = Color.White,
-                bannerStart = Color(0xFF0F7657),
-                bannerEnd = Color(0xFF064E3B),
-                bannerText = Color.White,
-                bannerArtTint = Color(0xFFA7F3D0),
+                ordersBg = Color(0xFFD98218),
+                ordersBorder = Color(0xFFFCD34D),
+                ordersText = Color(0xFF2B0410),
+                bannerStart = Color(0xFF5E0F27),
+                bannerEnd = Color(0xFF360615),
+                bannerText = Color(0xFFFFF8E8),
+                bannerArtTint = Color(0xFFE5B769),
+                bannerArtStyle = "LEAVES",
+                chip1Bg = Color(0xFF43091B), chip1Fg = Color(0xFFFFF8E8), chip1Border = Color(0xFFC99B42),
+                chip2Bg = Color(0xFF43091B), chip2Fg = Color(0xFFFDE68A), chip2Border = Color(0xFFC99B42),
+                chip3Bg = Color(0xFF43091B), chip3Fg = Color(0xFFFCE09B), chip3Border = Color(0xFFC99B42),
+                heroOrbBg = Color(0xFFB91C1C), heroOrbDark = Color(0xFF6B0A18), heroOrbContent = Color(0xFFFCE09B), heroOrbGlow = Color(0xFFF59E0B),
+                topOrbBg = Color(0xFF560E23), topOrbIconColor = primaryLight,
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFF3F0718), bg)),
+                scheme = darkColorScheme(primary = primary, secondary = Color(0xFFF59E0B), background = bg, surface = surface, onPrimary = onPrimary, onSecondary = Color.White, onBackground = text, onSurface = text)
+            )
+        }
+
+        // 21. lavender_amethyst (اللافندر والجمشت الملكي - الصورة 4)
+        "lavender_amethyst" -> {
+            val primary = Color(0xFF6D28D9)
+            val primaryDark = Color(0xFF4C1D95)
+            val primaryLight = Color(0xFFA78BFA)
+            val tint = Color(0xFFE8DCF5)
+            val bg = Color(0xFFEFE7F8)
+            val surface = Color(0xFFF9F5FE)
+            val text = Color(0xFF2E1065)
+            val muted = Color(0xFF6B21A8)
+            val onPrimary = Color(0xFFFFFFFF)
+            val border = Color(0xFF9F7AEA)
+            val tabBg = Color(0xFF431869)
+            val tabItem = Color(0xFFEDE9FE)
+            VisualThemePalette(
+                activeId = "lavender_amethyst",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = Color(0xFFE5A93B),
+                background = bg,
+                surface = surface,
+                surfaceHighlight = Color(0xFFFFFFFF),
+                textPrimary = text,
+                textSecondary = muted,
+                accent = Color(0xFFE5A93B),
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                dockActive = Color(0xFFFDE68A),
+                isDark = false,
+                ordersBg = Color(0xFFE5A93B),
+                ordersBorder = Color(0xFFB47812),
+                ordersText = Color(0xFF2E1065),
+                bannerStart = Color(0xFFDCD0EE),
+                bannerEnd = Color(0xFFEDE4F8),
+                bannerText = Color(0xFF2E1065),
+                bannerArtTint = Color(0xFF6D28D9),
                 bannerArtStyle = "SKYLINE",
-                chip1Bg = Color(0xFF0D2E23), chip1Fg = Color(0xFF6EE7B7), chip1Border = Color(0xFF10B981),
-                chip2Bg = Color(0xFF0D2E23), chip2Fg = Color(0xFF7DD3FC), chip2Border = Color(0xFF38BDF8),
-                chip3Bg = Color(0xFF0D2E23), chip3Fg = Color(0xFFFCD34D), chip3Border = Color(0xFFF59E0B),
-                heroOrbBg = primary, heroOrbDark = primaryDark, heroOrbContent = Color.White, heroOrbGlow = primaryLight,
+                chip1Bg = Color(0xFFF4ECFC), chip1Fg = Color(0xFF2E1065), chip1Border = Color(0xFF9F7AEA),
+                chip2Bg = Color(0xFFF4ECFC), chip2Fg = Color(0xFF2E1065), chip2Border = Color(0xFF9F7AEA),
+                chip3Bg = Color(0xFFF4ECFC), chip3Fg = Color(0xFF4C1D95), chip3Border = Color(0xFF9F7AEA),
+                heroOrbBg = Color(0xFF6D28D9), heroOrbDark = Color(0xFF4C1D95), heroOrbContent = Color(0xFFFBBF24), heroOrbGlow = Color(0xFFA78BFA),
+                topOrbBg = Color(0xFF5B21B6), topOrbIconColor = Color.White,
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFFF7F2FC), bg)),
+                scheme = lightColorScheme(primary = primary, secondary = Color(0xFFE5A93B), background = bg, surface = surface, onPrimary = onPrimary, onBackground = text, onSurface = text)
+            )
+        }
+
+        // 22. imperial_gold_ivory (الذهبي الإمبراطوري والعاج - الصورة 5)
+        "imperial_gold_ivory" -> {
+            val primary = Color(0xFFC5891C)
+            val primaryDark = Color(0xFF8C5A08)
+            val primaryLight = Color(0xFFF4C95D)
+            val tint = Color(0xFFF4E4C0)
+            val bg = Color(0xFFE8CA82)
+            val surface = Color(0xFFFAF0D7)
+            val text = Color(0xFF2E1A04)
+            val muted = Color(0xFF6B4411)
+            val onPrimary = Color(0xFFFFFFFF)
+            val border = Color(0xFFC9983A)
+            val tabBg = Color(0xFFD6AE52)
+            val tabItem = Color(0xFF3A2206)
+            VisualThemePalette(
+                activeId = "imperial_gold_ivory",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = Color(0xFF9E6822),
+                background = bg,
+                surface = surface,
+                surfaceHighlight = Color(0xFFFFF8E6),
+                textPrimary = text,
+                textSecondary = muted,
+                accent = Color(0xFF9E6822),
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                dockActive = Color(0xFF2E1A04),
+                isDark = false,
+                ordersBg = Color(0xFF9E6822),
+                ordersBorder = Color(0xFFF4C95D),
+                ordersText = Color.White,
+                bannerStart = Color(0xFFF6E7C3),
+                bannerEnd = Color(0xFFEAD196),
+                bannerText = Color(0xFF2E1A04),
+                bannerArtTint = Color(0xFF9E6822),
+                bannerArtStyle = "LEAVES",
+                chip1Bg = Color(0xFFF7E8C6), chip1Fg = Color(0xFF2E1A04), chip1Border = Color(0xFFC9983A),
+                chip2Bg = Color(0xFFF7E8C6), chip2Fg = Color(0xFF2E1A04), chip2Border = Color(0xFFC9983A),
+                chip3Bg = Color(0xFFF7E8C6), chip3Fg = Color(0xFF2E1A04), chip3Border = Color(0xFFC9983A),
+                heroOrbBg = Color(0xFFEAC776), heroOrbDark = Color(0xFFA87618), heroOrbContent = Color(0xFF2E1A04), heroOrbGlow = Color(0xFFFFF3C4),
+                topOrbBg = Color(0xFFFDF3D8), topOrbIconColor = primaryDark,
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFFF1D896), bg)),
+                scheme = lightColorScheme(primary = primary, secondary = Color(0xFF9E6822), background = bg, surface = surface, onPrimary = onPrimary, onBackground = text, onSurface = text)
+            )
+        }
+
+        // 23. sapphire_gold_trim (الياقوت الأزرق والحواف الذهبية - الصورة 6)
+        "sapphire_gold_trim" -> {
+            val primary = Color(0xFFE5B84B)
+            val primaryDark = Color(0xFFA67C10)
+            val primaryLight = Color(0xFFFDE68A)
+            val tint = Color(0xFF0D314F)
+            val bg = Color(0xFF05192D)
+            val surface = Color(0xFF0A2942)
+            val text = Color(0xFFFFFFFF)
+            val muted = Color(0xFFF5C451)
+            val onPrimary = Color(0xFF05192D)
+            val border = Color(0xFFB38B32)
+            val tabBg = Color(0xFF061E35)
+            val tabItem = Color(0xFF93C5FD)
+            VisualThemePalette(
+                activeId = "sapphire_gold_trim",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = Color(0xFF0EA5E9),
+                background = bg,
+                surface = surface,
+                surfaceHighlight = Color(0xFF103757),
+                textPrimary = text,
+                textSecondary = muted,
+                accent = Color(0xFFEA8C1E),
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                dockActive = primaryLight,
+                isDark = true,
+                ordersBg = Color(0xFFEA8C1E),
+                ordersBorder = Color(0xFFFCD34D),
+                ordersText = Color(0xFF05192D),
+                bannerStart = Color(0xFF0D3859),
+                bannerEnd = Color(0xFF061D33),
+                bannerText = Color.White,
+                bannerArtTint = Color(0xFFE5B84B),
+                bannerArtStyle = "LEAVES",
+                chip1Bg = Color(0xFF0B2C47), chip1Fg = Color.White, chip1Border = Color(0xFFB38B32),
+                chip2Bg = Color(0xFF0B2C47), chip2Fg = Color(0xFFFDE68A), chip2Border = Color(0xFFB38B32),
+                chip3Bg = Color(0xFF0B2C47), chip3Fg = Color(0xFFF5C451), chip3Border = Color(0xFFB38B32),
+                heroOrbBg = Color(0xFF1D4ED8), heroOrbDark = Color(0xFF0A2347), heroOrbContent = Color(0xFFFDE68A), heroOrbGlow = Color(0xFFE5B84B),
                 topOrbBg = tint, topOrbIconColor = primaryLight,
-                gradientBrush = Brush.linearGradient(listOf(primaryLight, primary, primaryDark)),
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFF08223C), bg)),
+                scheme = darkColorScheme(primary = primary, secondary = Color(0xFF0EA5E9), background = bg, surface = surface, onPrimary = onPrimary, onBackground = text, onSurface = text)
+            )
+        }
+
+        // 24. copper_obsidian_glow (البرونز الداكن وتوهج النحاس - الصورة 7)
+        "copper_obsidian_glow" -> {
+            val primary = Color(0xFFF97316)
+            val primaryDark = Color(0xFFB44709)
+            val primaryLight = Color(0xFFFDBA74)
+            val tint = Color(0xFF36181D)
+            val bg = Color(0xFF1A0B0E)
+            val surface = Color(0xFF2C1418)
+            val text = Color(0xFFFFF7ED)
+            val muted = Color(0xFFFDBA74)
+            val onPrimary = Color(0xFF1A0B0E)
+            val border = Color(0xFFBA6536)
+            val tabBg = Color(0xFF210E12)
+            val tabItem = Color(0xFFEAB38F)
+            VisualThemePalette(
+                activeId = "copper_obsidian_glow",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = Color(0xFFE6824B),
+                background = bg,
+                surface = surface,
+                surfaceHighlight = Color(0xFF3C1B21),
+                textPrimary = text,
+                textSecondary = muted,
+                accent = Color(0xFFEB8220),
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                dockActive = primaryLight,
+                isDark = true,
+                ordersBg = Color(0xFFEB8220),
+                ordersBorder = Color(0xFFFDBA74),
+                ordersText = Color(0xFF1A0B0E),
+                bannerStart = Color(0xFF471C22),
+                bannerEnd = Color(0xFF230E12),
+                bannerText = Color(0xFFFFF7ED),
+                bannerArtTint = Color(0xFFFDBA74),
+                bannerArtStyle = "LEAVES",
+                chip1Bg = Color(0xFF2D1418), chip1Fg = Color(0xFFFFF7ED), chip1Border = Color(0xFFBA6536),
+                chip2Bg = Color(0xFF2D1418), chip2Fg = Color(0xFFFDBA74), chip2Border = Color(0xFFBA6536),
+                chip3Bg = Color(0xFF2D1418), chip3Fg = Color(0xFFFED7AA), chip3Border = Color(0xFFBA6536),
+                heroOrbBg = Color(0xFFEA580C), heroOrbDark = Color(0xFF7C2D12), heroOrbContent = Color(0xFFFDE68A), heroOrbGlow = Color(0xFFFB923C),
+                topOrbBg = tint, topOrbIconColor = primaryLight,
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFF261014), bg)),
+                scheme = darkColorScheme(primary = primary, secondary = Color(0xFFE6824B), background = bg, surface = surface, onPrimary = onPrimary, onBackground = text, onSurface = text)
+            )
+        }
+
+        // 25. ancient_olive_gold (الزيتوني العتيق والذهب التراثي - الصورة 8)
+        "ancient_olive_gold" -> {
+            val primary = Color(0xFFD4A438)
+            val primaryDark = Color(0xFF8C6812)
+            val primaryLight = Color(0xFFF6D77E)
+            val tint = Color(0xFF2D381F)
+            val bg = Color(0xFF161C0E)
+            val surface = Color(0xFF242E18)
+            val text = Color(0xFFFAF8F0)
+            val muted = Color(0xFFDEC070)
+            val onPrimary = Color(0xFF161C0E)
+            val border = Color(0xFFA68635)
+            val tabBg = Color(0xFF1B2311)
+            val tabItem = Color(0xFFD4C592)
+            VisualThemePalette(
+                activeId = "ancient_olive_gold",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = Color(0xFFE58C24),
+                background = bg,
+                surface = surface,
+                surfaceHighlight = Color(0xFF324022),
+                textPrimary = text,
+                textSecondary = muted,
+                accent = Color(0xFFE58C24),
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                dockActive = primaryLight,
+                isDark = true,
+                ordersBg = Color(0xFFE58C24),
+                ordersBorder = Color(0xFFF6D77E),
+                ordersText = Color(0xFF161C0E),
+                bannerStart = Color(0xFF354224),
+                bannerEnd = Color(0xFF1D2613),
+                bannerText = Color(0xFFFAF8F0),
+                bannerArtTint = Color(0xFFD4A438),
+                bannerArtStyle = "LEAVES",
+                chip1Bg = Color(0xFF253019), chip1Fg = Color(0xFFFAF8F0), chip1Border = Color(0xFFA68635),
+                chip2Bg = Color(0xFF253019), chip2Fg = Color(0xFFF6D77E), chip2Border = Color(0xFFA68635),
+                chip3Bg = Color(0xFF253019), chip3Fg = Color(0xFFDEC070), chip3Border = Color(0xFFA68635),
+                heroOrbBg = Color(0xFFD97706), heroOrbDark = Color(0xFF78350F), heroOrbContent = Color(0xFFFEF08A), heroOrbGlow = Color(0xFFF6D77E),
+                topOrbBg = tint, topOrbIconColor = primaryLight,
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFF212915), bg)),
+                scheme = darkColorScheme(primary = primary, secondary = Color(0xFFE58C24), background = bg, surface = surface, onPrimary = onPrimary, onBackground = text, onSurface = text)
+            )
+        }
+
+        // 26. deep_teal_emerald_gold (الزمرد المحيطي والذهب - الصورة 9)
+        "deep_teal_emerald_gold" -> {
+            val primary = Color(0xFF10B981)
+            val primaryDark = Color(0xFF065F46)
+            val primaryLight = Color(0xFF34D399)
+            val tint = Color(0xFF0B464D)
+            val bg = Color(0xFF03262A)
+            val surface = Color(0xFF0A3E45)
+            val text = Color(0xFFFFFFFF)
+            val muted = Color(0xFFF3D06B)
+            val onPrimary = Color(0xFF03262A)
+            val border = Color(0xFFBFA04B)
+            val tabBg = Color(0xFF053036)
+            val tabItem = Color(0xFF9CE8DC)
+            VisualThemePalette(
+                activeId = "deep_teal_emerald_gold",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = Color(0xFFE58D25),
+                background = bg,
+                surface = surface,
+                surfaceHighlight = Color(0xFF0E4F58),
+                textPrimary = text,
+                textSecondary = muted,
+                accent = Color(0xFFE58D25),
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                dockActive = Color(0xFFF3D06B),
+                isDark = true,
+                ordersBg = Color(0xFFE58D25),
+                ordersBorder = Color(0xFFFDE68A),
+                ordersText = Color(0xFF03262A),
+                bannerStart = Color(0xFF0E535C),
+                bannerEnd = Color(0xFF052E33),
+                bannerText = Color.White,
+                bannerArtTint = Color(0xFFD6B254),
+                bannerArtStyle = "LEAVES",
+                chip1Bg = Color(0xFF0A4047), chip1Fg = Color.White, chip1Border = Color(0xFFBFA04B),
+                chip2Bg = Color(0xFF0A4047), chip2Fg = Color(0xFF9CE8DC), chip2Border = Color(0xFFBFA04B),
+                chip3Bg = Color(0xFF0A4047), chip3Fg = Color(0xFFF3D06B), chip3Border = Color(0xFFBFA04B),
+                heroOrbBg = Color(0xFF0D9488), heroOrbDark = Color(0xFF064E3B), heroOrbContent = Color(0xFFFDE68A), heroOrbGlow = Color(0xFF34D399),
+                topOrbBg = tint, topOrbIconColor = Color(0xFFF3D06B),
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFF05383E), bg)),
+                scheme = darkColorScheme(primary = primary, secondary = Color(0xFFE58D25), background = bg, surface = surface, onPrimary = onPrimary, onBackground = text, onSurface = text)
+            )
+        }
+
+        // 27. aqua_crystal_frost (الأكوا الكريستالي المثلج - الصورة 10)
+        "aqua_crystal_frost" -> {
+            val primary = Color(0xFF1B8CA1)
+            val primaryDark = Color(0xFF0E6273)
+            val primaryLight = Color(0xFF5CD2E6)
+            val tint = Color(0xFFDCF6FA)
+            val bg = Color(0xFFC8EEF4)
+            val surface = Color(0xFFF0FCFE)
+            val text = Color(0xFF073542)
+            val muted = Color(0xFF1B5E70)
+            val onPrimary = Color(0xFFFFFFFF)
+            val border = Color(0xFF7ACCE0)
+            val tabBg = Color(0xFF3792A3)
+            val tabItem = Color(0xFFFFFFFF)
+            VisualThemePalette(
+                activeId = "aqua_crystal_frost",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = Color(0xFFEB721C),
+                background = bg,
+                surface = surface,
+                surfaceHighlight = Color(0xFFFFFFFF),
+                textPrimary = text,
+                textSecondary = muted,
+                accent = Color(0xFFEB721C),
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                dockActive = Color(0xFFFFFFFF),
+                isDark = false,
+                ordersBg = Color(0xFFEB721C),
+                ordersBorder = Color(0xFFFDBA74),
+                ordersText = Color.White,
+                bannerStart = Color(0xFF9BE1EC),
+                bannerEnd = Color(0xFFC7F0F6),
+                bannerText = Color(0xFF073542),
+                bannerArtTint = Color(0xFF1B8CA1),
+                bannerArtStyle = "LEAVES",
+                chip1Bg = Color(0xFFE4F8FB), chip1Fg = Color(0xFF073542), chip1Border = Color(0xFF7ACCE0),
+                chip2Bg = Color(0xFFE4F8FB), chip2Fg = Color(0xFF073542), chip2Border = Color(0xFF7ACCE0),
+                chip3Bg = Color(0xFFE4F8FB), chip3Fg = Color(0xFF073542), chip3Border = Color(0xFF7ACCE0),
+                heroOrbBg = Color(0xFF3CD0E8), heroOrbDark = Color(0xFF0E7490), heroOrbContent = Color.White, heroOrbGlow = Color(0xFFA5F3FC),
+                topOrbBg = Color(0xFFEBF9FC), topOrbIconColor = primaryDark,
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFFDDF6FA), bg)),
+                scheme = lightColorScheme(primary = primary, secondary = Color(0xFFEB721C), background = bg, surface = surface, onPrimary = onPrimary, onBackground = text, onSurface = text)
+            )
+        }
+
+        // 28. dark_bronze_carbon (البرونز الكربوني والذهب المعتق - الصورة 11)
+        "dark_bronze_carbon" -> {
+            val primary = Color(0xFFE5B84B)
+            val primaryDark = Color(0xFF9A7414)
+            val primaryLight = Color(0xFFFBE08A)
+            val tint = Color(0xFF272A1B)
+            val bg = Color(0xFF14150E)
+            val surface = Color(0xFF212417)
+            val text = Color(0xFFFBF9F2)
+            val muted = Color(0xFFD9B95B)
+            val onPrimary = Color(0xFF14150E)
+            val border = Color(0xFFA38838)
+            val tabBg = Color(0xFF191B12)
+            val tabItem = Color(0xFFD9C99B)
+            VisualThemePalette(
+                activeId = "dark_bronze_carbon",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = Color(0xFFD97706),
+                background = bg,
+                surface = surface,
+                surfaceHighlight = Color(0xFF2E3221),
+                textPrimary = text,
+                textSecondary = muted,
+                accent = Color(0xFFF59E0B),
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                dockActive = primaryLight,
+                isDark = true,
+                ordersBg = Color(0xFFD98218),
+                ordersBorder = Color(0xFFFBE08A),
+                ordersText = Color(0xFF14150E),
+                bannerStart = Color(0xFF2D311F),
+                bannerEnd = Color(0xFF181A11),
+                bannerText = Color(0xFFFBF9F2),
+                bannerArtTint = Color(0xFFE5B84B),
+                bannerArtStyle = "LEAVES",
+                chip1Bg = Color(0xFF222518), chip1Fg = Color(0xFFFBF9F2), chip1Border = Color(0xFFA38838),
+                chip2Bg = Color(0xFF222518), chip2Fg = Color(0xFFFBE08A), chip2Border = Color(0xFFA38838),
+                chip3Bg = Color(0xFF222518), chip3Fg = Color(0xFFD9B95B), chip3Border = Color(0xFFA38838),
+                heroOrbBg = Color(0xFFE5B84B), heroOrbDark = Color(0xFF78570A), heroOrbContent = Color(0xFF14150E), heroOrbGlow = Color(0xFFFBE08A),
+                topOrbBg = tint, topOrbIconColor = primaryLight,
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFF1E2014), bg)),
+                scheme = darkColorScheme(primary = primary, secondary = Color(0xFFD97706), background = bg, surface = surface, onPrimary = onPrimary, onBackground = text, onSurface = text)
+            )
+        }
+
+        // Default Fallback: العنابي الملكي والذهب (الثيم الثالث الأساسي)
+        else -> {
+            val primary = Color(0xFFE5B769)
+            val primaryDark = Color(0xFF9A6F21)
+            val primaryLight = Color(0xFFFCE09B)
+            val tint = Color(0xFF4B0B1E)
+            val bg = Color(0xFF2B0410)
+            val surface = Color(0xFF4A0B1E)
+            val text = Color(0xFFFFFBF2)
+            val muted = Color(0xFFF0CA86)
+            val onPrimary = Color(0xFF2B0410)
+            val border = Color(0xFFD4A44A)
+            val tabBg = Color(0xFF320513)
+            val tabItem = Color(0xFFE8C88C)
+            VisualThemePalette(
+                activeId = "royal_burgundy_gold",
+                primary = primary,
+                primaryDark = primaryDark,
+                primaryLight = primaryLight,
+                secondary = Color(0xFFD97706),
+                background = bg,
+                surface = surface,
+                surfaceHighlight = Color(0xFF5C1027),
+                textPrimary = text,
+                textSecondary = muted,
+                accent = Color(0xFFF59E0B),
+                border = border,
+                tint = tint,
+                onPrimary = onPrimary,
+                tabBg = tabBg,
+                tabItem = tabItem,
+                dockActive = primaryLight,
+                isDark = true,
+                ordersBg = Color(0xFFD98218),
+                ordersBorder = Color(0xFFFCD34D),
+                ordersText = Color(0xFF2B0410),
+                bannerStart = Color(0xFF5E0F27),
+                bannerEnd = Color(0xFF360615),
+                bannerText = Color(0xFFFFF8E8),
+                bannerArtTint = Color(0xFFE5B769),
+                bannerArtStyle = "LEAVES",
+                chip1Bg = Color(0xFF43091B), chip1Fg = Color(0xFFFFF8E8), chip1Border = Color(0xFFC99B42),
+                chip2Bg = Color(0xFF43091B), chip2Fg = Color(0xFFFDE68A), chip2Border = Color(0xFFC99B42),
+                chip3Bg = Color(0xFF43091B), chip3Fg = Color(0xFFFCE09B), chip3Border = Color(0xFFC99B42),
+                heroOrbBg = Color(0xFFB91C1C), heroOrbDark = Color(0xFF6B0A18), heroOrbContent = Color(0xFFFCE09B), heroOrbGlow = Color(0xFFF59E0B),
+                topOrbBg = Color(0xFF560E23), topOrbIconColor = primaryLight,
+                gradientBrush = Brush.verticalGradient(listOf(Color(0xFF3F0718), bg)),
                 scheme = darkColorScheme(
                     primary = primary,
-                    secondary = primaryDark,
+                    secondary = Color(0xFFF59E0B),
                     background = bg,
                     surface = surface,
-                    onPrimary = Color.White,
+                    onPrimary = onPrimary,
                     onSecondary = Color.White,
                     onBackground = text,
                     onSurface = text

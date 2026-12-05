@@ -11,6 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -719,16 +721,14 @@ fun AdminThemeManagerDialog(
 
                 HorizontalDivider(color = themeColors.border)
 
-                // List of 6 Themes
-                Text("اختر ثيماً للمعاينة أو التعيين والنشر كافتراضي:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
+                // List of Themes
+                Text("اختر ثيماً للمعاينة أو التعيين والنشر كافتراضي (${BuiltInThemeRegistry.size}):", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    BuiltInThemeRegistry.forEach { spec ->
+                    items(BuiltInThemeRegistry, key = { it.id }) { spec ->
                         val isCurr = activeIdState.equals(spec.id, ignoreCase = true)
                         val isPrev = previousId.equals(spec.id, ignoreCase = true)
                         MockupThemePreviewCard(
@@ -791,13 +791,13 @@ fun QuickThemePickerDialog(
             border = BorderStroke(1.5.dp, themeColors.primary.copy(alpha = 0.45f)),
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight(0.86f)
                 .testTag("quick_theme_picker_dialog")
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .fillMaxSize()
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
@@ -846,86 +846,91 @@ fun QuickThemePickerDialog(
 
                 HorizontalDivider(color = themeColors.border)
 
-                BuiltInThemeRegistry.forEach { spec ->
-                    val tempPalette = remember(spec.id) {
-                        resolveThemePalette(AdminSettingsEntity(activeThemeId = spec.id), spec.id)
-                    }
-                    val isSelected = effectiveId.equals(spec.id, ignoreCase = true)
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(BuiltInThemeRegistry, key = { it.id }) { spec ->
+                        val tempPalette = remember(spec.id) {
+                            resolveThemePalette(AdminSettingsEntity(activeThemeId = spec.id), spec.id)
+                        }
+                        val isSelected = effectiveId.equals(spec.id, ignoreCase = true)
 
-                    Surface(
-                        onClick = {
-                            HapticFeedbackHelper.tick(context)
-                            val modeToSet = if (settingsState.forceAdminTheme) "PREVIEW:${spec.id}" else spec.id
-                            viewModel.setUserThemeOverride(context, modeToSet)
-                            viewModel.triggerNotification("🎨 تم تفعيل ثيم ${spec.name}")
-                            onDismiss()
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (isSelected) themeColors.tint else themeColors.background,
-                        border = BorderStroke(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) tempPalette.primary else themeColors.border
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .testTag("quick_theme_option_${spec.id}")
-                    ) {
-                        Row(
+                        Surface(
+                            onClick = {
+                                HapticFeedbackHelper.tick(context)
+                                val modeToSet = if (settingsState.forceAdminTheme) "PREVIEW:${spec.id}" else spec.id
+                                viewModel.setUserThemeOverride(context, modeToSet)
+                                viewModel.triggerNotification("🎨 تم تفعيل ثيم ${spec.name}")
+                                onDismiss()
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSelected) themeColors.tint else themeColors.background,
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) tempPalette.primary else themeColors.border
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                .heightIn(min = 56.dp)
+                                .testTag("quick_theme_option_${spec.id}")
                         ) {
-                            GemSurface3D(
-                                size = 40.dp,
-                                shapeRadius = 12.dp,
-                                themeColors = tempPalette
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Icon(
-                                    imageVector = if (tempPalette.isDark) Icons.Default.DarkMode else Icons.Default.AutoAwesome,
-                                    contentDescription = spec.name,
-                                    tint = tempPalette.onPrimary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = spec.name,
-                                    color = themeColors.textPrimary,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = if (spec.mode == "dark") "وضع داكن فاخر" else "وضع فاتح مشرق",
-                                    color = themeColors.textSecondary,
-                                    fontSize = 11.sp
-                                )
-                            }
-
-                            if (isSelected) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = tempPalette.primary
+                                GemSurface3D(
+                                    size = 40.dp,
+                                    shapeRadius = 12.dp,
+                                    themeColors = tempPalette
                                 ) {
-                                    Text(
-                                        text = "نشط ✓",
-                                        color = tempPalette.onPrimary,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    Icon(
+                                        imageVector = if (tempPalette.isDark) Icons.Default.DarkMode else Icons.Default.AutoAwesome,
+                                        contentDescription = spec.name,
+                                        tint = tempPalette.onPrimary,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .clip(CircleShape)
-                                        .background(tempPalette.primary)
-                                        .border(1.dp, themeColors.border, CircleShape)
-                                )
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = spec.name,
+                                        color = themeColors.textPrimary,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (spec.mode == "dark") "وضع داكن فاخر" else "وضع فاتح مشرق",
+                                        color = themeColors.textSecondary,
+                                        fontSize = 11.sp
+                                    )
+                                }
+
+                                if (isSelected) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = tempPalette.primary
+                                    ) {
+                                        Text(
+                                            text = "نشط ✓",
+                                            color = tempPalette.onPrimary,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .background(tempPalette.primary)
+                                            .border(1.dp, themeColors.border, CircleShape)
+                                    )
+                                }
                             }
                         }
                     }

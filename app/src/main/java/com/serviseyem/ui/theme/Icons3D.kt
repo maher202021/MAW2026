@@ -70,11 +70,11 @@ enum class Icon3DFinish {
 fun resolveIcon3DFinish(themeColors: VisualThemePalette): Icon3DFinish {
     return when (themeColors.activeId.lowercase()) {
         "sage_olive" -> Icon3DFinish.SAGE_MATTE
-        "royal_navy_gold", "gold_black" -> Icon3DFinish.ROYAL_GOLD
+        "royal_navy_gold", "gold_black", "royal_burgundy_gold", "sapphire_gold_trim", "ancient_olive_gold", "deep_teal_emerald_gold", "dark_bronze_carbon" -> Icon3DFinish.ROYAL_GOLD
         "mint_breeze" -> Icon3DFinish.FROST_MINT
-        "sky_cyan_ice" -> Icon3DFinish.SKY_ICE
-        "desert_sand_gold", "sepia_heritage" -> Icon3DFinish.DESERT_AMBER
-        "plum_orchid", "royal_purple" -> Icon3DFinish.PLUM_ORCHID
+        "sky_cyan_ice", "aqua_crystal_frost" -> Icon3DFinish.SKY_ICE
+        "desert_sand_gold", "sepia_heritage", "imperial_gold_ivory" -> Icon3DFinish.DESERT_AMBER
+        "plum_orchid", "royal_purple", "lavender_amethyst" -> Icon3DFinish.PLUM_ORCHID
         "peach_coral_teal" -> Icon3DFinish.PEACH_TEAL
         else -> Icon3DFinish.STUDIO_VIVID
     }
