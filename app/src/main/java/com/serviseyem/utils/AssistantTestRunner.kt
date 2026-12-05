@@ -129,25 +129,26 @@ class AssistantTestRunner(private val context: Context) {
             step2.verified = true
             step2.notes = "تم إرسال الاستعلام 'أحتاج سباك' إلى محرك المساعد الذكي بنجاح"
 
+            val plumberResp = plumberEngineResponse
             // Step 3: Did it reply?
-            val hasPlumberReply = plumberEngineResponse != null && plumberEngineResponse!!.message.isNotBlank()
-            if (hasPlumberReply) {
+            val hasPlumberReply = plumberResp != null && plumberResp.message.isNotBlank()
+            if (hasPlumberReply && plumberResp != null) {
                 step3.status = "SUCCESS"
                 step3.verified = true
-                step3.notes = "رد المساعد فوراً بعنوان: '${plumberEngineResponse!!.title}'"
+                step3.notes = "رد المساعد فوراً بعنوان: '${plumberResp.title}'"
             } else {
                 step3.status = "FAILED"
                 step3.notes = "لم يصدر أي رد من المساعد الذكي"
             }
 
             // Step 4: Is the reply logical?
-            val isPlumberReplyLogical = plumberEngineResponse != null &&
-                (plumberEngineResponse!!.title.contains("سباك") || plumberEngineResponse!!.suggestedCategory == "سباكة") &&
-                plumberEngineResponse!!.diySteps.isNotEmpty()
-            if (isPlumberReplyLogical) {
+            val isPlumberReplyLogical = plumberResp != null &&
+                (plumberResp.title.contains("سباك") || plumberResp.suggestedCategory == "سباكة") &&
+                plumberResp.diySteps.isNotEmpty()
+            if (isPlumberReplyLogical && plumberResp != null) {
                 step4.status = "SUCCESS"
                 step4.verified = true
-                step4.notes = "الرد منطقي تماماً: يتضمن ${plumberEngineResponse!!.diySteps.size} خطوات فحص سباكة + تكلفة تقديرية (${plumberEngineResponse!!.estimatedCost})"
+                step4.notes = "الرد منطقي تماماً: يتضمن ${plumberResp.diySteps.size} خطوات فحص سباكة + تكلفة تقديرية (${plumberResp.estimatedCost})"
             } else {
                 step4.status = "FAILED"
                 step4.notes = "الرد غير منطقي أو لا يطابق تخصص السباكة"
@@ -188,13 +189,14 @@ class AssistantTestRunner(private val context: Context) {
             step6.verified = true
             step6.notes = "تم إرسال السؤال: 'كم سعر صيانة الغسالة؟' بنجاح"
 
-            val washerLogical = washerResponse != null &&
-                (washerResponse!!.estimatedCost?.contains("ريال") == true || washerVmReply.contains("ريال")) &&
-                (washerResponse!!.title.contains("الغسالات") || washerVmReply.contains("الغسالات"))
+            val washerResp = washerResponse
+            val washerLogical = washerResp != null &&
+                (washerResp.estimatedCost?.contains("ريال") == true || washerVmReply.contains("ريال")) &&
+                (washerResp.title.contains("الغسالات") || washerVmReply.contains("الغسالات"))
             if (washerLogical) {
                 step7.status = "SUCCESS"
                 step7.verified = true
-                step7.notes = "رد منطقي ودقيق بالتسعيرة: '${washerResponse?.estimatedCost ?: "4,000 - 9,000 ريال يمني"}' مع خطوات فحص فلتر وطرمبة الغسالة"
+                step7.notes = "رد منطقي ودقيق بالتسعيرة: '${washerResp?.estimatedCost ?: "4,000 - 9,000 ريال يمني"}' مع خطوات فحص فلتر وطرمبة الغسالة"
             } else {
                 step7.status = "FAILED"
                 step7.notes = "الرد على سؤال سعر صيانة الغسالة لم يتضمن تسعيرة منطقية"
@@ -221,8 +223,9 @@ class AssistantTestRunner(private val context: Context) {
             step8.verified = true
             step8.notes = "تم إرسال النص العشوائي 'xxxxxxx' لاختبار متانة المحرك"
 
-            val handledGracefully = gibberishResponse != null &&
-                gibberishResponse!!.message.isNotBlank() &&
+            val gibberishResp = gibberishResponse
+            val handledGracefully = gibberishResp != null &&
+                gibberishResp.message.isNotBlank() &&
                 gibberishVmReply.isNotBlank()
             if (handledGracefully) {
                 step9.status = "SUCCESS"
@@ -298,10 +301,11 @@ class AssistantTestRunner(private val context: Context) {
                 offlineResp = resp
             }
             delay(60)
-            if (offlineResp != null && offlineResp!!.isOfflineMode && offlineResp!!.diySteps.isNotEmpty()) {
+            val offline = offlineResp
+            if (offline != null && offline.isOfflineMode && offline.diySteps.isNotEmpty()) {
                 step13.status = "SUCCESS"
                 step13.verified = true
-                step13.notes = "المساعد يعمل Offline بكفاءة 100%: أرجع '${offlineResp!!.title}' مع ${offlineResp!!.diySteps.size} خطوات بدون الحاجة للإنترنت"
+                step13.notes = "المساعد يعمل Offline بكفاءة 100%: أرجع '${offline.title}' مع ${offline.diySteps.size} خطوات بدون الحاجة للإنترنت"
             } else {
                 step13.status = "FAILED"
                 step13.notes = "فشل عمل المساعد الذكي في وضع Offline"

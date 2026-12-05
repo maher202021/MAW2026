@@ -1,21 +1,17 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# دليل خدمات اليمن — Serviseyem
 
-# Run and deploy your AI Studio app
+تطبيق أندرويد متكامل مبني بلغة **Kotlin** و **Jetpack Compose** مع واجهة Material Design 3 وثيمات متعددة قابلة للتخصيص، يربط المستخدمين بمقدمي الخدمات، المتاجر، المطاعم، المراكز الطبية، العقارات، والوظائف في جميع محافظات اليمن.
 
-This contains everything you need to run your app locally.
+## البنية والتقنيات
+- **الواجهة:** Jetpack Compose + Material 3 + نظام ثيمات ثلاثي الأبعاد متعدد الألوان
+- **الخلفية والمزامنة:** Firebase Firestore, Firebase Auth, Firebase Storage, Cloud Functions, FCM, Crashlytics, App Check
+- **الخرائط والملاحة:** OpenStreetMap / Leaflet + Valhalla Routing + GPS Radar
+- **الأمان:** تشفير محلي EncryptedSharedPreferences، تدرج صلاحيات المشرفين والأدمن، وتخزين آمن لبيانات الجلسة
+- **البيئة:** Kotlin 2.x, JVM 21, Min SDK 26, Target SDK 35, Compile SDK 36
 
-View your app in AI Studio: https://ai.studio/apps/c9d36d37-58c2-4af9-9776-25c83e969171
-
-## Run Locally
-
-**Prerequisites:**  [Android Studio](https://developer.android.com/studio)
-
-
-1. Open Android Studio
-2. Select **Open** and choose the directory containing this project
-3. Allow Android Studio to fix any incompatibilities as it imports the project.
-4. Create a file named `.env` in the project directory and set `GEMINI_API_KEY` in that file to your Gemini API key (see `.env.example` for an example)
-5. Remove this line from the app's `build.gradle.kts` file: `signingConfig = signingConfigs.getByName("debugConfig")`
-6. Run the app on an emulator or physical device
+## البناء والتشغيل
+1. افتح المشروع في **Android Studio** (JDK 21).
+2. تأكد من وجود `app/google-services.json` وإعداد أسرار التوقيع عند التحضير للنشر على Google Play.
+3. شغّل بناء التصحيح أو الإصدار عبر Gradle:
+   - `gradle :app:assembleDebug`
+   - `gradle :app:assembleRelease`

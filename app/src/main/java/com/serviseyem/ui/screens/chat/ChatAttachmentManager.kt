@@ -22,7 +22,9 @@ class ChatAttachmentManager(private val context: Context) {
     ): Result<String> {
         val isImage = type == "image"
         val isVideo = type == "video"
-        android.util.Log.d("ChatAttachmentManager", "uploadAttachment: channelId=$channelId, type=$type, isImage=$isImage, isVideo=$isVideo")
+        if (com.serviseyem.BuildConfig.DEBUG) {
+            android.util.Log.d("ChatAttachmentManager", "uploadAttachment: channelId=$channelId, type=$type, isImage=$isImage, isVideo=$isVideo")
+        }
 
         // 1. التحقق من نوع الملف والصلاحيات والحصص اليومية
         val validation = ChatValidationUtils.validateFile(uri, context, isImage = isImage, isVideo = isVideo)
@@ -96,7 +98,9 @@ class ChatAttachmentManager(private val context: Context) {
                         .setCustomMetadata("type", type)
                         .build()
 
-                    android.util.Log.d("ChatAttachmentManager", "Uploading ${finalData.size / 1024} KB to Firebase at ${ref.path} (attempt $uploadAttempt)...")
+                    if (com.serviseyem.BuildConfig.DEBUG) {
+                        android.util.Log.d("ChatAttachmentManager", "Uploading ${finalData.size / 1024} KB to Firebase at ${ref.path} (attempt $uploadAttempt)...")
+                    }
                     ref.putBytes(finalData, metadata).await()
                     
                     val url = ref.downloadUrl.await().toString()

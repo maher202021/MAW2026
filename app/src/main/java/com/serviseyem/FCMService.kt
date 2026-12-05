@@ -271,7 +271,7 @@ class FCMService : FirebaseMessagingService() {
                         android.util.Log.w("FCMService", "Failed to sync main fcm_tokens document: ${e.message}")
                     }
                     .addOnSuccessListener {
-                        android.util.Log.d("FCMService", "Main FCM token synced successfully.")
+                        if (BuildConfig.DEBUG) android.util.Log.d("FCMService", "Main FCM token synced successfully.")
                     }
 
                 // ب: التحديث في مجموعة الأجهزة الفرعية باستخدام SHA-256 لمنع حذف التوكنات للأجهزة المتعددة (M-12: Support Multi-Device)
@@ -288,7 +288,7 @@ class FCMService : FirebaseMessagingService() {
                             android.util.Log.w("FCMService", "Failed to sync fcm_tokens device document: ${e.message}")
                         }
                         .addOnSuccessListener {
-                            android.util.Log.d("FCMService", "FCM token device document synced successfully ($tokenHash).")
+                            if (BuildConfig.DEBUG) android.util.Log.d("FCMService", "FCM token device document synced successfully.")
                         }
                 } catch (hashEx: Exception) {
                     android.util.Log.w("FCMService", "SHA-256 token hashing skipped: ${hashEx.message}")
@@ -302,7 +302,7 @@ class FCMService : FirebaseMessagingService() {
                         android.util.Log.w("FCMService", "Skipped registered_users token update: ${e.message}")
                     }
                     .addOnSuccessListener {
-                        android.util.Log.d("FCMService", "registered_users token updated successfully ($targetUserDocId).")
+                        if (BuildConfig.DEBUG) android.util.Log.d("FCMService", "registered_users token updated successfully.")
                     }
 
                 // 3. تحديث providers, stores, properties بشكل مستقل لكل مجموعة (مع دعم المعرفات القياسية المسبوقة بـ prov_ / store_ / prop_)

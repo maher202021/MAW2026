@@ -16,47 +16,47 @@ class FirestoreSeedHelper(private val db: FirebaseFirestore) {
         if (isSeeded && !force) return
         isSeeded = true
 
-        android.util.Log.d("FirestoreSeedHelper", "🚀 Starting Firestore seed check (force=$force)...")
+        if (com.serviseyem.BuildConfig.DEBUG) android.util.Log.d("FirestoreSeedHelper", "🚀 Starting Firestore seed check (force=$force)...")
 
         // Check and seed default configurations
         db.collection("settings").document("main_settings").get().addOnSuccessListener { doc ->
             if (force || doc == null || !doc.exists()) {
-                android.util.Log.d("FirestoreSeedHelper", "📄 Seeding main_settings...")
+                if (com.serviseyem.BuildConfig.DEBUG) android.util.Log.d("FirestoreSeedHelper", "📄 Seeding main_settings...")
                 db.collection("settings").document("main_settings").set(AdminSettingsEntity(), com.google.firebase.firestore.SetOptions.merge())
             }
         }
 
         db.collection("categories").limit(1).get().addOnSuccessListener { sn ->
             if (force || sn == null || sn.isEmpty) {
-                android.util.Log.d("FirestoreSeedHelper", "📂 Seeding categories...")
+                if (com.serviseyem.BuildConfig.DEBUG) android.util.Log.d("FirestoreSeedHelper", "📂 Seeding categories...")
                 writeDefaultCategories()
             }
         }
 
         db.collection("cities").limit(1).get().addOnSuccessListener { sn ->
             if (force || sn == null || sn.isEmpty) {
-                android.util.Log.d("FirestoreSeedHelper", "🏙️ Seeding cities...")
+                if (com.serviseyem.BuildConfig.DEBUG) android.util.Log.d("FirestoreSeedHelper", "🏙️ Seeding cities...")
                 writeDefaultCities()
             }
         }
 
         db.collection("providers").limit(1).get().addOnSuccessListener { sn ->
             if (force || sn == null || sn.isEmpty) {
-                android.util.Log.d("FirestoreSeedHelper", "👷 Seeding demo providers...")
+                if (com.serviseyem.BuildConfig.DEBUG) android.util.Log.d("FirestoreSeedHelper", "👷 Seeding demo providers...")
                 writeDefaultProviders()
             }
         }
 
         db.collection("stores").limit(1).get().addOnSuccessListener { sn ->
             if (force || sn == null || sn.isEmpty) {
-                android.util.Log.d("FirestoreSeedHelper", "🏪 Seeding demo stores...")
+                if (com.serviseyem.BuildConfig.DEBUG) android.util.Log.d("FirestoreSeedHelper", "🏪 Seeding demo stores...")
                 writeDefaultStores()
             }
         }
 
         db.collection("properties").limit(1).get().addOnSuccessListener { sn ->
             if (force || sn == null || sn.isEmpty) {
-                android.util.Log.d("FirestoreSeedHelper", "🏠 Seeding demo properties...")
+                if (com.serviseyem.BuildConfig.DEBUG) android.util.Log.d("FirestoreSeedHelper", "🏠 Seeding demo properties...")
                 writeDefaultProperties()
             }
         }

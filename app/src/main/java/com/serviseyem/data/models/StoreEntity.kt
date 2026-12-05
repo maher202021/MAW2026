@@ -31,7 +31,7 @@ data class StoreEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val passwordHash: String = "", // Secure salted PBKDF2 hash of the password
     val pdfFileUri: String = "",
-    // TODO: Migrate to FirebaseStorageUploader
+    // Legacy Base64 fallback field retained for backward compatibility with older Firestore docs
     val pdfFileBase64: String = "",
     val pdfStatus: String = "",
     val images: List<String> = emptyList(),

@@ -196,10 +196,11 @@ fun ChatInputBar(
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
-        if (success && pendingCameraUri != null) {
-            val validation = ChatValidationUtils.validateFile(pendingCameraUri!!, context, true)
+        val capturedUri = pendingCameraUri
+        if (success && capturedUri != null) {
+            val validation = ChatValidationUtils.validateFile(capturedUri, context, true)
             if (validation.isValid) {
-                previewImageUri = pendingCameraUri
+                previewImageUri = capturedUri
                 imageCaption = ""
             } else {
                 Toast.makeText(context, validation.message, Toast.LENGTH_LONG).show()

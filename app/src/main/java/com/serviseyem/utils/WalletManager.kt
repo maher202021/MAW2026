@@ -490,8 +490,10 @@ class WalletManager(private val context: Context? = null) {
                 val senderSnap = transaction.get(senderRef)
                 val receiverSnap = transaction.get(receiverRef)
 
-                val sender = if (senderSnap.exists()) senderSnap.toObject(Wallet::class.java)!! else Wallet(id = cleanFrom, userId = cleanFrom.removePrefix("wallet_"))
-                val receiver = if (receiverSnap.exists()) receiverSnap.toObject(Wallet::class.java)!! else Wallet(id = cleanTo, userId = cleanTo.removePrefix("wallet_"))
+                val sender = (if (senderSnap.exists()) senderSnap.toObject(Wallet::class.java) else null)
+                    ?: Wallet(id = cleanFrom, userId = cleanFrom.removePrefix("wallet_"))
+                val receiver = (if (receiverSnap.exists()) receiverSnap.toObject(Wallet::class.java) else null)
+                    ?: Wallet(id = cleanTo, userId = cleanTo.removePrefix("wallet_"))
 
                 if (sender.status == "FROZEN" || receiver.status == "FROZEN") {
                     throw IllegalStateException("إحدى المحافظ مجمدة")
