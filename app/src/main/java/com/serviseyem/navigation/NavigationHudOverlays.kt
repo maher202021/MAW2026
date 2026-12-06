@@ -59,7 +59,9 @@ internal fun NavigationTopHudColumn(
     onSelectSearchResult: (NavigationSearchResult) -> Unit,
     onOpenPlacesDownload: () -> Unit,
     locationStatus: LocationStatus? = null,
-    onLocationStatusAction: () -> Unit = {}
+    onLocationStatusAction: () -> Unit = {},
+    corridorPois: List<CorridorPoi> = emptyList(),
+    onFocusPoi: (CorridorPoi) -> Unit = {}
 ) {
     var isSearchExpanded by remember { mutableStateOf(false) }
     val showSearchPanel = isSearchExpanded || searchQuery.isNotEmpty() || searchResults.isNotEmpty() || searchMessage != null
@@ -428,6 +430,66 @@ internal fun NavigationTopHudColumn(
                 }
             }
         }
+
+        // Route Itinerary / Street Corridor Flow Strip (تسلسل الشوارع والمعالم على المسار)
+        if (corridorPois.isNotEmpty()) {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF0F172A).copy(alpha = 0.94f),
+                        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.55f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("🛣️ الشوارع والمعالم:", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                items(corridorPois.take(14)) { poi ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF162032).copy(alpha = 0.94f),
+                        border = BorderStroke(1.dp, Color(0xFF1E293B)),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 30.dp)
+                            .clickable { onFocusPoi(poi) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(poi.emoji, fontSize = 12.sp)
+                            Text(
+                                text = poi.name,
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (poi.sideAr.isNotEmpty()) {
+                                Text(
+                                    text = "• ${poi.sideAr}",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 9.5.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -439,15 +501,41 @@ internal fun NavigationFloatingWidgets(
     isFollowingUser: Boolean = true,
     onCycleMapStyle: () -> Unit = {},
     onToggle3D: () -> Unit = {},
+    onZoomIn: () -> Unit = {},
+    onZoomOut: () -> Unit = {},
     onReportHazardClick: () -> Unit = {},
     onRecenterClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Zoom In Button (+) لتكبير المسار وإظهار المعالم والشوارع
+        IconButton(
+            onClick = onZoomIn,
+            modifier = Modifier
+                .size(44.dp)
+                .background(Color(0xFF0F172A).copy(alpha = 0.94f), CircleShape)
+                .clip(CircleShape)
+                .testTag("nav_zoom_in_btn")
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "تكبير الخريطة لكشف المعالم والشوارع", tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+
+        // Zoom Out Button (-)
+        IconButton(
+            onClick = onZoomOut,
+            modifier = Modifier
+                .size(44.dp)
+                .background(Color(0xFF0F172A).copy(alpha = 0.94f), CircleShape)
+                .clip(CircleShape)
+                .testTag("nav_zoom_out_btn")
+        ) {
+            Icon(Icons.Default.Remove, contentDescription = "تصغير الخريطة", tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+
         // Map Style Switcher (Streets -> Satellite Hybrid -> Night)
         Surface(
             shape = CircleShape,
@@ -461,7 +549,7 @@ internal fun NavigationFloatingWidgets(
                 }
             ),
             modifier = Modifier
-                .size(48.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .clickable { onCycleMapStyle() }
                 .testTag("nav_style_toggle")
@@ -479,7 +567,7 @@ internal fun NavigationFloatingWidgets(
                         "night" -> Color(0xFF818CF8)
                         else -> Color(0xFF38BDF8)
                     },
-                    modifier = Modifier.size(21.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -490,7 +578,7 @@ internal fun NavigationFloatingWidgets(
             color = Color(0xFF0F172A).copy(alpha = 0.94f),
             border = BorderStroke(1.5.dp, if (is3DMode) Color(0xFF00E5FF) else Color(0xFF64748B)),
             modifier = Modifier
-                .size(48.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .clickable { onToggle3D() }
                 .testTag("nav_3d_toggle")
@@ -500,7 +588,7 @@ internal fun NavigationFloatingWidgets(
                     text = if (is3DMode) "3D" else "2D",
                     color = if (is3DMode) Color(0xFF00E5FF) else Color.White,
                     fontWeight = FontWeight.Black,
-                    fontSize = 13.sp
+                    fontSize = 12.sp
                 )
             }
         }
@@ -509,7 +597,7 @@ internal fun NavigationFloatingWidgets(
         IconButton(
             onClick = onReportHazardClick,
             modifier = Modifier
-                .size(48.dp)
+                .size(44.dp)
                 .background(Color(0xFF7F1D1D).copy(alpha = 0.94f), CircleShape)
                 .clip(CircleShape)
                 .testTag("nav_hazard_button")
@@ -518,15 +606,21 @@ internal fun NavigationFloatingWidgets(
                 imageVector = Icons.Default.Warning,
                 contentDescription = "إبلاغ عن تنبيه أو عائق في الطريق",
                 tint = Color(0xFFFCD34D),
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
 
+        // Speedometer with Dynamic Color Alert
+        val speedColor = when {
+            speedKmh > 90 -> Color(0xFFEF4444)
+            speedKmh > 65 -> Color(0xFFF59E0B)
+            else -> Color(0xFF00E5FF)
+        }
         Surface(
             shape = CircleShape,
-            color = Color(0xFF0F172A).copy(alpha = 0.9f),
-            border = BorderStroke(1.5.dp, Color(0xFF00E5FF)),
-            modifier = Modifier.size(52.dp)
+            color = Color(0xFF0F172A).copy(alpha = 0.92f),
+            border = BorderStroke(1.5.dp, speedColor),
+            modifier = Modifier.size(50.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -536,10 +630,10 @@ internal fun NavigationFloatingWidgets(
                 Text(
                     text = "$speedKmh",
                     color = Color.White,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Black
                 )
-                Text("كم/س", color = Color(0xFF00E5FF), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                Text("كم/س", color = speedColor, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -548,7 +642,7 @@ internal fun NavigationFloatingWidgets(
             modifier = Modifier
                 .size(48.dp)
                 .background(
-                    if (isFollowingUser) Color(0xFF0B1220).copy(alpha = 0.92f) else Color(0xFF1D4ED8).copy(alpha = 0.95f),
+                    if (isFollowingUser) Color(0xFF0B1220).copy(alpha = 0.94f) else Color(0xFF1D4ED8).copy(alpha = 0.96f),
                     CircleShape
                 )
                 .clip(CircleShape)

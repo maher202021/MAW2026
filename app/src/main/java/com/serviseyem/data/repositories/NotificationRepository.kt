@@ -25,6 +25,7 @@ class NotificationRepository {
             val thirtyDaysAgo = System.currentTimeMillis() - (30L * 24 * 60 * 60 * 1000)
             val userNotifs = db.collection(AppConstants.COL_NOTIFICATIONS)
                 .whereEqualTo("targetValue", userPhone)
+                .limit(100)
                 .get()
                 .await()
 

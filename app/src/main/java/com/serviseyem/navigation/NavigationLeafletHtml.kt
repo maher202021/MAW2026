@@ -23,7 +23,7 @@ internal fun buildNavigationLeafletHtml(
         <link rel="stylesheet" href="file:///android_asset/leaflet.css" />
         <script src="file:///android_asset/leaflet.js"></script>
         <style>
-            html, body, #map { width: 100%; height: 100%; margin: 0; padding: 0; background: #14202E; overflow: hidden; }
+            html, body, #map { width: 100%; height: 100%; margin: 0; padding: 0; background: #0B1220; overflow: hidden; }
             #map, .leaflet-tile-pane, .leaflet-tile {
                 will-change: transform;
                 backface-visibility: hidden;
@@ -33,24 +33,24 @@ internal fun buildNavigationLeafletHtml(
                 transition: none !important;
             }
             #map.no-tiles {
-                background: #14202E;
+                background: #0B1220;
                 background-image:
-                    linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
-                    linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
-                background-size: 64px 64px;
+                    linear-gradient(rgba(0,229,255,.05) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(0,229,255,.05) 1px, transparent 1px);
+                background-size: 54px 54px;
             }
             #map:not(.nav-night):not(.nav-sat) .leaflet-tile-pane {
-                filter: contrast(108%) saturate(112%) brightness(102%);
+                filter: contrast(110%) saturate(115%) brightness(102%);
             }
             #map.nav-night .leaflet-tile-pane {
-                filter: invert(92%) hue-rotate(180deg) brightness(90%) contrast(106%) saturate(85%);
+                filter: invert(92%) hue-rotate(180deg) brightness(88%) contrast(110%) saturate(85%);
             }
             #nav-horizon-fade {
                 display: none;
                 position: fixed;
                 top: 0; left: 0; right: 0;
-                height: 96px;
-                background: linear-gradient(180deg, rgba(11, 18, 32, 0.56) 0%, rgba(11, 18, 32, 0) 100%);
+                height: 150px;
+                background: linear-gradient(180deg, rgba(11, 18, 32, 0.94) 0%, rgba(11, 18, 32, 0.65) 55%, rgba(11, 18, 32, 0) 100%);
                 pointer-events: none;
                 z-index: 410;
             }
@@ -61,14 +61,16 @@ internal fun buildNavigationLeafletHtml(
                 left: 50%;
                 transform: translateX(-50%);
                 z-index: 900;
-                background: rgba(11, 18, 32, 0.94);
+                background: rgba(11, 18, 32, 0.95);
                 color: #FCD34D;
-                border: 1px solid rgba(252, 211, 77, 0.45);
+                border: 1px solid rgba(252, 211, 77, 0.55);
                 border-radius: 999px;
-                padding: 6px 14px;
+                padding: 6px 16px;
                 font-size: 11px;
                 font-family: sans-serif;
+                font-weight: 700;
                 white-space: nowrap;
+                box-shadow: 0 4px 14px rgba(0,0,0,0.6);
             }
             #osm-attribution {
                 position: fixed;
@@ -76,10 +78,10 @@ internal fun buildNavigationLeafletHtml(
                 right: 8px;
                 z-index: 900;
                 background: rgba(11, 18, 32, 0.82);
-                color: #CBD5E1;
+                color: #94A3B8;
                 border-radius: 8px;
                 padding: 2px 7px;
-                font-size: 9.5px;
+                font-size: 9px;
                 font-family: sans-serif;
                 pointer-events: none;
             }
@@ -88,88 +90,156 @@ internal fun buildNavigationLeafletHtml(
                 100% { stroke-dashoffset: 0; }
             }
             .nav-animated-flow {
-                animation: navRouteFlow 1.2s linear infinite;
+                animation: navRouteFlow 1.1s linear infinite;
             }
             .nav-route-chevron {
-                width: 20px;
-                height: 20px;
+                width: 22px;
+                height: 22px;
                 display: flex;
                 align-items: center;
                 justify-content: center;
                 pointer-events: none;
-                filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.78));
+                filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
             }
             .nav-maneuver-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                padding: 4px 10px;
+                border-radius: 999px;
+                background: rgba(6, 78, 59, 0.96);
+                border: 1.8px solid #34D399;
+                color: #ECFDF5;
+                font-size: 11px;
+                font-weight: 800;
+                font-family: sans-serif;
+                white-space: nowrap;
+                max-width: 180px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+                direction: rtl;
+                cursor: pointer;
+            }
+            .nav-street-shield {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                padding: 3px 9px;
+                border-radius: 8px;
+                background: rgba(15, 23, 42, 0.94);
+                border: 1.5px solid #38BDF8;
+                color: #F8FAFC;
+                font-size: 11px;
+                font-weight: 800;
+                font-family: sans-serif;
+                white-space: nowrap;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+                direction: rtl;
+                cursor: pointer;
+                transition: transform 0.15s ease;
+            }
+            .nav-street-shield:hover {
+                transform: scale(1.08);
+            }
+            @keyframes navSonarPulse {
+                0% { transform: scale(0.65); opacity: 0.95; }
+                50% { transform: scale(1.25); opacity: 0.45; }
+                100% { transform: scale(1.85); opacity: 0; }
+            }
+            .nav-sonar-ring {
+                position: absolute;
+                top: 50%; left: 50%;
+                width: 44px; height: 44px;
+                margin: -22px 0 0 -22px;
+                border-radius: 50%;
+                border: 2px solid #00E5FF;
+                animation: navSonarPulse 1.8s ease-out infinite;
+                pointer-events: none;
+            }
+            .user-nav-avatar {
+                width: 56px; height: 56px;
+                display: flex; align-items: center; justify-content: center;
+                position: relative;
+                pointer-events: none;
+                transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1);
+            }
+            .dest-pulse {
+                width: 28px; height: 28px;
+                background: #EF4444;
+                border: 3.5px solid #ffffff;
+                border-radius: 50%;
+                box-shadow: 0 0 22px #EF4444;
+            }
+            .corridor-poi-pill {
                 display: inline-flex;
                 align-items: center;
                 gap: 4px;
                 padding: 3px 8px;
                 border-radius: 999px;
-                background: rgba(6, 78, 59, 0.94);
-                border: 1.5px solid #34D399;
-                color: #ECFDF5;
-                font-size: 10.5px;
-                font-weight: 800;
-                font-family: sans-serif;
-                white-space: nowrap;
-                max-width: 165px;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
-                direction: rtl;
-            }
-            .user-nav-arrow {
-                width: 40px; height: 40px;
-                display: flex; align-items: center; justify-content: center;
-                transition: transform 0.22s ease;
-                filter: drop-shadow(0 4px 8px rgba(0, 229, 255, 0.45));
-            }
-            .dest-pulse {
-                width: 26px; height: 26px;
-                background: #EF4444;
-                border: 3px solid #ffffff;
-                border-radius: 50%;
-                box-shadow: 0 0 18px #EF4444;
-            }
-            .corridor-poi-pill {
-                display: inline-flex;
-                align-items: center;
-                gap: 3px;
-                padding: 2px 6px;
-                border-radius: 999px;
-                background: rgba(11, 18, 32, 0.92);
+                background: rgba(11, 18, 32, 0.94);
                 color: #F8FAFC;
-                font-size: 10.5px;
+                font-size: 11px;
                 font-weight: 700;
                 font-family: sans-serif;
                 white-space: nowrap;
-                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
-                max-width: 150px;
+                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+                max-width: 160px;
                 overflow: hidden;
                 text-overflow: ellipsis;
                 direction: rtl;
+                cursor: pointer;
+            }
+            .corridor-poi-detailed-card {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 4px 10px;
+                border-radius: 12px;
+                background: rgba(11, 18, 32, 0.96);
+                color: #F8FAFC;
+                font-family: sans-serif;
+                box-shadow: 0 4px 16px rgba(0,0,0,0.7);
+                white-space: nowrap;
+                direction: rtl;
+                cursor: pointer;
+                border-width: 1.6px;
+                border-style: solid;
+                transition: transform 0.15s ease;
+            }
+            .corridor-poi-detailed-card:hover {
+                transform: scale(1.06);
+            }
+            .corridor-poi-side-badge {
+                font-size: 9.5px;
+                padding: 1px 5px;
+                border-radius: 6px;
+                font-weight: 700;
+                background: rgba(56, 189, 248, 0.22);
+                color: #38BDF8;
             }
             .corridor-poi-dot {
                 width: 24px;
                 height: 24px;
                 border-radius: 50%;
-                background: rgba(11, 18, 32, 0.92);
+                background: rgba(11, 18, 32, 0.94);
                 display: flex;
                 align-items: center;
                 justify-content: center;
                 font-size: 13px;
-                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+                cursor: pointer;
             }
             .corridor-tooltip {
-                background: rgba(11, 18, 32, 0.92) !important;
-                border: 1px solid rgba(56, 189, 248, 0.45) !important;
+                background: rgba(11, 18, 32, 0.95) !important;
+                border: 1.5px solid rgba(56, 189, 248, 0.6) !important;
                 color: #F8FAFC !important;
-                border-radius: 8px !important;
-                padding: 2px 6px !important;
-                font-size: 10.5px !important;
+                border-radius: 10px !important;
+                padding: 4px 8px !important;
+                font-size: 11px !important;
                 font-weight: 700 !important;
                 font-family: sans-serif !important;
-                box-shadow: 0 2px 6px rgba(0,0,0,0.45) !important;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.6) !important;
             }
             .corridor-tooltip:before { display: none !important; }
             .leaflet-control-attribution { display: none !important; }
@@ -297,20 +367,43 @@ internal fun buildNavigationLeafletHtml(
 
             function makeUserHtml(deg) {
                 var rot = isFinite(deg) ? deg : 0;
-                return '<div class="user-nav-arrow" style="transform:rotate(' + rot + 'deg)">' +
-                    '<svg width="40" height="40" viewBox="0 0 40 40">' +
-                    '<defs><linearGradient id="navConeGrad" x1="0" y1="0" x2="0" y2="1">' +
-                    '<stop offset="0%" stop-color="#00E5FF" stop-opacity="0.45"/>' +
-                    '<stop offset="100%" stop-color="#00E5FF" stop-opacity="0"/>' +
-                    '</linearGradient></defs>' +
-                    '<path d="M20 18 L6 1 L34 1 Z" fill="url(#navConeGrad)"/>' +
-                    '<circle cx="20" cy="22" r="13" fill="rgba(29, 78, 216, 0.34)" stroke="rgba(0, 229, 255, 0.65)" stroke-width="1.5"/>' +
-                    '<path d="M20 7 L30 31 L20 25 L10 31 Z" fill="#00E5FF" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round"/>' +
-                    '<path d="M20 7 L20 25 L10 31 Z" fill="rgba(255,255,255,0.22)"/>' +
-                    '</svg></div>';
+                return '<div class="user-nav-avatar" style="transform:rotate(' + rot + 'deg);">' +
+                    '<div class="nav-sonar-ring"></div>' +
+                    '<svg width="56" height="56" viewBox="0 0 56 56">' +
+                    '<defs>' +
+                      '<linearGradient id="headlightBeam" x1="0" y1="1" x2="0" y2="0">' +
+                        '<stop offset="0%" stop-color="#00E5FF" stop-opacity="0"/>' +
+                        '<stop offset="40%" stop-color="#38BDF8" stop-opacity="0.25"/>' +
+                        '<stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.65"/>' +
+                      '</linearGradient>' +
+                      '<linearGradient id="arrowLeftFacet" x1="0" y1="0" x2="1" y2="1">' +
+                        '<stop offset="0%" stop-color="#38BDF8"/>' +
+                        '<stop offset="60%" stop-color="#0284C7"/>' +
+                        '<stop offset="100%" stop-color="#0369A1"/>' +
+                      '</linearGradient>' +
+                      '<linearGradient id="arrowRightFacet" x1="1" y1="0" x2="0" y2="1">' +
+                        '<stop offset="0%" stop-color="#00E5FF"/>' +
+                        '<stop offset="60%" stop-color="#0284C7"/>' +
+                        '<stop offset="100%" stop-color="#075985"/>' +
+                      '</linearGradient>' +
+                      '<filter id="vehicleDropShadow" x="-30%" y="-30%" width="160%" height="160%">' +
+                        '<feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000000" flood-opacity="0.65"/>' +
+                      '</filter>' +
+                    '</defs>' +
+                    '<path d="M28 26 L12 2 L44 2 Z" fill="url(#headlightBeam)"/>' +
+                    '<circle cx="28" cy="30" r="16" fill="rgba(15, 23, 42, 0.75)" stroke="#00E5FF" stroke-width="1.8"/>' +
+                    '<circle cx="28" cy="30" r="13" fill="rgba(2, 132, 199, 0.35)"/>' +
+                    '<g filter="url(#vehicleDropShadow)">' +
+                      '<path d="M28 11 L15 41 L28 34 Z" fill="url(#arrowLeftFacet)"/>' +
+                      '<path d="M28 11 L41 41 L28 34 Z" fill="url(#arrowRightFacet)"/>' +
+                      '<line x1="28" y1="11" x2="28" y2="34" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>' +
+                      '<circle cx="28" cy="11" r="1.5" fill="#FFFFFF"/>' +
+                    '</g>' +
+                    '</svg>' +
+                    '</div>';
             }
-            var userIcon = L.divIcon({ className: '', html: makeUserHtml(0), iconSize: [40, 40], iconAnchor: [20, 20] });
-            var destIcon = L.divIcon({ className: 'dest-pulse', iconSize: [26, 26], iconAnchor: [13, 13] });
+            var userIcon = L.divIcon({ className: '', html: makeUserHtml(0), iconSize: [56, 56], iconAnchor: [28, 28] });
+            var destIcon = L.divIcon({ className: 'dest-pulse', iconSize: [28, 28], iconAnchor: [14, 14] });
 
             var userMarker = initStartValid ? L.marker([$startLat, $startLon], { icon: userIcon, zIndexOffset: 2000 }).addTo(map) : null;
             var destMarker = L.marker([$endLat, $endLon], { icon: destIcon, zIndexOffset: 1900 }).addTo(map).bindPopup('');
@@ -322,6 +415,7 @@ internal fun buildNavigationLeafletHtml(
             var routeFlow = null;
             var routeArrowsLayer = L.layerGroup().addTo(map);
             var maneuversLayerGroup = L.layerGroup().addTo(map);
+            var streetNamesLayerGroup = L.layerGroup().addTo(map);
             var pickMode = false;
             var is3DMode = true;
             var isFollowingUser = true;
@@ -351,16 +445,19 @@ internal fun buildNavigationLeafletHtml(
                 var fadeEl = document.getElementById('nav-horizon-fade');
                 if (!mapEl) return;
                 if (is3DMode && !pickMode) {
-                    mapEl.style.perspective = '1100px';
-                    mapEl.style.transform = 'perspective(1100px) rotateX(26deg) scale(1.06)';
-                    mapEl.style.transformOrigin = 'bottom center';
+                    mapEl.style.perspective = '820px';
+                    mapEl.style.transform = 'perspective(820px) rotateX(52deg) scale(1.18)';
+                    mapEl.style.transformOrigin = 'center 75%';
                     if (!mapEl.classList.contains('is-gesturing')) {
-                        mapEl.style.transition = 'transform 0.35s ease';
+                        mapEl.style.transition = 'transform 0.4s cubic-bezier(0.2, 0, 0, 1)';
                     }
                     if (fadeEl) fadeEl.style.display = 'block';
                 } else {
                     mapEl.style.perspective = 'none';
                     mapEl.style.transform = 'none';
+                    if (!mapEl.classList.contains('is-gesturing')) {
+                        mapEl.style.transition = 'transform 0.35s ease';
+                    }
                     if (fadeEl) fadeEl.style.display = 'none';
                 }
             }
@@ -537,29 +634,52 @@ internal fun buildNavigationLeafletHtml(
 
             window.renderNavigationManeuvers = function(stepsJson) {
                 maneuversLayerGroup.clearLayers();
+                streetNamesLayerGroup.clearLayers();
                 var steps = (typeof stepsJson === 'string') ? JSON.parse(stepsJson) : stepsJson;
                 if (!steps || !Array.isArray(steps)) return;
+                var z = map.getZoom();
+
                 for (var i = 0; i < steps.length; i++) {
                     var s = steps[i];
                     if (!isValidGps(s.lat, s.lng)) continue;
                     var iconGlyph = maneuverEmojiForType(s.type);
                     var label = s.street ? s.street : (s.text || '');
                     if (!label) continue;
+
+                    // 1) Maneuver Pill on Map
                     var pillIcon = L.divIcon({
                         className: '',
                         html: '<div class="nav-maneuver-pill"><span>' + escapeHtml(iconGlyph) + '</span>' +
                               '<span style="overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(label) + '</span></div>',
-                        iconSize: [140, 24],
-                        iconAnchor: [70, 12]
+                        iconSize: [160, 26],
+                        iconAnchor: [80, 13]
                     });
                     var mm = L.marker([s.lat, s.lng], {
                         icon: pillIcon,
                         interactive: true,
-                        zIndexOffset: 1350
+                        zIndexOffset: 1500
                     });
-                    mm.bindPopup('<div style="direction:rtl;text-align:right;font-family:sans-serif;font-weight:700;font-size:12px;">' +
+                    mm.bindPopup('<div style="direction:rtl;text-align:right;font-family:sans-serif;font-weight:800;font-size:13px;color:#0F172A;padding:4px;">' +
                         escapeHtml(iconGlyph + ' ' + (s.text || label)) + '</div>');
                     maneuversLayerGroup.addLayer(mm);
+
+                    // 2) Street Name Shield when street name is present
+                    if (s.street && s.street.length >= 3) {
+                        var shieldIcon = L.divIcon({
+                            className: '',
+                            html: '<div class="nav-street-shield"><span>🛣️</span><span>' + escapeHtml(s.street) + '</span></div>',
+                            iconSize: [140, 26],
+                            iconAnchor: [70, 13]
+                        });
+                        var sm = L.marker([s.lat, s.lng], {
+                            icon: shieldIcon,
+                            interactive: true,
+                            zIndexOffset: 1300
+                        });
+                        sm.bindPopup('<div style="direction:rtl;text-align:right;font-family:sans-serif;font-weight:800;font-size:13px;color:#0F172A;padding:4px;">' +
+                            '🛣️ <b>' + escapeHtml(s.street) + '</b><br><span style="font-size:11px;color:#475569;font-weight:600;">مسار الرحلة يعبر من هذا الشارع</span></div>');
+                        streetNamesLayerGroup.addLayer(sm);
+                    }
                 }
             };
 
@@ -575,9 +695,9 @@ internal fun buildNavigationLeafletHtml(
                 } else {
                     userMarker.setLatLng([lat, lng]);
                 }
-                var arrow = userMarker.getElement() && userMarker.getElement().querySelector('.user-nav-arrow');
-                if (arrow && isFinite(heading)) {
-                    arrow.style.transform = 'rotate(' + heading + 'deg)';
+                var avatar = userMarker.getElement() && userMarker.getElement().querySelector('.user-nav-avatar');
+                if (avatar && isFinite(heading)) {
+                    avatar.style.transform = 'rotate(' + heading + 'deg)';
                 }
                 if (isFollowingUser && isValidGps(lat, lng)) {
                     isProgrammaticMove = true;
@@ -606,39 +726,80 @@ internal fun buildNavigationLeafletHtml(
                 }
                 corridorPoisCache = list;
                 var z = map.getZoom();
+
+                // Sort by alongMeters
+                list.sort(function(a, b) { return (a.alongMeters || 0) - (b.alongMeters || 0); });
+
                 for (var i = 0; i < list.length; i++) {
                     var p = list[i];
                     if (!isValidGps(p.lat, p.lng)) continue;
                     var borderCol = safeHex(p.color, '#38BDF8');
                     var isKeyLandmark = (p.category === 'ROUNDABOUT' || p.category === 'AREA');
-                    var showLabelPill = isKeyLandmark || z >= 14;
-                    var html = showLabelPill
-                        ? '<div class="corridor-poi-pill" style="border:1.5px solid ' + borderCol + ';">' +
-                          '<span>' + escapeHtml(p.emoji || '📍') + '</span>' +
-                          '<span style="overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(p.name) + '</span>' +
-                          '</div>'
-                        : '<div class="corridor-poi-dot" style="border:2px solid ' + borderCol + ';">' +
-                          escapeHtml(p.emoji || '📍') + '</div>';
+                    var isUtility = (p.category === 'FUEL' || p.category === 'MEDICAL' || p.category === 'MOSQUE');
+
+                    // Progressive Level of Detail (LOD) based on zoom:
+                    // z < 14: show only major roundabouts & key areas
+                    // z 14-15.5: show roundabouts, areas, fuel, hospitals, mosques
+                    // z >= 16: show ALL places along the road with detailed cards and side badges!
+                    if (z < 14 && !isKeyLandmark) continue;
+                    if (z < 16 && !isKeyLandmark && !isUtility && (i % 2 !== 0)) continue;
+
+                    var distStr = formatAlongBadge(p.alongMeters);
+                    var sideLabel = p.sideAr ? p.sideAr : '';
+
+                    var html;
+                    var iconSize;
+                    var iconAnchor;
+
+                    if (z >= 16) {
+                        // Rich Detailed Street Card for Zoom >= 16 (عند تكبير المسار تظهر الأماكن بكامل تفاصيلها)
+                        html = '<div class="corridor-poi-detailed-card" style="border-color:' + borderCol + ';">' +
+                               '<span style="font-size:15px;">' + escapeHtml(p.emoji || '📍') + '</span>' +
+                               '<div style="display:flex;flex-direction:column;gap:1px;text-align:right;">' +
+                                 '<span style="font-size:11.5px;font-weight:800;color:#FFFFFF;max-width:145px;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(p.name) + '</span>' +
+                                 '<div style="display:flex;align-items:center;gap:4px;">' +
+                                   (sideLabel ? '<span class="corridor-poi-side-badge">' + escapeHtml(sideLabel) + '</span>' : '') +
+                                   (distStr ? '<span style="font-size:9.5px;color:#94A3B8;font-weight:600;">' + escapeHtml(distStr) + '</span>' : '') +
+                                 '</div>' +
+                               '</div>' +
+                               '</div>';
+                        iconSize = [165, 38];
+                        iconAnchor = [82, 19];
+                    } else if (z >= 14 || isKeyLandmark) {
+                        // Compact Pill for Zoom 14-15
+                        html = '<div class="corridor-poi-pill" style="border:1.6px solid ' + borderCol + ';">' +
+                               '<span>' + escapeHtml(p.emoji || '📍') + '</span>' +
+                               '<span style="overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(p.name) + '</span>' +
+                               '</div>';
+                        iconSize = [130, 25];
+                        iconAnchor = [65, 12];
+                    } else {
+                        // Dot for lower zoom
+                        html = '<div class="corridor-poi-dot" style="border:2px solid ' + borderCol + ';">' +
+                               escapeHtml(p.emoji || '📍') + '</div>';
+                        iconSize = [24, 24];
+                        iconAnchor = [12, 12];
+                    }
 
                     var icon = L.divIcon({
                         className: '',
                         html: html,
-                        iconSize: showLabelPill ? [120, 24] : [24, 24],
-                        iconAnchor: showLabelPill ? [60, 12] : [12, 12]
+                        iconSize: iconSize,
+                        iconAnchor: iconAnchor
                     });
                     var marker = L.marker([p.lat, p.lng], {
                         icon: icon,
-                        zIndexOffset: isKeyLandmark ? 1200 : 800
+                        zIndexOffset: isKeyLandmark ? 1400 : 900
                     });
-                    var distStr = formatAlongBadge(p.alongMeters);
+
                     var popupHtml =
-                        '<div style="direction:rtl;text-align:right;font-family:sans-serif;min-width:150px;">' +
-                        '<div style="font-weight:800;font-size:13px;color:#0F172A;margin-bottom:3px;">' +
+                        '<div style="direction:rtl;text-align:right;font-family:sans-serif;min-width:175px;padding:5px;">' +
+                        '<div style="font-weight:900;font-size:14px;color:#0F172A;margin-bottom:3px;">' +
                         escapeHtml((p.emoji || '📍') + ' ' + p.name) + '</div>' +
-                        '<div style="font-size:11px;color:#475569;margin-bottom:4px;">' +
-                        escapeHtml((p.categoryLabel || '') + (p.sideAr ? ' • ' + p.sideAr : '')) + '</div>' +
-                        (distStr ? '<div style="font-size:11px;color:#0284C7;font-weight:700;">على مسافة ' + escapeHtml(distStr) + ' من الانطلاق</div>' : '') +
-                        (p.subtitle ? '<div style="font-size:10.5px;color:#64748B;margin-top:2px;">' + escapeHtml(p.subtitle) + '</div>' : '') +
+                        '<div style="font-size:11.5px;color:#334155;margin-bottom:4px;font-weight:700;">' +
+                        escapeHtml((p.categoryLabel || '') + (sideLabel ? ' • ' + sideLabel : '')) + '</div>' +
+                        (distStr ? '<div style="font-size:11.5px;color:#0284C7;font-weight:800;">📍 على مسافة ' + escapeHtml(distStr) + ' على امتداد المسار</div>' : '') +
+                        (p.subtitle ? '<div style="font-size:11px;color:#64748B;margin-top:4px;">' + escapeHtml(p.subtitle) + '</div>' : '') +
                         '</div>';
                     marker.bindPopup(popupHtml);
                     corridorLayerGroup.addLayer(marker);
@@ -647,10 +808,30 @@ internal fun buildNavigationLeafletHtml(
             };
 
             map.on('zoomend', function() {
+                var z = map.getZoom();
                 if (corridorPoisCache && corridorPoisCache.length > 0) {
                     window.renderCorridorPois(corridorPoisCache);
                 }
+                if (streetNamesLayerGroup) {
+                    if (z >= 13) {
+                        if (!map.hasLayer(streetNamesLayerGroup)) map.addLayer(streetNamesLayerGroup);
+                    } else {
+                        if (map.hasLayer(streetNamesLayerGroup)) map.removeLayer(streetNamesLayerGroup);
+                    }
+                }
             });
+
+            window.zoomIn = function() {
+                isProgrammaticMove = true;
+                map.zoomIn();
+                setTimeout(function() { isProgrammaticMove = false; }, 400);
+            };
+
+            window.zoomOut = function() {
+                isProgrammaticMove = true;
+                map.zoomOut();
+                setTimeout(function() { isProgrammaticMove = false; }, 400);
+            };
 
             window.focusCorridorPoi = function(lat, lng, id) {
                 if (!isValidGps(lat, lng)) return;

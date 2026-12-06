@@ -23,6 +23,7 @@ internal class StatusMetricsAndFeedsDelegate(
     fun getSystemMetrics(): Flow<SystemStatusMetrics> = callbackFlow {
         val listener: ListenerRegistration = firestore.collection(AppConstants.COL_JOIN_REQUESTS)
             .whereEqualTo("status", "PENDING")
+            .limit(100)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     trySend(SystemStatusMetrics())

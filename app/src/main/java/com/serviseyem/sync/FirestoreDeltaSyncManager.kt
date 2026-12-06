@@ -207,8 +207,8 @@ object FirestoreDeltaSyncManager {
 
         try {
             if (lastSyncTime > 0L && cached.isNotEmpty()) {
-                // 2. استعلام تفاضلي بالحقل updatedAt فقط لما تغير بعد lastSyncTime
-                val deltaDocs = try {
+                // 2. استعلام تفاضلي بالحقل updatedAt (يدعم القيم الرقمية Long وطوابع Timestamp)
+                var deltaDocs = try {
                     db.collection(collection)
                         .whereGreaterThan("updatedAt", lastSyncTime)
                         .orderBy("updatedAt", Query.Direction.ASCENDING)
@@ -217,7 +217,24 @@ object FirestoreDeltaSyncManager {
                         .await()
                         .documents
                 } catch (_: Exception) {
-                    db.collection(collection).limit(limit).get().await().documents
+                    emptyList()
+                }
+
+                if (deltaDocs.isEmpty()) {
+                    val tsDeltaDocs = try {
+                        db.collection(collection)
+                            .whereGreaterThan("updatedAt", Timestamp(java.util.Date(lastSyncTime)))
+                            .orderBy("updatedAt", Query.Direction.ASCENDING)
+                            .limit(limit)
+                            .get()
+                            .await()
+                            .documents
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    if (tsDeltaDocs.isNotEmpty()) {
+                        deltaDocs = tsDeltaDocs
+                    }
                 }
 
                 if (deltaDocs.isNotEmpty()) {
@@ -245,8 +262,16 @@ object FirestoreDeltaSyncManager {
                     mergedResult = map.values.toList()
                 } else if (supportsHardDelete || force) {
                     // مجموعات الإعدادات الصغيرة قد تستخدم حذفاً نهائياً (Hard Delete)
-                    val fullDocs = db.collection(collection).limit(limit).get().await().documents
+                    val fullDocs = db.collection(collection)
+                        .orderBy(com.google.firebase.firestore.FieldPath.documentId())
+                        .limit(limit)
+                        .get()
+                        .await()
+                        .documents
                     newestTs = maxOf(newestTs, now)
+                    fullDocs.lastOrNull()?.id?.let { lastId ->
+                        sp?.edit()?.putString("last_doc_id_$versionKey", lastId)?.apply()
+                    }
                     val parsedList = fullDocs.mapNotNull { doc ->
                         val ts = extractUpdatedAtMs(doc)
                         if (ts > newestTs) newestTs = ts
@@ -255,9 +280,17 @@ object FirestoreDeltaSyncManager {
                     mergedResult = parsedList
                 }
             } else {
-                // 3. الجلب المبدئي المحدود بالحد الأقصى (20 مستند)
-                val fullDocs = db.collection(collection).limit(limit).get().await().documents
+                // 3. الجلب المبدئي المحدود بالحد الأقصى (20 مستند) مرتباً بـ documentId لضمان دقة Pagination
+                val fullDocs = db.collection(collection)
+                    .orderBy(com.google.firebase.firestore.FieldPath.documentId())
+                    .limit(limit)
+                    .get()
+                    .await()
+                    .documents
                 newestTs = now
+                fullDocs.lastOrNull()?.id?.let { lastId ->
+                    sp?.edit()?.putString("last_doc_id_$versionKey", lastId)?.apply()
+                }
                 val parsedList = fullDocs.mapNotNull { doc ->
                     val ts = extractUpdatedAtMs(doc)
                     if (ts > newestTs) newestTs = ts

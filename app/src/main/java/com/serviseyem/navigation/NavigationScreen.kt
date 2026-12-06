@@ -764,6 +764,14 @@ fun NavigationScreen(
                     }
                     else -> locationEngine.startNavigationTracking()
                 }
+            },
+            corridorPois = corridorPois,
+            onFocusPoi = { poi ->
+                selectedCorridorPoiId = poi.id
+                isFollowingUser = false
+                val quotedId = org.json.JSONObject.quote(poi.id)
+                val script = "if (window.focusCorridorPoi) { window.focusCorridorPoi(${poi.lat}, ${poi.lng}, $quotedId); }"
+                webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
             }
         )
 
@@ -788,6 +796,14 @@ fun NavigationScreen(
                 com.serviseyem.utils.HapticFeedbackHelper.tick(context)
                 val script = "if (window.set3DNavigationMode) { window.set3DNavigationMode($is3DModeActive); }"
                 webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+            },
+            onZoomIn = {
+                com.serviseyem.utils.HapticFeedbackHelper.tick(context)
+                webViewRef?.post { webViewRef?.evaluateJavascript("if (window.zoomIn) { window.zoomIn(); }", null) }
+            },
+            onZoomOut = {
+                com.serviseyem.utils.HapticFeedbackHelper.tick(context)
+                webViewRef?.post { webViewRef?.evaluateJavascript("if (window.zoomOut) { window.zoomOut(); }", null) }
             },
             onReportHazardClick = {
                 com.serviseyem.utils.HapticFeedbackHelper.click(context)
