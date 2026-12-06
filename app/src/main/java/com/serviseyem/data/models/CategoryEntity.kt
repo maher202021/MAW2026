@@ -12,5 +12,6 @@ data class CategoryEntity(
     val parentId: String = "",
     val isMainCategory: Boolean = true,
     val nameEn: String = "",
-    val description: String = ""
+    val description: String = "",
+    val updatedAt: Long = System.currentTimeMillis()
 )

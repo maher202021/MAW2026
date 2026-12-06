@@ -37,7 +37,12 @@ fun JobPosterDashboard(
     jobViewModel: JobPosterDashboardViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    androidx.activity.compose.BackHandler { onBackClick() }
     var activeTab by remember { mutableIntStateOf(0) }
+
+    val allStores by viewModel.stores.collectAsState()
+    val allProviders by viewModel.providers.collectAsState()
+    val allJobs by viewModel.jobs.collectAsState()
 
     LaunchedEffect(account.id) {
         jobViewModel.initialize(account.id)
@@ -134,9 +139,10 @@ fun JobPosterDashboard(
                                 Button(
                                     onClick = { showPostJobDialog = true },
                                     colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
-                                    shape = RoundedCornerShape(8.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
-                                    Text("نشر وظيفة 💼", fontSize = 12.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+                                    Text("نشر وظيفة 💼", fontSize = 12.sp, color = themeColors.onPrimary, fontWeight = FontWeight.Bold)
                                 }
                             }
 
@@ -171,7 +177,10 @@ fun JobPosterDashboard(
                                                     Text(text = "الراتب: ${job.salary}", fontSize = 11.sp, color = themeColors.accent)
                                                     Text(text = "المتقدمين: ${job.applicantsCount} متقدم 📄", fontSize = 11.sp, color = Color(0xFF10B981))
                                                 }
-                                                IconButton(onClick = { jobViewModel.deleteJob(job.id) }) {
+                                                IconButton(
+                                                    onClick = { jobViewModel.deleteJob(job.id) },
+                                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                                ) {
                                                     Text("🗑️", fontSize = 16.sp)
                                                 }
                                             }
@@ -245,7 +254,7 @@ fun JobPosterDashboard(
                                                 Text("الهاتف: ${app.applicantPhone}", fontSize = 11.sp, color = themeColors.textSecondary)
                                             }
                                             if (app.applicantQuals.isNotBlank()) {
-                                                Text("المؤهلات: ${app.applicantQuals}", fontSize = 11.sp, color = Color.White)
+                                                Text("المؤهلات: ${app.applicantQuals}", fontSize = 11.sp, color = themeColors.textPrimary)
                                             }
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
@@ -257,7 +266,7 @@ fun JobPosterDashboard(
                                                             val intent = android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${app.applicantPhone}"))
                                                             context.startActivity(intent)
                                                         },
-                                                        modifier = Modifier.weight(1f)
+                                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                                     ) {
                                                         Text("اتصال 📞", fontSize = 11.sp)
                                                     }
@@ -268,7 +277,7 @@ fun JobPosterDashboard(
                                                         Toast.makeText(context, "تم قبول المتقدم بنجاح ✅", Toast.LENGTH_SHORT).show()
                                                     },
                                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
-                                                    modifier = Modifier.weight(1f)
+                                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                                 ) {
                                                     Text("قبول ✓", fontSize = 11.sp, color = Color.White)
                                                 }
@@ -278,7 +287,7 @@ fun JobPosterDashboard(
                                                         Toast.makeText(context, "تم رفض الطلب", Toast.LENGTH_SHORT).show()
                                                     },
                                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
-                                                    modifier = Modifier.weight(1f)
+                                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                                 ) {
                                                     Text("رفض ✕", fontSize = 11.sp, color = Color.White)
                                                 }
@@ -290,23 +299,83 @@ fun JobPosterDashboard(
                         }
                     }
                     2 -> {
+                        val baseStore = remember(allStores, account.id) { allStores.find { it.id == account.id } }
+                        val baseJob = remember(allJobs, account.id) { allJobs.find { it.id == account.id } }
+                        val baseProv = remember(allProviders, account.id) { allProviders.find { it.id == account.id } }
+                        val entityCollection = when {
+                            baseJob != null -> "jobs"
+                            baseStore != null -> "stores"
+                            else -> "providers"
+                        }
                         TabProfileEdit(
-                            name = account.name,
-                            phone = account.phone,
-                            cityArea = account.neighborhood.ifBlank { account.cityId },
-                            description = account.description,
-                            workingHours = account.workingHours,
-                            photoUrl = account.logoImage,
-                            coverUrl = account.coverImage,
-                            isAvailable = true,
+                            name = baseJob?.companyName?.ifBlank { baseJob.title } ?: baseStore?.name ?: baseProv?.name ?: account.name,
+                            phone = baseJob?.phone?.ifBlank { account.phone } ?: baseStore?.phone?.ifBlank { account.phone } ?: baseProv?.phone?.ifBlank { account.phone } ?: account.phone,
+                            cityArea = baseJob?.address?.ifBlank { baseJob.cityId } ?: baseStore?.localNeighborhood?.ifBlank { baseStore.cityId } ?: baseProv?.localNeighborhood?.ifBlank { baseProv.area } ?: account.neighborhood.ifBlank { account.cityId },
+                            description = baseJob?.description?.ifBlank { account.description } ?: baseStore?.description?.ifBlank { account.description } ?: baseProv?.profession?.ifBlank { account.description } ?: account.description,
+                            workingHours = baseStore?.workingHours ?: account.workingHours,
+                            photoUrl = baseStore?.logoImage ?: baseProv?.profileImage ?: account.logoImage,
+                            coverUrl = baseStore?.coverImage ?: baseProv?.coverImage ?: account.coverImage,
+                            isAvailable = baseStore?.isActive ?: baseProv?.isAvailable ?: true,
                             rating = account.rating.toDouble(),
                             reviewCount = account.numReviews,
                             themeColors = themeColors,
+                            onChangePhoto = if (baseStore != null || baseProv != null) {
+                                { newUrl ->
+                                    val col = if (baseStore != null) "stores" else "providers"
+                                    viewModel.updateEntityImages(col, account.id, profileImg = newUrl, coverImg = "")
+                                }
+                            } else null,
+                            onChangeCover = if (baseStore != null || baseProv != null) {
+                                { newUrl ->
+                                    val col = if (baseStore != null) "stores" else "providers"
+                                    viewModel.updateEntityImages(col, account.id, profileImg = "", coverImg = newUrl)
+                                }
+                            } else null,
                             onSaveProfile = { name, phone, city, desc, hours, available ->
-                                Toast.makeText(context, "تم حفظ بيانات المعلن بنجاح ✅", Toast.LENGTH_SHORT).show()
+                                when {
+                                    baseJob != null -> {
+                                        viewModel.saveJob(
+                                            baseJob.copy(
+                                                companyName = name,
+                                                phone = phone.ifBlank { baseJob.phone },
+                                                address = city,
+                                                description = desc
+                                            )
+                                        )
+                                        Toast.makeText(context, "تم حفظ بيانات المعلن بنجاح ✅", Toast.LENGTH_SHORT).show()
+                                    }
+                                    baseStore != null -> {
+                                        viewModel.updateStoreEntity(
+                                            baseStore.copy(
+                                                name = name,
+                                                localNeighborhood = city,
+                                                description = desc,
+                                                workingHours = hours,
+                                                isActive = available
+                                            )
+                                        )
+                                    }
+                                    baseProv != null -> {
+                                        viewModel.updateProviderEntity(
+                                            baseProv.copy(
+                                                name = name,
+                                                localNeighborhood = city,
+                                                area = city,
+                                                profession = desc,
+                                                specialization = desc,
+                                                isAvailable = available
+                                            )
+                                        )
+                                    }
+                                    else -> {
+                                        Toast.makeText(context, "تعذر العثور على سجل الشركة لحفظ التعديلات", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
                             },
                             onChangePassword = { oldP, newP ->
-                                Toast.makeText(context, "تم تغيير كلمة المرور بنجاح 🔑", Toast.LENGTH_SHORT).show()
+                                viewModel.changeEntityPassword(entityCollection, account.id, oldP, newP) { _, msg ->
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
                             }
                         )
                     }
@@ -324,7 +393,10 @@ fun JobPosterDashboard(
     if (showPostJobDialog) {
         AlertDialog(
             onDismissRequest = { showPostJobDialog = false },
-            title = { Text("نشر شاغر وظيفي جديد", fontSize = 14.sp, fontWeight = FontWeight.Bold) },
+            containerColor = themeColors.surface,
+            titleContentColor = themeColors.textPrimary,
+            textContentColor = themeColors.textPrimary,
+            title = { Text("نشر شاغر وظيفي جديد", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -364,14 +436,18 @@ fun JobPosterDashboard(
                             showPostJobDialog = false
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent)
+                    colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("نشر الوظيفة", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("نشر الوظيفة", color = themeColors.onPrimary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPostJobDialog = false }) {
-                    Text("إلغاء")
+                TextButton(
+                    onClick = { showPostJobDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("إلغاء", color = themeColors.textSecondary)
                 }
             }
         )

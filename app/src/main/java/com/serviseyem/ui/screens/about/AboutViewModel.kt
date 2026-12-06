@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -32,10 +33,14 @@ class AboutViewModel @Inject constructor(
     private val authViewModel: AuthViewModel
 ) : ViewModel() {
 
+    private fun isStaffRole(role: String?): Boolean {
+        return role?.trim()?.uppercase() in setOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR")
+    }
+
     private val _uiState = MutableStateFlow<AboutUiState>(
         AboutUiState.Success(
             settings = settingsViewModel.settings.value,
-            isAdmin = authViewModel.adminRole.value != "GUEST"
+            isAdmin = isStaffRole(authViewModel.adminRole.value)
         )
     )
     val uiState: StateFlow<AboutUiState> = _uiState.asStateFlow()
@@ -44,12 +49,14 @@ class AboutViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            settingsViewModel.settings.collectLatest { settings ->
-                val adminRole = authViewModel.adminRole.value
-                val isAdmin = adminRole != "GUEST"
-                if (isEditingMode) {
+            combine(settingsViewModel.settings, authViewModel.adminRole) { settings, role ->
+                settings to role
+            }.collectLatest { (settings, role) ->
+                val isAdmin = isStaffRole(role)
+                if (isEditingMode && isAdmin) {
                     _uiState.value = AboutUiState.Editing(settings)
                 } else {
+                    if (!isAdmin) isEditingMode = false
                     _uiState.value = AboutUiState.Success(settings, isAdmin)
                 }
             }
@@ -67,13 +74,12 @@ class AboutViewModel @Inject constructor(
      * Explicitly sets whether the editor is shown.
      */
     fun setEditingMode(editing: Boolean) {
-        isEditingMode = editing
+        val isAdmin = isStaffRole(authViewModel.adminRole.value)
+        isEditingMode = editing && isAdmin
         val settings = settingsViewModel.settings.value
-        if (editing) {
+        if (isEditingMode) {
             _uiState.value = AboutUiState.Editing(settings)
         } else {
-            val adminRole = authViewModel.adminRole.value
-            val isAdmin = adminRole != "GUEST"
             _uiState.value = AboutUiState.Success(settings, isAdmin)
         }
     }
@@ -173,10 +179,12 @@ class AboutViewModel @Inject constructor(
      */
     fun updateAppIdentity(appName: String, appVersion: String, bannerContent: String) {
         val settings = settingsViewModel.settings.value
+        val trimmedBanner = bannerContent.trim()
         val updated = settings.copy(
             appName = appName.trim(),
             appVersion = appVersion.trim(),
-            bannerContent = bannerContent.trim()
+            bannerContent = trimmedBanner,
+            aboutCustomInfo = trimmedBanner
         )
         settingsViewModel.saveCustomSettingsState(updated)
         settingsViewModel.triggerNotification("💾 تم تحديث وحفظ هوية التطبيق بنجاح!")

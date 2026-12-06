@@ -232,13 +232,18 @@ open class BookingViewModel @Inject constructor(
         _bookingFormFields.value = fields
         try {
             db.collection("settings").document("booking_fields").set(fields)
+            db.collection("settings").document("booking_fields").update("updatedAt", System.currentTimeMillis())
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "booking_fields")
         } catch (e: Exception) {}
     }
 
     fun updateDistributionMode(mode: BookingDistributionMode) {
         _distributionMode.value = mode
         try {
-            db.collection("settings").document("distribution_mode").set(mapOf("mode" to mode.name))
+            db.collection("settings").document("distribution_mode").set(
+                mapOf("mode" to mode.name, "updatedAt" to System.currentTimeMillis())
+            )
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "distribution_mode")
         } catch (e: Exception) {}
     }
 
@@ -310,9 +315,13 @@ open class BookingViewModel @Inject constructor(
                 val now = System.currentTimeMillis()
                 if (now <= coupon.expiryTimestamp) {
                     discountPercent = coupon.discountPercentage.toDouble()
-                    // Valid coupon! Increment used count in Firestore
-                    val updatedCount = coupon.usedCount + 1
-                    db.collection("coupons").document(coupon.id).update("usedCount", updatedCount)
+                    db.collection("coupons").document(coupon.id).update(
+                        mapOf(
+                            "usedCount" to com.google.firebase.firestore.FieldValue.increment(1),
+                            "updatedAt" to System.currentTimeMillis()
+                        )
+                    )
+                    com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "coupons")
                     // Apply discount or points
                     triggerNotificationCallback?.invoke("🎫 تم تطبيق كوبون الخصم بنجاح! خصم بقيمة ${coupon.discountPercentage}%")
                 } else {
@@ -684,7 +693,11 @@ open class BookingViewModel @Inject constructor(
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
-        val custPhone = getCurrentUserPhone?.invoke()?.ifBlank { "777000000" } ?: "777000000"
+        val custPhone = getCurrentUserPhone?.invoke()?.trim().orEmpty()
+        if (custPhone.isBlank() || custPhone.startsWith("guest_", ignoreCase = true)) {
+            onError("❌ يرجى إدخال رقم هاتف صحيح أو تسجيل الدخول لإتمام الحجز")
+            return
+        }
         val custName = getCurrentUserName?.invoke()?.ifBlank { "عميل الخريطة" } ?: "عميل الخريطة"
         val bookingDate = com.serviseyem.utils.DateFormatter.formatDateDash(System.currentTimeMillis())
         val bookingTime = com.serviseyem.utils.DateFormatter.formatTime24(System.currentTimeMillis() + 3600 * 1000L)

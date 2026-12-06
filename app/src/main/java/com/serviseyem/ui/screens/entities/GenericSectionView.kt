@@ -113,7 +113,7 @@ fun <T : Any> GenericSectionView(
                     label = { Text("كل المدن 🇾🇪", fontSize = 10.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = themeColors.accent,
-                        selectedLabelColor = Color.Black
+                        selectedLabelColor = themeColors.onPrimary
                     )
                 )
             }
@@ -127,7 +127,7 @@ fun <T : Any> GenericSectionView(
                     label = { Text("${city.icon} ${city.nameAr}", fontSize = 10.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = themeColors.accent,
-                        selectedLabelColor = Color.Black
+                        selectedLabelColor = themeColors.onPrimary
                     )
                 )
             }
@@ -171,19 +171,27 @@ fun <T : Any> GenericSectionView(
                     Surface(
                         color = if (isSelected) themeColors.accent else themeColors.surface,
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, if (isSelected) themeColors.accent else Color.Gray.copy(alpha = 0.3f)),
-                        modifier = Modifier.clickable { 
-                            selectedCategory = cat 
-                            onCategorySelected(cat)
-                        }
+                        border = BorderStroke(1.dp, if (isSelected) themeColors.accent else themeColors.border),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clickable { 
+                                selectedCategory = cat 
+                                onCategorySelected(cat)
+                            }
                     ) {
-                        Text(
-                            text = cat,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isSelected) themeColors.onPrimary else themeColors.textPrimary
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = cat,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) themeColors.onPrimary else themeColors.textPrimary
+                            )
+                        }
                     }
                 }
             }
@@ -353,13 +361,13 @@ fun RetryableErrorContent(
                 text = "⚠️ حدث خطأ",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = themeColors.textPrimary
             )
             
             Text(
                 text = errorMessage,
                 fontSize = 13.sp,
-                color = Color.LightGray,
+                color = themeColors.textSecondary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 24.dp)
             )
@@ -370,18 +378,19 @@ fun RetryableErrorContent(
                     onRetry()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
             ) {
                 if (isAutoRetrying) {
                     CircularProgressIndicator(
-                        color = Color.Black,
+                        color = themeColors.onPrimary,
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("جاري إعادة المحاولة...", color = Color.Black)
+                    Text("جاري إعادة المحاولة...", color = themeColors.onPrimary)
                 } else {
-                    Text("إعادة المحاولة 🔄", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("إعادة المحاولة 🔄", color = themeColors.onPrimary, fontWeight = FontWeight.Bold)
                 }
             }
             
@@ -389,7 +398,7 @@ fun RetryableErrorContent(
                 Text(
                     text = "💡 تأكد من اتصالك بالإنترنت وحاول مرة أخرى",
                     fontSize = 11.sp,
-                    color = Color.Gray
+                    color = themeColors.textSecondary
                 )
             }
         }

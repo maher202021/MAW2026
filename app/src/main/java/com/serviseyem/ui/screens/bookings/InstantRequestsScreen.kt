@@ -1,6 +1,7 @@
 package com.serviseyem.ui.screens.bookings
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import com.serviseyem.ui.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -35,10 +36,24 @@ fun InstantRequestsScreen(
     val currentUserId by viewModel.currentUserId.collectAsState()
     val adminRole by viewModel.adminRole.collectAsState()
 
-    val filteredList = remember(instantRequests, uiState.selectedTab, uiState.searchQuery, currentUserPhone, currentUserId) {
+    BackHandler { onBackClick() }
+
+    val staffRoles = remember { setOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR") }
+    val isStaff = remember(adminRole) { adminRole.trim().uppercase() in staffRoles }
+    val cleanUserPhone = remember(currentUserPhone) {
+        com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(currentUserPhone)
+    }
+    val isGuestUser = remember(currentUserId) {
+        com.serviseyem.ui.isGuestSessionId(currentUserId)
+    }
+
+    val filteredList = remember(instantRequests, uiState.selectedTab, uiState.searchQuery, cleanUserPhone, currentUserId, isStaff, isGuestUser) {
         instantRequests.filter { req ->
             val matchesTab = if (uiState.selectedTab == 0) {
-                currentUserPhone.isBlank() || req.userPhone == currentUserPhone || req.userId == currentUserId || adminRole.isNotBlank()
+                val cleanReqPhone = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(req.userPhone)
+                isStaff ||
+                    (!isGuestUser && currentUserId.isNotBlank() && req.userId == currentUserId) ||
+                    (cleanUserPhone.isNotBlank() && cleanReqPhone == cleanUserPhone)
             } else {
                 req.status == "WAITING_FOR_OFFERS" || req.status == "REVIEWING_OFFERS"
             }
@@ -71,9 +86,9 @@ fun InstantRequestsScreen(
             ExtendedFloatingActionButton(
                 onClick = { instantReqViewModel.setShowCreateDialog(true) },
                 containerColor = themeColors.accent,
-                contentColor = Color.Black,
-                icon = { Icon(Icons.Default.Add, contentDescription = null, tint = Color.Black) },
-                text = { Text("اطلب خدمتك الآن ⚡", fontWeight = FontWeight.Bold, color = Color.Black) }
+                contentColor = themeColors.onPrimary,
+                icon = { Icon(Icons.Default.Add, contentDescription = null, tint = themeColors.onPrimary) },
+                text = { Text("اطلب خدمتك الآن ⚡", fontWeight = FontWeight.Bold, color = themeColors.onPrimary) }
             )
         },
         containerColor = themeColors.background

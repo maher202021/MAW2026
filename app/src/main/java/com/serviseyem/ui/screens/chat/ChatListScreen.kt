@@ -1,5 +1,6 @@
 package com.serviseyem.ui.screens.chat
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import com.serviseyem.ui.*
 import androidx.compose.foundation.background
@@ -12,7 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -50,6 +51,8 @@ fun ChatListScreen(
     onBackClick: () -> Unit,
     onStartSupportChat: (() -> Unit)? = null
 ) {
+    BackHandler { onBackClick() }
+
     val channels by chatListViewModel.channels.collectAsState()
     val selectedFilter by chatListViewModel.selectedFilter.collectAsState()
     val searchQuery by chatListViewModel.searchQuery.collectAsState()
@@ -132,10 +135,10 @@ fun ChatListScreen(
             IconButton(
                 onClick = onBackClick,
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(48.dp)
                     .background(themeColors.textPrimary.copy(alpha = 0.08f), CircleShape)
             ) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "رجوع", tint = themeColors.textPrimary)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = themeColors.textPrimary)
             }
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -209,15 +212,19 @@ fun ChatListScreen(
                     color = if (isSelected) themeColors.primary else themeColors.surface,
                     shape = RoundedCornerShape(16.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) themeColors.primary else themeColors.border),
-                    modifier = Modifier.clickable { chatListViewModel.setFilter(key) }
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clickable { chatListViewModel.setFilter(key) }
                 ) {
-                    Text(
-                        text = title,
-                        fontSize = 12.sp,
-                        color = if (isSelected) Color.White else themeColors.textPrimary,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = title,
+                            fontSize = 12.sp,
+                            color = if (isSelected) themeColors.onPrimary else themeColors.textPrimary,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
                 }
             }
         }
@@ -489,13 +496,13 @@ private fun ChannelItemCard(
 
                         IconButton(
                             onClick = onDeleteClick,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
                                 contentDescription = "حذف المحادثة",
-                                tint = themeColors.textSecondary.copy(alpha = 0.6f),
-                                modifier = Modifier.size(16.dp)
+                                tint = themeColors.textSecondary.copy(alpha = 0.7f),
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }

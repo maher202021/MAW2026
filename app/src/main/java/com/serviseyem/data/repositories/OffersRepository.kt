@@ -1,31 +1,40 @@
 package com.serviseyem.data.repositories
 
+import android.content.Context
 import com.serviseyem.data.LocalAppCacheManager
 import com.serviseyem.data.SpecialOfferEntity
 import com.google.firebase.firestore.FirebaseFirestore
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class OffersRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val firestore: FirebaseFirestore,
     private val cacheManager: LocalAppCacheManager
 ) {
     suspend fun getOffers(): Result<List<SpecialOfferEntity>> {
         return try {
-            val snapshot = firestore.collection("special_offers")
-                .limit(50)
-                .get()
-                .await()
-
-            var offers = snapshot.documents.mapNotNull { doc ->
-                doc.toObject(SpecialOfferEntity::class.java)?.copy(id = doc.id)
-            }
+            var offers = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
+                db = firestore,
+                context = context,
+                collection = "special_offers",
+                versionKey = "offers",
+                clazz = SpecialOfferEntity::class.java,
+                idSelector = { it.id },
+                docParser = { doc ->
+                    val isDel = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true
+                    if (isDel) null else doc.toObject(SpecialOfferEntity::class.java)?.copy(id = doc.id)
+                },
+                supportsHardDelete = true,
+                limit = com.serviseyem.sync.FirestoreDeltaSyncManager.DEFAULT_DELTA_LIMIT
+            )
 
             if (offers.isEmpty()) {
                 val legacySnapshot = firestore.collection("offers")
-                    .limit(50)
+                    .limit(com.serviseyem.sync.FirestoreDeltaSyncManager.DEFAULT_DELTA_LIMIT)
                     .get()
                     .await()
                 offers = legacySnapshot.documents.mapNotNull { doc ->
@@ -46,7 +55,7 @@ class OffersRepository @Inject constructor(
         }
     }
 
-    suspend fun getOffersForProvider(providerId: String, limit: Long = 30): Result<List<SpecialOfferEntity>> {
+    suspend fun getOffersForProvider(providerId: String, limit: Long = 20): Result<List<SpecialOfferEntity>> {
         val pid = providerId.trim()
         if (pid.isBlank()) return Result.success(emptyList())
         return try {
@@ -90,11 +99,12 @@ class OffersRepository @Inject constructor(
     suspend fun addOffer(offer: SpecialOfferEntity): Result<Unit> {
         return try {
             val docId = offer.id.ifBlank { java.util.UUID.randomUUID().toString() }
-            val finalOffer = offer.copy(id = docId)
+            val finalOffer = offer.copy(id = docId, updatedAt = System.currentTimeMillis())
             firestore.collection("special_offers").document(docId).set(finalOffer).await()
             try {
                 firestore.collection("offers").document(docId).set(finalOffer).await()
             } catch (_: Exception) {}
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersion(firestore, "offers")
             val currentOffers = readLocalCache()
             if (currentOffers.none { it.id == docId }) {
                 currentOffers.add(0, finalOffer)
@@ -109,11 +119,12 @@ class OffersRepository @Inject constructor(
     suspend fun updateOffer(offer: SpecialOfferEntity): Result<Unit> {
         return try {
             val docId = offer.id.ifBlank { java.util.UUID.randomUUID().toString() }
-            val finalOffer = offer.copy(id = docId)
+            val finalOffer = offer.copy(id = docId, updatedAt = System.currentTimeMillis())
             firestore.collection("special_offers").document(docId).set(finalOffer).await()
             try {
                 firestore.collection("offers").document(docId).set(finalOffer).await()
             } catch (_: Exception) {}
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersion(firestore, "offers")
             val currentOffers = readLocalCache().map {
                 if (it.id == docId) finalOffer else it
             }
@@ -130,6 +141,7 @@ class OffersRepository @Inject constructor(
             try {
                 firestore.collection("offers").document(offerId).delete().await()
             } catch (_: Exception) {}
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersion(firestore, "offers")
             val currentOffers = readLocalCache().filter { it.id != offerId }
             cacheManager.saveOffersCache(SpecialOfferEntity.serializeList(currentOffers))
             Result.success(Unit)

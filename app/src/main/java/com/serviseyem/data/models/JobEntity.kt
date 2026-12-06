@@ -26,7 +26,8 @@ data class JobEntity(
     val isBlocked: Boolean = false,
     val blockReason: String = "",
     val ownerId: String = "",
-    val passwordHash: String = ""
+    val passwordHash: String = "",
+    val updatedAt: Long = System.currentTimeMillis()
 )
 
 @Keep

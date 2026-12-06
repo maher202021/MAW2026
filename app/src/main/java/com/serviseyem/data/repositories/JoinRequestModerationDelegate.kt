@@ -100,7 +100,8 @@ internal class JoinRequestModerationDelegate(
                         "subscriptionStatus" to "APPROVED",
                         "rating" to 5.0f,
                         "isBlocked" to false,
-                        "createdAt" to now
+                        "createdAt" to now,
+                        "updatedAt" to now
                     )
                     batch.set(provRef, provData, SetOptions.merge())
                 }
@@ -131,7 +132,8 @@ internal class JoinRequestModerationDelegate(
                         "isActive" to true,
                         "isApproved" to true,
                         "type" to resolvedRole,
-                        "createdAt" to now
+                        "createdAt" to now,
+                        "updatedAt" to now
                     )
                     batch.set(storeRef, storeData, SetOptions.merge())
                 }
@@ -153,7 +155,8 @@ internal class JoinRequestModerationDelegate(
                         "localNeighborhood" to resolvedNeighborhood,
                         "isActive" to true,
                         "isApproved" to true,
-                        "createdAt" to now
+                        "createdAt" to now,
+                        "updatedAt" to now
                     )
                     batch.set(propRef, propData, SetOptions.merge())
                 }
@@ -181,7 +184,8 @@ internal class JoinRequestModerationDelegate(
                         "address" to resolvedNeighborhood,
                         "isActive" to true,
                         "isApproved" to true,
-                        "createdAt" to now
+                        "createdAt" to now,
+                        "updatedAt" to now
                     )
                     batch.set(jobRef, jobData, SetOptions.merge())
                 }
@@ -202,7 +206,8 @@ internal class JoinRequestModerationDelegate(
                         "status" to "APPROVED",
                         "approvalStatus" to "APPROVED",
                         "isApproved" to true,
-                        "createdAt" to now
+                        "createdAt" to now,
+                        "updatedAt" to now
                     )
                     batch.set(seekerRef, seekerData, SetOptions.merge())
                 }
@@ -271,6 +276,17 @@ internal class JoinRequestModerationDelegate(
             batch.delete(pendingRef)
 
             batch.commit().await()
+            val bumpKey = when (resolvedRole) {
+                "PROVIDER" -> "providers"
+                "STORE", "RESTAURANT", "MEDICAL" -> "stores"
+                "PROPERTY" -> "properties"
+                "JOB" -> "jobs"
+                "JOB_SEEKER" -> "job_seekers"
+                else -> null
+            }
+            if (bumpKey != null) {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersion(firestore, bumpKey)
+            }
             Result.success(Unit)
         } catch (e: Exception) {
             Log.e("StatusRepositoryImpl", "Error approving join request", e)

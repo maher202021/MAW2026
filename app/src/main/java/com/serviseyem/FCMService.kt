@@ -97,7 +97,15 @@ class FCMService : FirebaseMessagingService() {
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE) // 🚨 H-06: إخفاء البيانات الحساسة على شاشة القفل لضمان الخصوصية والأمان
                 .build()
 
-            notificationManager.notify(notificationId, notification)
+            try {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                    androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationManager.notify(notificationId, notification)
+                }
+            } catch (e: SecurityException) {
+                android.util.Log.w("FCMService", "Admin notification skipped (permission denied): ${e.message}")
+            }
             return
         }
 
@@ -377,6 +385,14 @@ class FCMService : FirebaseMessagingService() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pendingIntent)
 
-        notificationManager.notify(notificationId, builder.build())
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationManager.notify(notificationId, builder.build())
+            }
+        } catch (e: SecurityException) {
+            android.util.Log.w("FCMService", "Local notification skipped (permission denied): ${e.message}")
+        }
     }
 }

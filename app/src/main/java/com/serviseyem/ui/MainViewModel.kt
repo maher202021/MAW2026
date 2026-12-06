@@ -473,8 +473,9 @@ class MainViewModel @Inject constructor(
             _isRefreshing.value = true
             _uiErrorMessage.value = null
             try {
+                appContext?.let { realtimeSyncHelper.initContext(it) }
                 if (realtimeSyncHelper?.firestoreListeners?.isNotEmpty() == true) {
-                    realtimeSyncHelper?.loadOnDemandInitialData(appState)
+                    realtimeSyncHelper?.loadOnDemandInitialData(appState, forceRefresh = true)
                 } else {
                     setupRealtimeFirestoreListeners()
                 }
@@ -509,6 +510,7 @@ class MainViewModel @Inject constructor(
     }
     fun initializeUserIdentity(context: android.content.Context) {
         appContext = context.applicationContext
+        appContext?.let { realtimeSyncHelper.initContext(it) }
         authViewModel.appContext = appContext
         homeViewModel.appContext = appContext
         bookingViewModel.appContext = appContext
@@ -679,11 +681,12 @@ class MainViewModel @Inject constructor(
         }
     }
     fun setupRealtimeFirestoreListeners() {
+        appContext?.let { realtimeSyncHelper?.initContext(it) }
         realtimeSyncHelper?.clearListeners()
         realtimeSyncHelper?.setupRealtimeFirestoreListeners(appState)
 
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            realtimeSyncHelper?.loadOnDemandInitialData(appState)
+            realtimeSyncHelper?.loadOnDemandInitialData(appState, forceRefresh = false)
         }
     }
 
@@ -791,9 +794,13 @@ class MainViewModel @Inject constructor(
         onSuccess: () -> Unit,
         onError: (Exception) -> Unit
     ) {
+        val now = System.currentTimeMillis()
         db.collection(collection).document(entityId)
-            .update("isDeleted", true)
-            .addOnSuccessListener { onSuccess() }
+            .update(mapOf("isDeleted" to true, "deletedAt" to now, "updatedAt" to now))
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionForCollectionAsync(db, collection)
+                onSuccess()
+            }
             .addOnFailureListener { onError(it) }
     }
 
@@ -805,9 +812,13 @@ class MainViewModel @Inject constructor(
         onSuccess: () -> Unit,
         onError: (Exception) -> Unit
     ) {
-        db.collection("products").document(product.id)
-            .set(product)
-            .addOnSuccessListener { onSuccess() }
+        val stamped = product.copy(updatedAt = System.currentTimeMillis())
+        db.collection("products").document(stamped.id)
+            .set(stamped)
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "products")
+                onSuccess()
+            }
             .addOnFailureListener { onError(it) }
     }
 

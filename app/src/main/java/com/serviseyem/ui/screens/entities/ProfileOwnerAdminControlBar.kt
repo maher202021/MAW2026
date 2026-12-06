@@ -642,6 +642,7 @@ fun ProfileOwnerAdminControlBar(
                                 if (offerObj != null) {
                                     coroutineScope.launch {
                                         val repo = com.serviseyem.data.repositories.OffersRepository(
+                                            context.applicationContext,
                                             com.google.firebase.firestore.FirebaseFirestore.getInstance(),
                                             com.serviseyem.data.LocalAppCacheManager(context)
                                         )

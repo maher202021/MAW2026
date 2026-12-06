@@ -45,7 +45,8 @@ data class PropertyEntity(
     val isNotificationsDisabled: Boolean = false,
     val productAttachmentsJson: String = "",
     override val isBlocked: Boolean = false,
-    override val blockReason: String = ""
+    override val blockReason: String = "",
+    val updatedAt: Long = System.currentTimeMillis()
 ) : com.serviseyem.data.models.SupervisedEntity {
     @get:com.google.firebase.firestore.Exclude
     val password: String get() = passwordHash

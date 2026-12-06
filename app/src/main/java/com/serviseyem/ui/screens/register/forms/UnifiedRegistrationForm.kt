@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -245,8 +246,8 @@ fun UnifiedRegistrationForm(
 
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f)),
+        colors = CardDefaults.cardColors(containerColor = themeColors.surface),
+        border = BorderStroke(1.dp, themeColors.border),
         modifier = modifier.fillMaxWidth().padding(vertical = 4.dp)
     ) {
         Column(
@@ -278,10 +279,10 @@ fun UnifiedRegistrationForm(
             Text(
                 text = "الحقول بعلامة (*) إجبارية فقط، وبقية الحقول اختيارية وتُراجع جميع الطلبات لدى الإدارة عبر رقم الهاتف.",
                 fontSize = 11.sp,
-                color = Color.LightGray
+                color = themeColors.textSecondary
             )
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.1f), thickness = 1.dp)
+            HorizontalDivider(color = themeColors.border, thickness = 1.dp)
 
             val activeError = errorMessage ?: externalError
             if (!activeError.isNullOrBlank()) {
@@ -315,7 +316,7 @@ fun UnifiedRegistrationForm(
 
                 Card(
                     shape = RoundedCornerShape(10.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                    colors = CardDefaults.cardColors(containerColor = themeColors.background),
                     border = BorderStroke(1.dp, themeColors.accent.copy(alpha = 0.3f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -348,11 +349,11 @@ fun UnifiedRegistrationForm(
                                 }
                             }
                             Column {
-                                Text(photoLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text(photoLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                                 Text(
                                     if (imageUri.isNotBlank()) "تم اختيار الصورة بنجاح ✅" else "انقر للاختيار من المعرض",
                                     fontSize = 10.sp,
-                                    color = Color.Gray
+                                    color = themeColors.textSecondary
                                 )
                             }
                         }
@@ -363,7 +364,7 @@ fun UnifiedRegistrationForm(
                                 )
                             },
                             shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent, contentColor = Color.Black),
+                            colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent, contentColor = themeColors.onPrimary),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                         ) {
@@ -581,7 +582,7 @@ fun UnifiedRegistrationForm(
             if (normalizedRole != "CLIENT" && normalizedRole != "JOB_SEEKER") {
                 Card(
                     shape = RoundedCornerShape(10.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                    colors = CardDefaults.cardColors(containerColor = themeColors.background),
                     border = BorderStroke(
                         1.dp,
                         if (gpsCoords.isNotBlank()) Color(0xFF10B981).copy(alpha = 0.6f)
@@ -595,7 +596,7 @@ fun UnifiedRegistrationForm(
                             else "📍 الموقع الجغرافي على الخريطة (موصى به لسرعة الاعتماد)",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (gpsCoords.isNotBlank()) Color(0xFF34D399) else Color.White
+                            color = if (gpsCoords.isNotBlank()) Color(0xFF10B981) else themeColors.textPrimary
                         )
                         gpsStatusMessage?.let { msg ->
                             Text(
@@ -648,7 +649,7 @@ fun UnifiedRegistrationForm(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("خدمة التوصيل للمنازل (اختياري)", fontSize = 12.sp, color = Color.White)
+                    Text("خدمة التوصيل للمنازل (اختياري)", fontSize = 12.sp, color = themeColors.textPrimary)
                     Switch(
                         checked = extraOption1,
                         onCheckedChange = { extraOption1 = it },
@@ -663,7 +664,7 @@ fun UnifiedRegistrationForm(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("خدمة الطوارئ 24 ساعة (اختياري)", fontSize = 12.sp, color = Color.White)
+                    Text("خدمة الطوارئ 24 ساعة (اختياري)", fontSize = 12.sp, color = themeColors.textPrimary)
                     Switch(
                         checked = extraOption1,
                         onCheckedChange = { extraOption1 = it },
@@ -698,7 +699,7 @@ fun UnifiedRegistrationForm(
             if (normalizedRole in listOf("PROVIDER", "TECHNICIAN")) {
                 Card(
                     shape = RoundedCornerShape(10.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                    colors = CardDefaults.cardColors(containerColor = themeColors.background),
                     border = BorderStroke(1.dp, themeColors.accent.copy(alpha = 0.3f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -708,8 +709,8 @@ fun UnifiedRegistrationForm(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("صورة البطاقة الشخصية / رخصة المهنة (اختياري)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text(if (idCardUri.isNotBlank()) "تم إرفاق المستند بنجاح ✅" else "لزيادة موثوقية حسابك وتسريع الاعتماد", fontSize = 10.sp, color = Color.Gray)
+                            Text("صورة البطاقة الشخصية / رخصة المهنة (اختياري)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
+                            Text(if (idCardUri.isNotBlank()) "تم إرفاق المستند بنجاح ✅" else "لزيادة موثوقية حسابك وتسريع الاعتماد", fontSize = 10.sp, color = themeColors.textSecondary)
                         }
                         Button(
                             onClick = {
@@ -718,7 +719,7 @@ fun UnifiedRegistrationForm(
                                 )
                             },
                             shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent, contentColor = Color.Black),
+                            colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent, contentColor = themeColors.onPrimary),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                         ) {
@@ -730,7 +731,7 @@ fun UnifiedRegistrationForm(
 
             // 1️⃣3️⃣.5️⃣ حقول ديناميكية مضافة من لوحة تحكم الإدارة
             if (dynamicFields.isNotEmpty()) {
-                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                HorizontalDivider(color = themeColors.border)
                 Text("📋 حقول إضافية مخصصة للقسم:", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
                 dynamicFields.forEach { fld ->
                     val valText = dynamicFieldValues[fld.id] ?: ""
@@ -763,19 +764,22 @@ fun UnifiedRegistrationForm(
             if (!sectionTermsText.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF0F172A),
+                    color = themeColors.background,
                     border = BorderStroke(1.dp, themeColors.accent.copy(alpha = 0.28f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("📜 شروط وضوابط التسجيل لهذا القسم:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
-                        Text(sectionTermsText, fontSize = 10.5.sp, color = Color.LightGray, lineHeight = 16.sp)
+                        Text(sectionTermsText, fontSize = 10.5.sp, color = themeColors.textSecondary, lineHeight = 16.sp)
                     }
                 }
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clickable { agreedToTerms = !agreedToTerms },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Checkbox(
@@ -787,7 +791,7 @@ fun UnifiedRegistrationForm(
                 Text(
                     text = "أوافق على الشروط والأحكام وسياسة الخصوصية بالمنصة",
                     fontSize = 11.sp,
-                    color = Color.LightGray
+                    color = themeColors.textPrimary
                 )
             }
 
@@ -821,6 +825,10 @@ fun UnifiedRegistrationForm(
                     }
                     if (city.trim().isBlank()) {
                         errorMessage = "يرجى اختيار المدينة / المحافظة"
+                        return@Button
+                    }
+                    if (!agreedToTerms) {
+                        errorMessage = "يرجى الموافقة على الشروط والأحكام أولاً"
                         return@Button
                     }
                     val missingCustom = dynamicFields.firstOrNull { it.isRequired && dynamicFieldValues[it.id].isNullOrBlank() }
@@ -875,11 +883,11 @@ fun UnifiedRegistrationForm(
                 },
                 enabled = isFormValid && !isSubmitting,
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent, contentColor = themeColors.onPrimary),
                 modifier = Modifier.fillMaxWidth().height(48.dp).testTag("reg_submit_button")
             ) {
                 if (isSubmitting) {
-                    CircularProgressIndicator(color = Color.Black, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(color = themeColors.onPrimary, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                 } else {
                     Text("إرسال طلب التسجيل للأدمن 🚀", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }

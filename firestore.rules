@@ -606,6 +606,11 @@ service cloud.firestore {
       allow read, write: if isOwnerOrAdmin();
     }
 
+    match /meta/{d} {
+      allow read: if true;
+      allow write: if isStaff() || isSignedIn();
+    }
+
     // 10. الحظر والرفض الافتراضي العام لجميع المجموعات الأخرى (Deny by default)
     match /{document=**} {
       allow read, write: if false;

@@ -57,20 +57,20 @@ fun AboutAppDialogView(
                 ) {
                     Text(
                         text = "معلومات عن التطبيق",
-                        color = Color.White,
+                        color = themeColors.onPrimary,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
                     IconButton(
                         onClick = onDismiss,
                         modifier = Modifier
-                            .background(Color.White.copy(alpha = 0.2f), CircleShape)
-                            .size(44.dp)
+                            .background(themeColors.onPrimary.copy(alpha = 0.2f), CircleShape)
+                            .size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "إغلاق",
-                            tint = Color.White,
+                            tint = themeColors.onPrimary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -155,6 +155,7 @@ fun AboutAppScreenContent(
     aboutViewModel: AboutViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
     val uiState by aboutViewModel.uiState.collectAsState()
+    androidx.activity.compose.BackHandler(enabled = true) { viewModel.goBack() }
 
     Column(
         modifier = Modifier
@@ -173,20 +174,20 @@ fun AboutAppScreenContent(
         ) {
             Text(
                 text = "معلومات عن التطبيق",
-                color = Color.White,
+                color = themeColors.onPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
             IconButton(
                 onClick = { viewModel.goBack() },
                 modifier = Modifier
-                    .background(Color.White.copy(alpha = 0.2f), CircleShape)
-                    .size(44.dp)
+                    .background(themeColors.onPrimary.copy(alpha = 0.2f), CircleShape)
+                    .size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = "إغلاق",
-                    tint = Color.White,
+                    tint = themeColors.onPrimary,
                     modifier = Modifier.size(20.dp)
                 )
             }

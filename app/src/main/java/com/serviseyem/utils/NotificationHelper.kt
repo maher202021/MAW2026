@@ -119,7 +119,18 @@ object NotificationHelper {
                 .setDefaults(androidx.core.app.NotificationCompat.DEFAULT_ALL)
                 .setColor(Color.parseColor("#00E5FF"))
 
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.POST_NOTIFICATIONS
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                return
+            }
+
             manager.notify(notificationId, builder.build())
+        } catch (se: SecurityException) {
+            android.util.Log.w("NotificationHelper", "Notification permission missing: ${se.message}")
         } catch (e: Exception) {
             android.util.Log.w("NotificationHelper", "Notification display error: ${e.message}", e)
         }

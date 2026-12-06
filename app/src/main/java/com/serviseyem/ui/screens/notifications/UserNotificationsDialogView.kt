@@ -4,6 +4,7 @@ package com.serviseyem.ui.screens.notifications
 import com.serviseyem.ui.*
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -463,6 +464,7 @@ fun UserNotificationsScreen(
     themeColors: VisualThemePalette,
     onBack: () -> Unit
 ) {
+    BackHandler { onBack() }
     Surface(
         color = themeColors.background,
         modifier = Modifier.fillMaxSize()

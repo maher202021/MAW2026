@@ -1,6 +1,7 @@
 package com.serviseyem.ui.screens.bookings
 
 import android.app.DatePickerDialog
+import androidx.activity.compose.BackHandler
 import com.serviseyem.ui.*
 import android.app.TimePickerDialog
 import android.widget.Toast
@@ -131,6 +132,8 @@ fun BookingFormScreen(
         false
     )
 
+    BackHandler { onBack() }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -241,12 +244,17 @@ fun BookingFormScreen(
                         readOnly = true,
                         label = { Text("المدينة *") },
                         trailingIcon = {
-                            IconButton(onClick = { showCityDropdown = true }) {
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                            IconButton(onClick = { showCityDropdown = true }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = "اختر المدينة")
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().clickable { showCityDropdown = true },
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clickable { showCityDropdown = true }
                     )
 
                     DropdownMenu(
@@ -285,12 +293,17 @@ fun BookingFormScreen(
                         readOnly = true,
                         label = { Text("القسم الرئيسي *") },
                         trailingIcon = {
-                            IconButton(onClick = { showDeptDropdown = true }) {
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                            IconButton(onClick = { showDeptDropdown = true }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = "اختر القسم")
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().clickable { showDeptDropdown = true },
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clickable { showDeptDropdown = true }
                     )
 
                     DropdownMenu(
@@ -315,11 +328,11 @@ fun BookingFormScreen(
                         onValueChange = { category = it },
                         label = { Text("نوع الخدمة الفرعية *") },
                         trailingIcon = {
-                            IconButton(onClick = { showCategoryDropdown = true }) {
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                            IconButton(onClick = { showCategoryDropdown = true }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = "اختر الخدمة")
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().clickable { showCategoryDropdown = true },
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp)
                     )
 
@@ -460,9 +473,10 @@ fun BookingFormScreen(
                         errorMessage = "الاسم الثلاثي بالكامل مطلوب"
                         return@Button
                     }
-                    val cleanPhone = clientPhone.trim()
-                    if (cleanPhone.length < 9) {
-                        errorMessage = "يرجى إدخال رقم هاتف يمني صحيح من 9 أرقام"
+                    val cleanPhone = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(clientPhone.trim())
+                    val isValidYemeniPhone = Regex("^(77|73|71|70|78)\\d{7}$").matches(cleanPhone)
+                    if (!isValidYemeniPhone) {
+                        errorMessage = "يرجى إدخال رقم هاتف يمني صحيح من 9 أرقام يبدأ بـ (77 أو 73 أو 71 أو 70 أو 78)"
                         return@Button
                     }
                     if (fullAddress.trim().isEmpty()) {

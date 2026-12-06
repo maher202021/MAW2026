@@ -27,16 +27,17 @@ data class AiResponse(
 
 @Keep
 data class TroubleshootingGuide(
-    val id: String,
-    val category: String,
-    val keywords: List<String>,
-    val title: String,
-    val diySteps: List<String>,
+    val id: String = "",
+    val category: String = "",
+    val keywords: List<String> = emptyList(),
+    val title: String = "",
+    val diySteps: List<String> = emptyList(),
     val preventiveTips: String = "",
-    val referralAction: String,
-    val suggestedCategory: String,
-    val chipLabel: String,
-    val estimatedCost: String = ""
+    val referralAction: String = "REQUEST_TECHNICIAN",
+    val suggestedCategory: String = "",
+    val chipLabel: String = "طلب فني متخصص",
+    val estimatedCost: String = "",
+    val updatedAt: Long = System.currentTimeMillis()
 )
 
 /**
@@ -54,16 +55,30 @@ class AiAssistantEngine(private val context: Context) {
         loadBuiltInYemeniGuides()
     }
 
-    suspend fun refreshGuidesFromFirestore() {
+    suspend fun refreshGuidesFromFirestore(forceRefresh: Boolean = false) {
         try {
-            val snapshot = FirebaseFirestore.getInstance().collection("ai_guides").get().await()
-            val newGuides = snapshot.documents.mapNotNull { doc ->
-                doc.toObject(TroubleshootingGuide::class.java)
-            }
-            if (newGuides.isNotEmpty()) {
+            val remoteGuides = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
+                db = FirebaseFirestore.getInstance(),
+                context = context,
+                collection = "ai_guides",
+                versionKey = "ai_guides",
+                clazz = TroubleshootingGuide::class.java,
+                idSelector = { it.id },
+                docParser = { doc -> doc.toObject(TroubleshootingGuide::class.java)?.copy(id = doc.id) },
+                force = forceRefresh,
+                supportsHardDelete = true,
+                limit = com.serviseyem.sync.FirestoreDeltaSyncManager.DEFAULT_DELTA_LIMIT
+            )
+            if (remoteGuides.isNotEmpty()) {
                 synchronized(guidesList) {
+                    val existingById = guidesList.associateBy { it.id }.toMutableMap()
+                    remoteGuides.forEach { remote ->
+                        if (remote.id.isNotBlank()) {
+                            existingById[remote.id] = remote
+                        }
+                    }
                     guidesList.clear()
-                    guidesList.addAll(newGuides)
+                    guidesList.addAll(existingById.values)
                 }
                 synchronized(queryCache) {
                     queryCache.clear()
@@ -302,7 +317,7 @@ class AiAssistantEngine(private val context: Context) {
                 chipLabel = "📋 فتح سجل حجوزاتي الآن",
                 referralAction = "CHECK_BOOKINGS",
                 deepLinkRoute = "bookings_screen",
-                isOfflineMode = true
+                isOfflineMode = !isOnlineAvailable
             )
             queryCache[queryLower] = resp
             onResult(resp)
@@ -340,7 +355,7 @@ class AiAssistantEngine(private val context: Context) {
                 suggestedCategory = bestGuideMatch.suggestedCategory,
                 referralAction = bestGuideMatch.referralAction,
                 deepLinkRoute = "urgent_request/${bestGuideMatch.suggestedCategory}",
-                isOfflineMode = true,
+                isOfflineMode = !isOnlineAvailable,
                 estimatedCost = bestGuideMatch.estimatedCost
             )
             queryCache[queryLower] = resp
@@ -357,7 +372,7 @@ class AiAssistantEngine(private val context: Context) {
                     chipLabel = "🛠️ إنشاء طلب صيانة مباشر",
                     referralAction = "CREATE_SERVICE_ORDER",
                     deepLinkRoute = "urgent_request_create",
-                    isOfflineMode = true
+                    isOfflineMode = !isOnlineAvailable
                 )
                 queryCache[queryLower] = resp
                 onResult(resp)
@@ -372,7 +387,7 @@ class AiAssistantEngine(private val context: Context) {
             chipLabel = "🛠️ إنشاء طلب لهذه المشكلة الآن",
             referralAction = "CREATE_SERVICE_ORDER",
             deepLinkRoute = "urgent_request_create",
-            isOfflineMode = true
+            isOfflineMode = !isOnlineAvailable
         )
         queryCache[queryLower] = defaultResp
         onResult(defaultResp)

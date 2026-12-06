@@ -111,9 +111,12 @@ fun StoreCreateEditDialog(
     var selectedCatId by remember { mutableStateOf(store?.categoryId ?: availableCategories.firstOrNull()?.id ?: "") }
     var workingHours by remember { mutableStateOf(store?.workingHours ?: "9:00 AM - 10:00 PM") }
     
-    // Passwords
-    var password by remember { mutableStateOf(store?.password ?: "") }
-    var confirmPassword by remember { mutableStateOf(store?.password ?: "") }
+    val staffRoles = remember { setOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR") }
+    val isStaffAdmin = remember(adminRole) { adminRole.trim().uppercase() in staffRoles }
+
+    // Passwords (never pre-fill stored hash; retain existing hash on edit if left blank)
+    var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
 
     // Admin limit
     var customMaxPhotosInput by remember { mutableStateOf(if (store != null) store.maxImages.toString() else "5") }
@@ -123,7 +126,7 @@ fun StoreCreateEditDialog(
     var coverImageBase64 by remember { mutableStateOf(store?.coverImage ?: "") }
 
     val logoImagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
             try {
@@ -138,7 +141,7 @@ fun StoreCreateEditDialog(
     }
 
     val coverImagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
             try {
@@ -152,11 +155,11 @@ fun StoreCreateEditDialog(
         }
     }
 
-    // PDF files
+    // PDF files (OpenDocument for PDF documents)
     var pdfUriText by remember { mutableStateOf(store?.pdfFileUri ?: "") }
     var pdfBase64Text by remember { mutableStateOf(store?.pdfFileBase64 ?: "") }
     val pdfPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
             pdfUriText = uri.toString()
@@ -167,7 +170,7 @@ fun StoreCreateEditDialog(
                     pdfBase64Text = base64
                 }
             } catch (e: Exception) {
-                android.util.Log.w("StoreCreateEditDialog", "Store image error: ${e.message}", e)
+                android.util.Log.w("StoreCreateEditDialog", "Store PDF error: ${e.message}", e)
             }
         }
     }
@@ -179,7 +182,7 @@ fun StoreCreateEditDialog(
     val isUnlimited = currentMaxPhotos >= 999
 
     val storePhotosUriPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetMultipleContents()
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
         val converted = uris.mapNotNull { uri ->
             val base64 = com.serviseyem.utils.compressAndResizeImageUri(context, uri, 800, 70)
@@ -247,8 +250,8 @@ fun StoreCreateEditDialog(
                     modifier = Modifier.fillMaxWidth().testTag("store_name_field"),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
+                        focusedTextColor = themeColors.textPrimary,
+                        unfocusedTextColor = themeColors.textPrimary
                     )
                 )
 
@@ -258,8 +261,8 @@ fun StoreCreateEditDialog(
                     label = { Text("وصف السلع والخدمات المعروضة بالتفصيل", fontSize = 11.sp) },
                     modifier = Modifier.fillMaxWidth().height(100.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
+                        focusedTextColor = themeColors.textPrimary,
+                        unfocusedTextColor = themeColors.textPrimary
                     )
                 )
 
@@ -271,8 +274,8 @@ fun StoreCreateEditDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
+                        focusedTextColor = themeColors.textPrimary,
+                        unfocusedTextColor = themeColors.textPrimary
                     )
                 )
 
@@ -283,8 +286,8 @@ fun StoreCreateEditDialog(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
+                        focusedTextColor = themeColors.textPrimary,
+                        unfocusedTextColor = themeColors.textPrimary
                     )
                 )
 
@@ -295,33 +298,39 @@ fun StoreCreateEditDialog(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
+                        focusedTextColor = themeColors.textPrimary,
+                        unfocusedTextColor = themeColors.textPrimary
                     )
                 )
 
                 // Passwords with confirmation
-                Text("🔑 كلمة المرور لحساب المالك والمشرف:", fontSize = 11.sp, color = themeColors.textSecondary)
+                Text(
+                    text = if (store == null) "🔑 كلمة المرور لحساب المالك والمشرف:" else "🔑 كلمة المرور (اتركها فارغة للإبقاء على الحالية):",
+                    fontSize = 11.sp,
+                    color = themeColors.textSecondary
+                )
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("كلمة المرور الخاصة بك", fontSize = 11.sp) },
+                    label = { Text(if (store == null) "كلمة المرور الخاصة بك" else "كلمة مرور جديدة (اختياري)", fontSize = 11.sp) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
+                        focusedTextColor = themeColors.textPrimary,
+                        unfocusedTextColor = themeColors.textPrimary
                     )
                 )
                 OutlinedTextField(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it },
-                    label = { Text("تأكيد كلمة المرور الخاصة بك", fontSize = 11.sp) },
+                    label = { Text("تأكيد كلمة المرور", fontSize = 11.sp) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
+                        focusedTextColor = themeColors.textPrimary,
+                        unfocusedTextColor = themeColors.textPrimary
                     )
                 )
 
@@ -349,9 +358,9 @@ fun StoreCreateEditDialog(
                     Button(
                         onClick = { expanded = true },
                         colors = ButtonDefaults.buttonColors(containerColor = themeColors.surface),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
-                        Text(currentCityName, color = Color.White)
+                        Text(currentCityName, color = themeColors.textPrimary)
                     }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         cities.forEach { city ->
@@ -370,9 +379,9 @@ fun StoreCreateEditDialog(
                     Button(
                         onClick = { expanded = true },
                         colors = ButtonDefaults.buttonColors(containerColor = themeColors.surface),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
-                        Text(currentCatName, color = Color.White)
+                        Text(currentCatName, color = themeColors.textPrimary)
                     }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         availableCategories.forEach { cat ->
@@ -411,7 +420,7 @@ fun StoreCreateEditDialog(
                                     }
                                     IconButton(
                                         onClick = { storePhotosList = storePhotosList.filterIndexed { idx, _ -> idx != index } },
-                                        modifier = Modifier.align(Alignment.TopEnd).size(40.dp)
+                                        modifier = Modifier.align(Alignment.TopEnd).size(48.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier.size(22.dp).background(Color.Black.copy(alpha = 0.7f), CircleShape),
@@ -426,16 +435,20 @@ fun StoreCreateEditDialog(
                     }
                     if (isUnlimited || storePhotosList.size < currentMaxPhotos) {
                         Button(
-                            onClick = { storePhotosUriPicker.launch("image/*") },
+                            onClick = {
+                                storePhotosUriPicker.launch(
+                                    androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
                             colors = ButtonDefaults.buttonColors(containerColor = themeColors.surface),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
-                            Text("📷 إضافة صور إضافية للمعرض", fontSize = 10.sp, color = Color.White)
+                            Text("📷 إضافة صور إضافية للمعرض", fontSize = 10.sp, color = themeColors.textPrimary)
                         }
                     }
                 }
 
-                if (adminRole != "GUEST") {
+                if (isStaffAdmin) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Text("⚙️ لوحة تحكم الإدارة (خاص بالأدمن):", fontSize = 11.sp, color = themeColors.accent, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
@@ -446,8 +459,8 @@ fun StoreCreateEditDialog(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
+                            focusedTextColor = themeColors.textPrimary,
+                            unfocusedTextColor = themeColors.textPrimary
                         )
                     )
                 }
@@ -459,28 +472,36 @@ fun StoreCreateEditDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = { logoImagePickerLauncher.launch("image/*") },
+                        onClick = {
+                            logoImagePickerLauncher.launch(
+                                androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
                         colors = ButtonDefaults.buttonColors(containerColor = themeColors.surface),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp)
                     ) {
                         Text(
                             text = if (logoImageBase64.isEmpty()) "📷 رفع الشعار" else "✅ تم تغيير الشعار",
                             fontSize = 10.sp,
-                            color = Color.White
+                            color = themeColors.textPrimary
                         )
                     }
 
                     Button(
-                        onClick = { coverImagePickerLauncher.launch("image/*") },
+                        onClick = {
+                            coverImagePickerLauncher.launch(
+                                androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
                         colors = ButtonDefaults.buttonColors(containerColor = themeColors.surface),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp)
                     ) {
                         Text(
                             text = if (coverImageBase64.isEmpty()) "🖼️ رفع صورة الغلاف" else "✅ تم تغيير الغلاف",
                             fontSize = 10.sp,
-                            color = Color.White
+                            color = themeColors.textPrimary
                         )
                     }
                 }
@@ -488,14 +509,14 @@ fun StoreCreateEditDialog(
                 // PDF Upload Section
                 Text("📄 ملفات PDF المرفقة (قوائم الأسعار، عروض السلع والمطعم):", fontSize = 11.sp, color = themeColors.textSecondary)
                 Button(
-                    onClick = { pdfPickerLauncher.launch("application/pdf") },
+                    onClick = { pdfPickerLauncher.launch(arrayOf("application/pdf")) },
                     colors = ButtonDefaults.buttonColors(containerColor = themeColors.surface),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
                     Text(
                         text = if (pdfUriText.isEmpty()) "📄 إرفاق ملف PDF للسلع والخدمات من الهاتف" else "✅ تم إرفاق ملف الـ PDF بنجاح",
                         fontSize = 11.sp,
-                        color = Color.White
+                        color = themeColors.textPrimary
                     )
                 }
 
@@ -523,50 +544,61 @@ fun StoreCreateEditDialog(
                             android.widget.Toast.makeText(context, "❌ رقم الهاتف المدخل غير صحيح! يجب أن يبدأ بـ (77، 73، 71، 70، 78) ويتكون من 9 أرقام.", android.widget.Toast.LENGTH_LONG).show()
                             return@Button
                         }
-                        if (adminRole == "GUEST" && neighborhood.trim().isEmpty()) {
+                        if (!isStaffAdmin && neighborhood.trim().isEmpty()) {
                             android.widget.Toast.makeText(context, "❌ يرجى تحديد الحي أو الحارة السكنية لتسهيل الوصول!", android.widget.Toast.LENGTH_LONG).show()
                             return@Button
                         }
-                        if (password.trim().isEmpty()) {
+                        val trimmedPass = password.trim()
+                        if (store == null && trimmedPass.isEmpty()) {
                             android.widget.Toast.makeText(context, "❌ يرجى تعيين كلمة مرور لحماية متجرك وإمكانية تعديله مستقبلاً!", android.widget.Toast.LENGTH_LONG).show()
                             return@Button
                         }
-                        if (password != confirmPassword) {
+                        if (trimmedPass.isNotEmpty() && trimmedPass != confirmPassword.trim()) {
                             android.widget.Toast.makeText(context, "❌ كلمتا المرور غير متطابقتين!", android.widget.Toast.LENGTH_LONG).show()
                             return@Button
                         }
-                        if (true) {
-                            val newStore = StoreEntity(
-                                id = store?.id ?: "",
-                                sectionId = store?.sectionId ?: sectionId,
-                                name = name,
-                                description = description,
-                                ownerId = currentUserId,
-                                ownerName = currentUserName.ifEmpty { "تاجر يمني" },
-                                phone = phone,
-                                categoryId = selectedCatId,
-                                cityId = selectedCityId,
-                                localNeighborhood = neighborhood.ifEmpty { "إدارة التطبيق" },
-                                workingHours = workingHours,
-                                logoImage = logoImageBase64,
-                                coverImage = coverImageBase64,
-                                isActive = if (adminRole != "GUEST") true else (store?.isActive ?: false), // Auto-approve if added by admin
-                                isApproved = if (adminRole != "GUEST") true else (store?.isApproved ?: false),
-                                passwordHash = password,
-                                maxImages = customMaxPhotosInput.toIntOrNull() ?: (store?.maxImages ?: 5),
-                                pdfFileUri = pdfUriText,
-                                pdfFileBase64 = pdfBase64Text,
-                                pdfStatus = if (pdfBase64Text.isNotEmpty()) (store?.pdfStatus ?: "PENDING") else "",
-                                images = storePhotosList
-                            )
-                            viewModel.saveStore(newStore)
-                            onDismiss()
+                        val resolvedPasswordHash = if (trimmedPass.isNotEmpty()) {
+                            com.serviseyem.utils.PasswordHasher.hash(trimmedPass)
+                        } else {
+                            store?.passwordHash ?: ""
                         }
+                        val now = System.currentTimeMillis()
+                        val newStore = (store ?: StoreEntity()).copy(
+                            id = store?.id ?: "",
+                            sectionId = store?.sectionId ?: sectionId,
+                            name = name.trim(),
+                            description = description.trim(),
+                            ownerId = store?.ownerId?.takeIf { it.isNotBlank() } ?: currentUserId,
+                            ownerName = store?.ownerName?.takeIf { it.isNotBlank() } ?: currentUserName.ifEmpty { "تاجر يمني" },
+                            phone = cleanPhone,
+                            categoryId = selectedCatId,
+                            cityId = selectedCityId,
+                            localNeighborhood = neighborhood.trim().ifEmpty { "إدارة التطبيق" },
+                            workingHours = workingHours.trim(),
+                            logoImage = logoImageBase64,
+                            coverImage = coverImageBase64,
+                            isActive = if (isStaffAdmin) true else (store?.isActive ?: false),
+                            isApproved = if (isStaffAdmin) true else (store?.isApproved ?: false),
+                            passwordHash = resolvedPasswordHash,
+                            maxImages = customMaxPhotosInput.toIntOrNull() ?: (store?.maxImages ?: 5),
+                            pdfFileUri = pdfUriText,
+                            pdfFileBase64 = pdfBase64Text,
+                            pdfStatus = if (pdfBase64Text.isNotEmpty()) (store?.pdfStatus ?: "PENDING") else "",
+                            images = storePhotosList,
+                            updatedAt = now
+                        )
+                        viewModel.saveStore(newStore)
+                        onDismiss()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
-                    Text("إرسال الطلب للمراجعة والتحقق", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = if (store == null) "إرسال الطلب للمراجعة والتحقق" else "حفظ التعديلات ✅",
+                        color = themeColors.onPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

@@ -593,32 +593,46 @@ class AssistantViewModel : ViewModel() {
         if (cached != null) return cached
 
         val qNormalized = normalizeArabic(prompt)
+        val expandedTokens = (qNormalized.split(" ") + translateFromYemeniDialect(qNormalized).split(" "))
+            .map { it.trim() }
+            .filter { it.length >= 2 }
+            .distinct()
+
         val matched = providersList.filter { p ->
             val catName = categoriesList.find { it.id == p.categoryId }?.name ?: ""
-            val pNameNorm = normalizeArabic(p.name)
-            val pProfNorm = normalizeArabic(p.profession)
-            val pSpecNorm = normalizeArabic(p.specialization)
-            val pAreaNorm = normalizeArabic(p.area)
-            val catNameNorm = normalizeArabic(catName)
+            val haystack = normalizeArabic("${p.name} ${p.profession} ${p.specialization} ${p.area} ${p.localNeighborhood} $catName")
+            expandedTokens.any { haystack.contains(it) }
+        }.sortedByDescending { it.rating }.take(5)
 
-            pNameNorm.contains(qNormalized) ||
-            pProfNorm.contains(qNormalized) ||
-            pSpecNorm.contains(qNormalized) ||
-            pAreaNorm.contains(qNormalized) ||
-            catNameNorm.contains(qNormalized)
-        }.take(5)
+        val matchedStores = mainViewModel.stores.value.filter { s ->
+            val haystack = normalizeArabic("${s.name} ${s.description} ${s.localNeighborhood} ${s.sectionId} ${s.categoryId}")
+            expandedTokens.any { haystack.contains(it) }
+        }.sortedByDescending { it.rating }.take(3)
+
+        val matchedProperties = mainViewModel.properties.value.filter { pr ->
+            val haystack = normalizeArabic("${pr.title} ${pr.description} ${pr.localNeighborhood} ${pr.propertyType}")
+            expandedTokens.any { haystack.contains(it) }
+        }.sortedByDescending { it.rating }.take(2)
+
+        val allMatchedEntities: List<Any> = (matched + matchedStores + matchedProperties).take(5)
 
         try {
             val apiKey = BuildConfig.GEMINI_API_KEY
             if (apiKey.isNotEmpty()) {
                 val mediaType = "application/json; charset=utf-8".toMediaType()
-                val ragList = if (matched.isNotEmpty()) matched else providersList.filter { it.isVip }.take(8)
+                val ragList = if (matched.isNotEmpty()) matched else providersList.filter { it.isVip }.take(6)
 
                 val dbContextText = StringBuilder()
                 dbContextText.append("البيانات المسترجعة من قاعدة بيانات المنصة في اليمن (RAG Data):\n")
                 ragList.forEach { p ->
                     val catName = categoriesList.find { it.id == p.categoryId }?.name ?: "خدمة عامة"
                     dbContextText.append("- الفني: ${p.name} | الهاتف: ${p.phone} | المنطقة: ${p.area} | الحي: ${p.localNeighborhood} | التخصص: ${p.specialization.ifEmpty { p.profession }} | القسم: $catName | التقييم: ${p.rating}/5.0 | الحالة: ${if (p.isAvailable) "متاح" else "مشغول"}\n")
+                }
+                matchedStores.forEach { s ->
+                    dbContextText.append("- المتجر/المركز: ${s.name} | الهاتف: ${s.phone} | الحي: ${s.localNeighborhood} | التقييم: ${s.rating}/5.0\n")
+                }
+                matchedProperties.forEach { pr ->
+                    dbContextText.append("- العقار: ${pr.title} | السعر: ${pr.price.toLong()} ${pr.currency} | الحي: ${pr.localNeighborhood}\n")
                 }
                 dbContextText.append("\nمعلومات الدعم الفني:\n")
                 dbContextText.append("- هاتف الدعم: ${settings.supportPhone}\n")
@@ -665,7 +679,7 @@ class AssistantViewModel : ViewModel() {
                         val part = parts?.optJSONObject(0)
                         val textVal = part?.optString("text")
                         if (!textVal.isNullOrBlank()) {
-                            val response = AssistantMessage(text = textVal, isUser = false, matchedEntities = matched)
+                            val response = AssistantMessage(text = textVal, isUser = false, matchedEntities = allMatchedEntities)
                             cacheResponse(prompt, response)
                             return response
                         }

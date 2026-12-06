@@ -54,7 +54,7 @@ fun StoresScreen(
     val currentUserId by viewModel.currentUserId.collectAsState()
     val adminRole by viewModel.adminRole.collectAsState()
     val isAdminUser = adminRole == "ADMIN" || adminRole == "SUPER_ADMIN" || adminRole == "MAIN_ADMIN" || adminRole == "OWNER"
-    val isLoggedIn = currentUserId.isNotBlank() && currentUserId != "guest"
+    val isLoggedIn = !com.serviseyem.ui.isGuestSessionId(currentUserId)
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("الكل") }
@@ -64,7 +64,8 @@ fun StoresScreen(
 
     val categories = listOf("الكل", "سوبرماركت", "ملابس وأزياء", "إلكترونيات", "أجهزة منزلية", "أدوات مطبخ", "أحذية وحقائب", "عطور وتجميل")
 
-    val isLoading = remember(stores) { stores.isEmpty() }
+    val isProvidersLoading by viewModel.isProvidersLoading.collectAsState()
+    val isLoading = isProvidersLoading && stores.isEmpty()
 
     val filteredStores = remember(stores, searchQuery, selectedCategory, selectedCityId, selectedMinRating, currentUserId, adminRole) {
         stores.filter { store ->
@@ -135,9 +136,9 @@ fun StoresScreen(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
-                Text("➕ تسجيل وإضافة متجر تجاري جديد", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center)
+                Text("➕ تسجيل وإضافة متجر تجاري جديد", color = themeColors.onPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center)
             }
         },
         itemContent = { store ->
@@ -187,7 +188,7 @@ fun StoreItemCard(
                 colors = when {
                     isVip -> listOf(Color(0xFFFFDF00), Color(0xFFD97706), Color(0xFFFFDF00).copy(alpha = 0.4f))
                     isVerified -> listOf(themeColors.accent, Color(0xFF10B981), themeColors.accent.copy(alpha = 0.3f))
-                    else -> listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))
+                    else -> listOf(themeColors.border, themeColors.border.copy(alpha = 0.4f))
                 }
             )
         ),
@@ -359,7 +360,7 @@ fun StoreItemCard(
                             text = store.name,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = themeColors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -386,13 +387,13 @@ fun StoreItemCard(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color.LightGray, modifier = Modifier.size(11.dp))
+                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = themeColors.textSecondary, modifier = Modifier.size(11.dp))
                         Spacer(modifier = Modifier.width(2.dp))
                         val locText = store.localNeighborhood.ifBlank { "اليمن" }
                         Text(
                             text = locText,
                             fontSize = 9.sp,
-                            color = Color.LightGray,
+                            color = themeColors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -423,11 +424,11 @@ fun StoreItemCard(
                         shadowElevation = 2.dp,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .clickable { onClick() }
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
-                            Text("التفاصيل 📋", fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, color = Color.Black, fontWeight = FontWeight.Bold)
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
+                            Text("التفاصيل 📋", fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, color = themeColors.onPrimary, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -438,11 +439,11 @@ fun StoreItemCard(
                         shadowElevation = 2.dp,
                         modifier = Modifier
                             .weight(1.1f)
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .clickable { onChatClick() }
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
-                            Text("محادثة 💬", color = Color.White, fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
+                            Text("محادثة 💬", color = themeColors.onPrimary, fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -455,13 +456,13 @@ fun StoreItemCard(
                             shadowElevation = 2.dp,
                             modifier = Modifier
                                 .weight(0.9f)
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = 48.dp)
                                 .clickable {
                                     val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${store.phone}"))
                                     context.startActivity(intent)
                                 }
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
                                 Text("اتصال 📞", color = Color.White, fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
                             }
                         }

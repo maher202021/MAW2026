@@ -68,32 +68,35 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Instant Requests (اطلب خدمتك الآن), 1: Store Orders (المشتريات)
 
-    val isAdmin = adminRole.uppercase() in setOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN")
+    val isAdmin = adminRole.trim().uppercase() in setOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR")
+    val isGuestUser = remember(currentUserId) {
+        com.serviseyem.ui.isGuestSessionId(currentUserId)
+    }
 
-    val myInstantRequests = remember(instantRequests, cleanActivePhone, currentUserId, isAdmin) {
+    val myInstantRequests = remember(instantRequests, cleanActivePhone, currentUserId, isAdmin, isGuestUser) {
         if (isAdmin) {
             instantRequests.sortedByDescending { it.createdAt }
-        } else if (cleanActivePhone.isBlank() && (currentUserId.isBlank() || currentUserId == "guest")) {
+        } else if (cleanActivePhone.isBlank() && isGuestUser) {
             emptyList()
         } else {
             instantRequests.filter { req ->
-                val reqPhoneClean = req.userPhone.trim().replace(" ", "").replace("+967", "").replace("00967", "")
+                val reqPhoneClean = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(req.userPhone)
                 (cleanActivePhone.isNotBlank() && reqPhoneClean == cleanActivePhone) ||
-                (currentUserId.isNotBlank() && currentUserId != "guest" && req.userId == currentUserId)
+                (!isGuestUser && req.userId == currentUserId)
             }.sortedByDescending { it.createdAt }
         }
     }
 
-    val myOrders = remember(orders, activePhone, currentUserId, isAdmin) {
+    val myOrders = remember(orders, activePhone, currentUserId, isAdmin, isGuestUser) {
         if (isAdmin) {
             orders.sortedByDescending { it.timestamp }
-        } else if (activePhone.isBlank() && (currentUserId.isBlank() || currentUserId == "guest")) {
+        } else if (activePhone.isBlank() && isGuestUser) {
             emptyList()
         } else {
-            val cleanP = activePhone.filter { it.isDigit() }.takeLast(9)
+            val cleanP = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(activePhone)
             orders.filter { 
-                (cleanP.isNotBlank() && it.customerPhone.filter { ch -> ch.isDigit() }.takeLast(9) == cleanP) ||
-                (currentUserId.isNotBlank() && currentUserId != "guest" && it.storeId == currentUserId)
+                (cleanP.isNotBlank() && com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(it.customerPhone) == cleanP) ||
+                (!isGuestUser && it.storeId == currentUserId)
             }.sortedByDescending { it.timestamp }
         }
     }
@@ -131,12 +134,12 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                         text = "📋 مركز متابعة طلباتي وضمان الخدمة",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = themeColors.textPrimary
                     )
                     Text(
                         text = "تتبع الطلبات الفورية العاجلة ومشتريات المتاجر والمطاعم",
                         fontSize = 10.sp,
-                        color = Color.LightGray
+                        color = themeColors.textSecondary
                     )
                 }
             }
@@ -144,9 +147,10 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
             if (selectedTab == 1 && myOrders.isNotEmpty()) {
                 Button(
                     onClick = { showDeleteAllConfirm = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Red.copy(alpha = 0.8f)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Red.copy(alpha = 0.85f)),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.Delete, contentDescription = "حذف الكل", tint = Color.White, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -170,7 +174,7 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                         "⚡ طلبات الخدمات العاجلة (${myInstantRequests.size})",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (selectedTab == 0) themeColors.accent else Color.LightGray
+                        color = if (selectedTab == 0) themeColors.accent else themeColors.textSecondary
                     )
                 }
             )
@@ -182,7 +186,7 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                         "🛍️ مشتريات المتاجر (${myOrders.size})",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (selectedTab == 1) themeColors.accent else Color.LightGray
+                        color = if (selectedTab == 1) themeColors.accent else themeColors.textSecondary
                     )
                 }
             )
@@ -213,18 +217,18 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                     OutlinedTextField(
                         value = customPhoneInput,
                         onValueChange = { customPhoneInput = it },
-                        placeholder = { Text("أدخل رقم هاتفك لتصفح جميع طلباتك (مثال: 777123456)", color = Color.Gray, fontSize = 11.sp) },
+                        placeholder = { Text("أدخل رقم هاتفك لتصفح جميع طلباتك (مثال: 777123456)", color = themeColors.textSecondary, fontSize = 11.sp) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         leadingIcon = { Icon(Icons.Default.Phone, contentDescription = "الهاتف", tint = themeColors.accent, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = themeColors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
+                            focusedTextColor = themeColors.textPrimary,
+                            unfocusedTextColor = themeColors.textPrimary,
                             focusedBorderColor = themeColors.accent,
-                            unfocusedBorderColor = Color.Gray.copy(alpha = 0.5f),
-                            focusedContainerColor = Color(0xFF1E293B),
-                            unfocusedContainerColor = Color(0xFF1E293B)
+                            unfocusedBorderColor = themeColors.border,
+                            focusedContainerColor = themeColors.background,
+                            unfocusedContainerColor = themeColors.background
                         ),
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp)
@@ -252,19 +256,20 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                             text = if (activePhone.isBlank()) "يرجى كتابة رقم هاتفك أعلى الشاشة لعرض طلباتك" else "لا توجد طلبات خدمات عاجلة مسجلة لهذا الرقم",
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
-                            color = Color.White,
+                            color = themeColors.textPrimary,
                             textAlign = TextAlign.Center
                         )
                         Text(
                             text = "يمكنك إطلاق طلب فوري للحصول على عروض أسعار ومزايدات مباشرة من الفنيين والمزودين خلال دقائق",
                             fontSize = 11.sp,
-                            color = Color.LightGray,
+                            color = themeColors.textSecondary,
                             textAlign = TextAlign.Center
                         )
                         Button(
                             onClick = onRequestQuickService,
-                            colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent, contentColor = Color.Black),
-                            shape = RoundedCornerShape(12.dp)
+                            colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent, contentColor = themeColors.onPrimary),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text("⚡ اطلب خدمتك الآن (المزاد العكسي)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
@@ -339,26 +344,26 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                                     text = req.serviceTitle.ifBlank { "طلب خدمة عاجلة" },
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = themeColors.textPrimary
                                 )
 
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("📍 ${req.userCity} ${if(req.userNeighborhood.isNotBlank()) "(${req.userNeighborhood})" else ""}", fontSize = 11.sp, color = Color.LightGray)
+                                    Text("📍 ${req.userCity} ${if(req.userNeighborhood.isNotBlank()) "(${req.userNeighborhood})" else ""}", fontSize = 11.sp, color = themeColors.textSecondary)
                                     Text("⏱️ ${req.urgencyTime}", fontSize = 11.sp, color = themeColors.accent, fontWeight = FontWeight.Bold)
                                 }
 
                                 if (req.rawPin.isNotBlank()) {
                                     Surface(
-                                        color = Color(0xFF1E293B),
+                                        color = themeColors.background,
                                         shape = RoundedCornerShape(6.dp)
                                     ) {
                                         Text(
                                             text = "🔑 الرمز السري (PIN): ${req.rawPin}",
                                             fontSize = 10.5.sp,
-                                            color = Color(0xFFFDE047),
+                                            color = Color(0xFFD97706),
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
@@ -369,12 +374,12 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                                     Text(
                                         text = req.description,
                                         fontSize = 11.sp,
-                                        color = Color.Gray,
+                                        color = themeColors.textSecondary,
                                         maxLines = 2
                                     )
                                 }
 
-                                HorizontalDivider(color = Color.White.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 2.dp))
+                                HorizontalDivider(color = themeColors.border.copy(alpha = 0.35f), modifier = Modifier.padding(vertical = 2.dp))
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -383,9 +388,9 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                                 ) {
                                     Button(
                                         onClick = { viewModel.navigateToScreen(AppScreens.INSTANT_REQUESTS_VIEW) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent, contentColor = Color.Black),
+                                        colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent, contentColor = themeColors.onPrimary),
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.weight(1f).height(36.dp)
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                     ) {
                                         Text("تصفح العروض والأسعار 📥", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
@@ -401,7 +406,7 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.Red),
                                             border = BorderStroke(1.dp, Color.Red.copy(alpha = 0.5f)),
                                             shape = RoundedCornerShape(8.dp),
-                                            modifier = Modifier.height(36.dp)
+                                            modifier = Modifier.heightIn(min = 48.dp)
                                         ) {
                                             Text("إلغاء ❌", fontSize = 11.sp)
                                         }
@@ -433,19 +438,19 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("🔴 $newCount", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
-                        Text("جديدة", fontSize = 9.sp, color = Color.LightGray)
+                        Text("جديدة", fontSize = 9.sp, color = themeColors.textSecondary)
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("🟡 $inProgressCount", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF59E0B))
-                        Text("قيد التجهيز", fontSize = 9.sp, color = Color.LightGray)
+                        Text("قيد التجهيز", fontSize = 9.sp, color = themeColors.textSecondary)
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("🟢 $completedCount", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
-                        Text("مكتملة", fontSize = 9.sp, color = Color.LightGray)
+                        Text("مكتملة", fontSize = 9.sp, color = themeColors.textSecondary)
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("⚫ $cancelledCount", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
-                        Text("ملغية", fontSize = 9.sp, color = Color.LightGray)
+                        Text("⚫ $cancelledCount", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeColors.textSecondary)
+                        Text("ملغية", fontSize = 9.sp, color = themeColors.textSecondary)
                     }
                 }
             }
@@ -540,18 +545,18 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                                 text = "📦 المنتج: ${order.productName}",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.White
+                                color = themeColors.textPrimary
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "🏪 المتجر: ${order.storeName.ifEmpty { "متجر معتمد" }}",
                                 fontSize = 11.sp,
-                                color = Color.LightGray
+                                color = themeColors.textSecondary
                             )
                             Text(
                                 text = "📝 الملاحظات: ${order.notes.ifBlank { "لا توجد" }}",
                                 fontSize = 11.sp,
-                                color = Color.Gray
+                                color = themeColors.textSecondary
                             )
 
                             Spacer(modifier = Modifier.height(4.dp))
@@ -563,7 +568,7 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                                 Text(
                                     text = "الكمية: ${order.quantity} | السعر: ${order.price} ر.ي",
                                     fontSize = 11.sp,
-                                    color = Color.LightGray
+                                    color = themeColors.textSecondary
                                 )
                                 Text(
                                     text = "💰 الإجمالي: ${order.totalAmount} ر.ي",
@@ -574,7 +579,7 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                             }
 
                             Spacer(modifier = Modifier.height(8.dp))
-                            HorizontalDivider(color = Color.Gray.copy(alpha = 0.2f))
+                            HorizontalDivider(color = themeColors.border.copy(alpha = 0.25f))
                             Spacer(modifier = Modifier.height(8.dp))
 
                             // Action buttons
@@ -604,14 +609,14 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                                         deletionCodeInput = ""
                                     },
                                     modifier = Modifier
-                                        .size(32.dp)
+                                        .size(48.dp)
                                         .background(Color.Red.copy(alpha = 0.1f), CircleShape)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,
-                                        contentDescription = "حذف",
+                                        contentDescription = "حذف الطلب",
                                         tint = Color.Red,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
@@ -663,7 +668,7 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                     Text(
                         text = "لحذف هذا الطلب، يرجى كتابة كود الحذف الآمن وهو ($correctCode):",
                         fontSize = 12.sp,
-                        color = Color.LightGray,
+                        color = themeColors.textSecondary,
                         textAlign = TextAlign.Center,
                         lineHeight = 18.sp
                     )
@@ -673,10 +678,10 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                         placeholder = { Text("اكتب الرمز المكون من 4 أرقام") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = themeColors.textPrimary, fontSize = 14.sp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
+                            focusedTextColor = themeColors.textPrimary,
+                            unfocusedTextColor = themeColors.textPrimary,
                             focusedBorderColor = themeColors.accent
                         ),
                         singleLine = true
@@ -696,14 +701,14 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = themeColors.primary),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) {
-                            Text("تأكيد الحذف 🗑️", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text("تأكيد الحذف 🗑️", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeColors.onPrimary)
                         }
                         OutlinedButton(
                             onClick = { selectedOrderForDeletion = null },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = themeColors.textPrimary)
                         ) {
                             Text("تراجع", fontSize = 12.sp)
                         }
@@ -738,7 +743,7 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                     Text(
                         text = "هل أنت متأكد من رغبتك في حذف جميع طلبات الشراء المسجلة برقم هاتفك ($activePhone)؟",
                         fontSize = 12.sp,
-                        color = Color.LightGray,
+                        color = themeColors.textSecondary,
                         textAlign = TextAlign.Center,
                         lineHeight = 18.sp
                     )
@@ -753,14 +758,14 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                                 Toast.makeText(context, "✅ تم حذف جميع الطلبات بنجاح!", Toast.LENGTH_SHORT).show()
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = Color.Red),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) {
                             Text("نعم، احذف الكل", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                         OutlinedButton(
                             onClick = { showDeleteAllConfirm = false },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = themeColors.textPrimary)
                         ) {
                             Text("تراجع", fontSize = 12.sp)
                         }

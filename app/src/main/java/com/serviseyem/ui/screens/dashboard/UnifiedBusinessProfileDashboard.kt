@@ -36,11 +36,14 @@ fun UnifiedBusinessProfileDashboard(
     val providers by viewModel.providers.collectAsState()
     val stores by viewModel.stores.collectAsState()
     val properties by viewModel.properties.collectAsState()
+    val jobs by viewModel.jobs.collectAsState()
+    val currentPhone by viewModel.currentUserPhone.collectAsState()
 
     val cleanId = providerId.trim().replace(" ", "").replace("+", "")
     val targetProvId = viewModel.selectedProvider?.id?.takeIf { it.isNotBlank() } ?: providerId
     val targetStoreId = viewModel.selectedStore?.id?.takeIf { it.isNotBlank() } ?: providerId
     val targetPropId = viewModel.selectedProperty?.id?.takeIf { it.isNotBlank() } ?: providerId
+    val targetJobId = viewModel.selectedJob?.id?.takeIf { it.isNotBlank() } ?: providerId
 
     val activeProvider = remember(providers, targetProvId, cleanId, viewModel.selectedProvider) {
         providers.find {
@@ -66,13 +69,19 @@ fun UnifiedBusinessProfileDashboard(
                     ))
         } ?: viewModel.selectedProperty
     }
+    val activeJob = remember(jobs, targetJobId, cleanId, viewModel.selectedJob) {
+        jobs.find { j ->
+            j.id == targetJobId ||
+                (cleanId.isNotBlank() && j.phone.trim().replace(" ", "").replace("+", "") == cleanId)
+        } ?: viewModel.selectedJob
+    }
 
     when (accountType) {
         "RESTAURANT" -> {
             val store = activeStore ?: StoreEntity(
                 id = providerId.ifBlank { "store_rest" },
                 name = "مطعم ومقهى",
-                phone = viewModel.currentUserPhone.value.ifBlank { "777000000" },
+                phone = currentPhone,
                 sectionId = "restaurants",
                 cityId = "صنعاء"
             )
@@ -87,7 +96,7 @@ fun UnifiedBusinessProfileDashboard(
                     StoreEntity(
                         id = providerId.ifBlank { "med_center" },
                         name = "مركز طبي / عيادة",
-                        phone = viewModel.currentUserPhone.value.ifBlank { "777000000" },
+                        phone = currentPhone,
                         sectionId = "medical",
                         cityId = "صنعاء"
                     ),
@@ -100,7 +109,7 @@ fun UnifiedBusinessProfileDashboard(
             val store = activeStore ?: StoreEntity(
                 id = providerId.ifBlank { "store_general" },
                 name = "متجر تجاري",
-                phone = viewModel.currentUserPhone.value.ifBlank { "777000000" },
+                phone = currentPhone,
                 sectionId = "stores",
                 cityId = "صنعاء"
             )
@@ -111,7 +120,7 @@ fun UnifiedBusinessProfileDashboard(
             val prop = activeProperty ?: PropertyEntity(
                 id = providerId.ifBlank { "prop_general" },
                 title = "مكتب عقاري واستثماري",
-                phone = viewModel.currentUserPhone.value.ifBlank { "777000000" },
+                phone = currentPhone,
                 cityId = "صنعاء"
             )
             val acc = UnifiedBusinessAccount.fromProperty(prop)
@@ -119,10 +128,11 @@ fun UnifiedBusinessProfileDashboard(
         }
         "JOB_POSTER" -> {
             val acc = UnifiedBusinessAccount(
-                id = providerId.ifBlank { "job_poster_1" },
-                name = activeStore?.name ?: activeProvider?.name ?: "مسؤول التوظيف والفرص",
-                phone = activeStore?.phone ?: activeProvider?.phone ?: viewModel.currentUserPhone.value.ifBlank { "777000000" },
-                cityId = activeStore?.cityId ?: activeProvider?.cityId ?: "صنعاء",
+                id = activeJob?.id ?: activeStore?.id ?: activeProvider?.id ?: providerId.ifBlank { "job_poster_1" },
+                name = activeJob?.companyName?.ifBlank { activeJob.title } ?: activeStore?.name ?: activeProvider?.name ?: "مسؤول التوظيف والفرص",
+                phone = activeJob?.phone?.ifBlank { currentPhone } ?: activeStore?.phone ?: activeProvider?.phone ?: currentPhone,
+                cityId = activeJob?.cityId?.ifBlank { "صنعاء" } ?: activeStore?.cityId ?: activeProvider?.cityId ?: "صنعاء",
+                description = activeJob?.description ?: activeStore?.description ?: activeProvider?.profession ?: "",
                 businessType = com.serviseyem.data.BusinessType.JOB_POSTER
             )
             JobPosterDashboard(account = acc, viewModel = viewModel, themeColors = themeColors, onBackClick = { viewModel.goBack() })
@@ -131,7 +141,7 @@ fun UnifiedBusinessProfileDashboard(
             val prov = activeProvider ?: ProviderEntity(
                 id = providerId.ifBlank { "tech_provider" },
                 name = "لوحة تحكم الفني",
-                phone = viewModel.currentUserPhone.value.ifBlank { "777000000" },
+                phone = currentPhone,
                 categoryId = "technician",
                 area = "صنعاء"
             )

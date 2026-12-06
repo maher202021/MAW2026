@@ -191,6 +191,7 @@ fun DynamicPolymorphicProfileScreen(
     LaunchedEffect(entityId) {
         if (entityId.isNotBlank()) {
             val repo = com.serviseyem.data.repositories.OffersRepository(
+                context.applicationContext,
                 com.google.firebase.firestore.FirebaseFirestore.getInstance(),
                 LocalAppCacheManager(context)
             )

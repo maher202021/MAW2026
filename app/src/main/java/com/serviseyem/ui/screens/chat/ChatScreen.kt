@@ -228,8 +228,8 @@ fun ChatScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF0F172A),
-                        Color(0xFF1E293B)
+                        themeColors.background,
+                        themeColors.surface.copy(alpha = 0.9f)
                     )
                 )
             )
@@ -278,8 +278,8 @@ fun ChatScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF1E293B))
-                            .border(1.dp, Color(0xFFFFD54F).copy(alpha = 0.25f))
+                            .background(themeColors.surface)
+                            .border(1.dp, themeColors.accent.copy(alpha = 0.3f))
                             .clickable {
                                 val idx = filteredMessages.indexOfFirst { it.id == pinnedMessage.id }
                                 if (idx >= 0) {
@@ -301,12 +301,12 @@ fun ChatScreen(
                                     text = "رسالة مثبتة",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFFFD54F)
+                                    color = themeColors.accent
                                 )
                                 Text(
                                     text = pinnedMessage.message.ifBlank { "مرفق وسائط" },
                                     fontSize = 12.sp,
-                                    color = Color.LightGray,
+                                    color = themeColors.textSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -314,9 +314,9 @@ fun ChatScreen(
                         }
                         IconButton(
                             onClick = { chatViewModel.togglePinMessage(pinnedMessage.id, false) },
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "إلغاء التثبيت", tint = Color.Gray, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Close, contentDescription = "إلغاء التثبيت", tint = themeColors.textSecondary, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -402,9 +402,9 @@ fun ChatScreen(
                         if (smartSummary != null) {
                             item(key = "conversation_summary_card") {
                                 Surface(
-                                    color = Color(0xFF1E293B).copy(alpha = 0.85f),
+                                    color = themeColors.surface.copy(alpha = 0.92f),
                                     shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.25f)),
+                                    border = BorderStroke(1.dp, themeColors.accent.copy(alpha = 0.3f)),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 4.dp, vertical = 4.dp)
@@ -418,13 +418,13 @@ fun ChatScreen(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = smartSummary.summaryTitle,
-                                                color = Color(0xFF38BDF8),
+                                                color = themeColors.accent,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Text(
                                                 text = smartSummary.summaryDetails,
-                                                color = Color(0xFF94A3B8),
+                                                color = themeColors.textSecondary,
                                                 fontSize = 10.5.sp
                                             )
                                         }
@@ -436,7 +436,7 @@ fun ChatScreen(
                         itemsIndexed(filteredMessages, key = { _, msg -> msg.id }) { index, msg ->
                             val showDateSeparator = index == 0 || !isSameDay(filteredMessages[index - 1].timestamp, msg.timestamp)
                             if (showDateSeparator && msg.timestamp > 0) {
-                                DateSeparatorChip(dateMillis = msg.timestamp)
+                                DateSeparatorChip(dateMillis = msg.timestamp, themeColors = themeColors)
                             }
 
                             val isMe = msg.senderId == effectiveUserId
@@ -481,7 +481,7 @@ fun ChatScreen(
                             }
                         },
                         containerColor = themeColors.accent,
-                        contentColor = Color.White,
+                        contentColor = themeColors.onPrimary,
                         shape = CircleShape,
                         elevation = FloatingActionButtonDefaults.elevation(4.dp)
                     ) {
@@ -539,18 +539,22 @@ fun ChatScreen(
                         items(listOf("ذكي", "صنعاني", "عدني", "تعزي", "حضرمي")) { dialect ->
                             val isSelected = selectedDialect == dialect
                             Surface(
-                                color = if (isSelected) themeColors.accent else Color(0xFF0F172A),
+                                color = if (isSelected) themeColors.accent else themeColors.surface,
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, if (isSelected) themeColors.accent else Color(0xFF334155)),
-                                modifier = Modifier.clickable { selectedDialect = dialect }
+                                border = BorderStroke(1.dp, if (isSelected) themeColors.accent else themeColors.border),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clickable { selectedDialect = dialect }
                             ) {
-                                Text(
-                                    text = if (dialect == "ذكي") "✨ ردود ذكية" else "🇾🇪 $dialect",
-                                    color = if (isSelected) Color.Black else Color(0xFFCBD5E1),
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = if (dialect == "ذكي") "✨ ردود ذكية" else "🇾🇪 $dialect",
+                                        color = if (isSelected) themeColors.onPrimary else themeColors.textPrimary,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -563,27 +567,31 @@ fun ChatScreen(
                         ) {
                             items(activeQuickChips) { suggestion ->
                                 Surface(
-                                    color = Color(0xFF1E293B),
+                                    color = themeColors.surface,
                                     shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.35f)),
+                                    border = BorderStroke(1.dp, themeColors.accent.copy(alpha = 0.35f)),
                                     shadowElevation = 1.dp,
-                                    modifier = Modifier.clickable {
-                                        com.serviseyem.utils.HapticFeedbackHelper.tick(context)
-                                        chatViewModel.sendMessage(
-                                            senderId = effectiveUserId,
-                                            senderName = effectiveUserName,
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clickable {
+                                            com.serviseyem.utils.HapticFeedbackHelper.tick(context)
+                                            chatViewModel.sendMessage(
+                                                senderId = effectiveUserId,
+                                                senderName = effectiveUserName,
+                                                text = suggestion,
+                                                mediaType = MediaType.TEXT
+                                            )
+                                        }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
                                             text = suggestion,
-                                            mediaType = MediaType.TEXT
+                                            color = themeColors.textPrimary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                         )
                                     }
-                                ) {
-                                    Text(
-                                        text = suggestion,
-                                        color = Color(0xFFF1F5F9),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
                                 }
                             }
                         }
@@ -659,7 +667,7 @@ fun ChatScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF0F172A), RoundedCornerShape(12.dp))
+                            .background(themeColors.background, RoundedCornerShape(12.dp))
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceAround,
                         verticalAlignment = Alignment.CenterVertically
@@ -674,7 +682,7 @@ fun ChatScreen(
                                         chatViewModel.toggleReaction(targetMsg.id, emoji)
                                         selectedMessageForAction = null
                                     }
-                                    .padding(4.dp)
+                                    .padding(6.dp)
                             )
                         }
                     }
@@ -684,7 +692,7 @@ fun ChatScreen(
                         chatViewModel.togglePinMessage(targetMsg.id, !targetMsg.isPinned)
                         selectedMessageForAction = null
                     }) {
-                        Text(if (targetMsg.isPinned) "📌 إلغاء تثبيت الرسالة" else "📌 تثبيت الرسالة", color = Color(0xFFFFD54F), fontSize = 13.sp)
+                        Text(if (targetMsg.isPinned) "📌 إلغاء تثبيت الرسالة" else "📌 تثبيت الرسالة", color = themeColors.accent, fontSize = 13.sp)
                     }
 
                     if (isMe && targetMsg.mediaType == MediaType.TEXT) {
@@ -761,7 +769,7 @@ fun ChatScreen(
 }
 
 @Composable
-private fun DateSeparatorChip(dateMillis: Long) {
+private fun DateSeparatorChip(dateMillis: Long, themeColors: VisualThemePalette) {
     val dateText = remember(dateMillis) {
         formatChatDateHeader(dateMillis)
     }
@@ -773,16 +781,16 @@ private fun DateSeparatorChip(dateMillis: Long) {
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            color = Color(0xFF1E293B).copy(alpha = 0.9f),
+            color = themeColors.surface.copy(alpha = 0.92f),
             shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f)),
+            border = BorderStroke(1.dp, themeColors.border),
             shadowElevation = 2.dp
         ) {
             Text(
                 text = dateText,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                color = Color(0xFF94A3B8),
+                color = themeColors.textSecondary,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
             )
         }

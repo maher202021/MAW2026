@@ -9,5 +9,6 @@ data class CityEntity(
     val nameEn: String = "",
     val icon: String = "📍",
     val photoUrl: String = "",
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    val updatedAt: Long = System.currentTimeMillis()
 )

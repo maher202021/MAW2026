@@ -421,7 +421,8 @@ class RegistrationHelper(
             "password" to "",
             "passwordHash" to hashedPassword,
             "isApproved" to false,
-            "createdAt" to System.currentTimeMillis()
+            "createdAt" to System.currentTimeMillis(),
+            "updatedAt" to System.currentTimeMillis()
         )
         try {
             db.collection("registered_users").document(cleanPhone).set(userMap)

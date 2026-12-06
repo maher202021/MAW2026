@@ -13,5 +13,6 @@ data class BannerEntity(
     val duration: Int = 5,
     val displayTime: String = "طوال اليوم",
     val order: Int = 0,
-    val targetSection: String = "ALL" // ALL, HOME, STORES, RESTAURANTS, MEDICAL, PROPERTIES, JOBS
+    val targetSection: String = "ALL", // ALL, HOME, STORES, RESTAURANTS, MEDICAL, PROPERTIES, JOBS
+    val updatedAt: Long = System.currentTimeMillis()
 )

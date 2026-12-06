@@ -18,7 +18,8 @@ data class ProductEntity(
     val isOffer: Boolean = false,
     val discountPercent: Int = 0,
     val oldPrice: Double = 0.0,
-    val ownerId: String = ""
+    val ownerId: String = "",
+    val updatedAt: Long = System.currentTimeMillis()
 )
 
 @Keep

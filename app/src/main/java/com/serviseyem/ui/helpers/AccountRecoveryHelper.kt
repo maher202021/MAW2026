@@ -323,13 +323,17 @@ class AccountRecoveryHelper(
                                     for (ph in phoneVariants) {
                                         runCatching {
                                             val s = com.google.android.gms.tasks.Tasks.await(
-                                                db.collection(col).whereEqualTo("phone", ph).get()
+                                                db.collection(col).whereEqualTo("phone", ph).limit(5).get()
                                             )
+                                            val nowTs = System.currentTimeMillis()
                                             for (d in s.documents) {
                                                 com.google.android.gms.tasks.Tasks.await(
-                                                    d.reference.update(mapOf("password" to "", "passwordHash" to finalHash))
+                                                    d.reference.update(mapOf("password" to "", "passwordHash" to finalHash, "updatedAt" to nowTs))
                                                 )
                                                 updatedAny = true
+                                            }
+                                            if (updatedAny) {
+                                                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionForCollectionAsync(db, col)
                                             }
                                         }
                                     }

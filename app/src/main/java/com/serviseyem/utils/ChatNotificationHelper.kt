@@ -103,8 +103,9 @@ object ChatNotificationHelper {
 
         // 1. Intent for opening app
         val contentIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_CHANNEL_ID, channelId)
+            putExtra("openChatChannelId", channelId)
             putExtra(EXTRA_SENDER_ID, senderId)
             putExtra(EXTRA_SENDER_NAME, senderName)
         }
@@ -194,9 +195,10 @@ object ChatNotificationHelper {
         createNotificationChannels(context)
 
         val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("EXTRA_NAV_TARGET", "instant_requests")
             putExtra("EXTRA_REQUEST_CODE", requestCode)
+            putExtra("openUrgentRequestCode", requestCode)
         }
 
         val pendingIntent = PendingIntent.getActivity(

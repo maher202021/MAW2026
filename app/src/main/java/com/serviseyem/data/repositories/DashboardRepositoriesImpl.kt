@@ -312,9 +312,11 @@ class ProductsRepositoryImpl(
                 "price" to safePrice,
                 "imageUrl" to product.imageUrl.trim(),
                 "isAvailable" to product.isAvailable,
-                "createdAt" to createdAt
+                "createdAt" to createdAt,
+                "updatedAt" to System.currentTimeMillis()
             )
             firestore.collection(AppConstants.COL_PRODUCTS).document(id).set(map).await()
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersion(firestore, "products")
             Result.success(id)
         } catch (e: Exception) {
             Result.failure(e)
@@ -336,13 +338,15 @@ class ProductsRepositoryImpl(
                 "priceYer" to safePrice,
                 "price" to safePrice,
                 "imageUrl" to product.imageUrl.trim(),
-                "isAvailable" to product.isAvailable
+                "isAvailable" to product.isAvailable,
+                "updatedAt" to System.currentTimeMillis()
             )
             if (product.ownerId.isNotBlank()) {
                 map["ownerId"] = product.ownerId.trim()
                 map["storeId"] = product.ownerId.trim()
             }
             firestore.collection(AppConstants.COL_PRODUCTS).document(cleanId).update(map).await()
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersion(firestore, "products")
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -359,9 +363,10 @@ class ProductsRepositoryImpl(
                 firestore.collection(AppConstants.COL_PRODUCTS).document(cleanId).delete().await()
             } catch (_: Exception) {
                 firestore.collection(AppConstants.COL_PRODUCTS).document(cleanId)
-                    .update(mapOf("isDeleted" to true, "deleted" to true, "isAvailable" to false))
+                    .update(mapOf("isDeleted" to true, "deleted" to true, "isAvailable" to false, "updatedAt" to System.currentTimeMillis()))
                     .await()
             }
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersion(firestore, "products")
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)

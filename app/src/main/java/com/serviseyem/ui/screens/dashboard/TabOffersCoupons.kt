@@ -63,9 +63,10 @@ fun TabOffersCoupons(
             Button(
                 onClick = { showAddDialog = true },
                 colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("إضافة عرض ➕", fontSize = 12.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+                Text("إضافة عرض ➕", fontSize = 12.sp, color = themeColors.onPrimary, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -88,7 +89,7 @@ fun TabOffersCoupons(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = themeColors.surface),
                         shape = RoundedCornerShape(12.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
+                        border = androidx.compose.foundation.BorderStroke(1.dp, themeColors.border)
                     ) {
                         Row(
                             modifier = Modifier
@@ -142,12 +143,12 @@ fun TabOffersCoupons(
     if (target != null) {
         AlertDialog(
             onDismissRequest = { itemToDelete = null },
-            title = { Text("تأكيد حذف العرض 🗑️", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White) },
+            title = { Text("تأكيد حذف العرض 🗑️", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary) },
             text = {
                 Text(
                     "هل أنت متأكد من رغبتك في حذف العرض '${target.title}'؟ لن يتمكن العملاء من استخدامه بعد الحذف.",
                     fontSize = 12.sp,
-                    color = Color.LightGray
+                    color = themeColors.textSecondary
                 )
             },
             confirmButton = {
@@ -157,24 +158,29 @@ fun TabOffersCoupons(
                         itemToDelete = null
                         Toast.makeText(context, "تم حذف العرض بنجاح 🗑️", Toast.LENGTH_SHORT).show()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("حذف نهائي", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { itemToDelete = null }) {
-                    Text("إلغاء", color = Color.Gray)
+                TextButton(
+                    onClick = { itemToDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("إلغاء", color = themeColors.textSecondary)
                 }
             },
-            containerColor = Color(0xFF1E293B)
+            containerColor = themeColors.surface
         )
     }
 
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("إضافة عرض أو كوبون خصم جديد", fontSize = 14.sp, fontWeight = FontWeight.Bold) },
+            containerColor = themeColors.surface,
+            title = { Text("إضافة عرض أو كوبون خصم جديد", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -228,14 +234,18 @@ fun TabOffersCoupons(
                             Toast.makeText(context, "يرجى إدخال عنوان العرض أولاً", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent)
+                    colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("إضافة العرض", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("إضافة العرض", color = themeColors.onPrimary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) {
-                    Text("إلغاء")
+                TextButton(
+                    onClick = { showAddDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("إلغاء", color = themeColors.textSecondary)
                 }
             }
         )

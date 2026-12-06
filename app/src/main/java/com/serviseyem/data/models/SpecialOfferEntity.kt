@@ -13,7 +13,8 @@ data class SpecialOfferEntity(
     val offerPrice: Double = 0.0,
     val expiryDate: String = "",
     val couponCode: String = "",
-    val isEnabled: Boolean = true
+    val isEnabled: Boolean = true,
+    val updatedAt: Long = System.currentTimeMillis()
 ) {
     companion object {
         fun parseList(jsonStr: String): List<SpecialOfferEntity> {
@@ -36,7 +37,8 @@ data class SpecialOfferEntity(
                                 offerPrice = obj.optDouble("offerPrice", 0.0),
                                 expiryDate = obj.optString("expiryDate", ""),
                                 couponCode = obj.optString("couponCode", ""),
-                                isEnabled = obj.optBoolean("isEnabled", true)
+                                isEnabled = obj.optBoolean("isEnabled", true),
+                                updatedAt = obj.optLong("updatedAt", System.currentTimeMillis())
                             )
                         )
                     }
@@ -79,6 +81,7 @@ data class SpecialOfferEntity(
                     obj.put("expiryDate", offer.expiryDate)
                     obj.put("couponCode", offer.couponCode)
                     obj.put("isEnabled", offer.isEnabled)
+                    obj.put("updatedAt", offer.updatedAt)
                     jsonArray.put(obj)
                 }
                 jsonArray.toString()

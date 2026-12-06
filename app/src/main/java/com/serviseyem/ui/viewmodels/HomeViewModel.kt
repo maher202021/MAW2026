@@ -324,11 +324,13 @@ open class HomeViewModel @Inject constructor(
             displayTime = displayTime
         )
         db.collection("banners").document(banner.id).set(banner)
+        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "banners")
         triggerToast("🖼️ تم إضافة إعلان جديد: $title")
     }
 
     fun deleteBanner(bannerId: String) {
         db.collection("banners").document(bannerId).delete()
+        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "banners")
         triggerToast("🗑️ تم حذف الإعلان")
     }
 
@@ -345,11 +347,13 @@ open class HomeViewModel @Inject constructor(
             isMainCategory = isMainCategory
         )
         db.collection("categories").document(nextId).set(extraCat)
+        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
         triggerToast("📂 تم إضافة القسم الجديد $nameAr بنجاح!")
     }
 
     fun deleteCategory(categoryId: String) {
         db.collection("categories").document(categoryId).delete()
+        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
         triggerToast("🗑️ تم حذف القسم بنجاح")
     }
 

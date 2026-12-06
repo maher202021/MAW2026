@@ -83,6 +83,7 @@ class AdminCrudOperations(private val db: FirebaseFirestore) {
         try {
             validateCollectionAndId(collection, id)
             db.collection(collection).document(id).set(data).await()
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionForCollectionAsync(db, collection)
             onSuccess()
         } catch (e: Exception) {
             com.serviseyem.utils.AppErrorLogManager.logFirestoreError("AdminCrudOperations", "Error saving entity in $collection/$id", e)
@@ -103,16 +104,17 @@ class AdminCrudOperations(private val db: FirebaseFirestore) {
                 val now = System.currentTimeMillis()
                 try {
                     db.collection(collection).document(id)
-                        .update("isDeleted", true, "deletedAt", now)
+                        .update("isDeleted", true, "deletedAt", now, "updatedAt", now)
                         .await()
                 } catch (_: Exception) {
                     db.collection(collection).document(id)
-                        .set(mapOf("isDeleted" to true, "deletedAt" to now), com.google.firebase.firestore.SetOptions.merge())
+                        .set(mapOf("isDeleted" to true, "deletedAt" to now, "updatedAt" to now), com.google.firebase.firestore.SetOptions.merge())
                         .await()
                 }
             } else {
                 db.collection(collection).document(id).delete().await()
             }
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionForCollectionAsync(db, collection)
             onSuccess()
         } catch (e: Exception) {
             com.serviseyem.utils.AppErrorLogManager.logFirestoreError("AdminCrudOperations", "Error deleting entity in $collection/$id (softDelete=$softDelete)", e)
@@ -130,13 +132,15 @@ class AdminCrudOperations(private val db: FirebaseFirestore) {
     ) {
         try {
             validateCollectionAndId(collection, id)
+            val now = System.currentTimeMillis()
             try {
-                db.collection(collection).document(id).update(field, value).await()
+                db.collection(collection).document(id).update(mapOf(field to value, "updatedAt" to now)).await()
             } catch (_: Exception) {
                 db.collection(collection).document(id)
-                    .set(mapOf(field to value), com.google.firebase.firestore.SetOptions.merge())
+                    .set(mapOf(field to value, "updatedAt" to now), com.google.firebase.firestore.SetOptions.merge())
                     .await()
             }
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionForCollectionAsync(db, collection)
             onSuccess()
         } catch (e: Exception) {
             com.serviseyem.utils.AppErrorLogManager.logFirestoreError("AdminCrudOperations", "Error toggling $field in $collection/$id", e)
@@ -153,13 +157,17 @@ class AdminCrudOperations(private val db: FirebaseFirestore) {
     ) {
         try {
             validateCollectionAndId(collection, id)
+            val updatedFields = fields.toMutableMap().apply {
+                if (!containsKey("updatedAt")) put("updatedAt", System.currentTimeMillis())
+            }
             try {
-                db.collection(collection).document(id).update(fields).await()
+                db.collection(collection).document(id).update(updatedFields).await()
             } catch (_: Exception) {
                 db.collection(collection).document(id)
-                    .set(fields, com.google.firebase.firestore.SetOptions.merge())
+                    .set(updatedFields, com.google.firebase.firestore.SetOptions.merge())
                     .await()
             }
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionForCollectionAsync(db, collection)
             onSuccess()
         } catch (e: Exception) {
             com.serviseyem.utils.AppErrorLogManager.logFirestoreError("AdminCrudOperations", "Error updating fields in $collection/$id", e)

@@ -330,6 +330,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) {
+                    NotificationHelper.createNotificationChannels(context)
+                    ChatNotificationHelper.createNotificationChannels(context)
+                }
+            }
+
             LaunchedEffect(Unit) {
                 try {
                     val hasFine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -337,8 +346,21 @@ class MainActivity : ComponentActivity() {
                     if (hasFine || hasCoarse) {
                         startFusedLocationUpdates(this@MainActivity, viewModel)
                     }
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                        val hasNotifPerm = androidx.core.content.ContextCompat.checkSelfPermission(
+                            context,
+                            android.Manifest.permission.POST_NOTIFICATIONS
+                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (!hasNotifPerm) {
+                            val sp = context.getSharedPreferences("yemen_service_prefs", Context.MODE_PRIVATE)
+                            if (!sp.getBoolean("asked_post_notifications_v1", false)) {
+                                sp.edit().putBoolean("asked_post_notifications_v1", true).apply()
+                                notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }
+                    }
                 } catch (e: Exception) {
-                    android.util.Log.w("MainActivity", "Location check error: ${e.message}")
+                    android.util.Log.w("MainActivity", "Location/Notif permission check error: ${e.message}")
                 }
             }
 
@@ -364,8 +386,11 @@ class MainActivity : ComponentActivity() {
                 if (isInitialized && activeIntent != null) {
                     try {
                         val openChatId = activeIntent.getStringExtra("openChatChannelId")
+                            ?: activeIntent.getStringExtra(ChatNotificationHelper.EXTRA_CHANNEL_ID)
                         val openUrgentCode = activeIntent.getStringExtra("openUrgentRequestCode")
+                            ?: activeIntent.getStringExtra("EXTRA_REQUEST_CODE")
                         val navigateTo = activeIntent.getStringExtra("navigate_to")
+                            ?: activeIntent.getStringExtra("EXTRA_NAV_TARGET")
                         val targetScreen = activeIntent.getStringExtra("target_screen")
 
                         when {
@@ -376,6 +401,9 @@ class MainActivity : ComponentActivity() {
                             !openUrgentCode.isNullOrBlank() -> {
                                 viewModel.selectedRequestId = openUrgentCode
                                 viewModel.navigateToScreen(AppScreens.URGENT_REQUEST_DETAILS)
+                            }
+                            navigateTo == "instant_requests" -> {
+                                viewModel.navigateToScreen(AppScreens.INSTANT_REQUESTS_VIEW)
                             }
                             navigateTo == "PASSWORD_RECOVERY_PANEL" || navigateTo == "ADMIN_PANEL" || targetScreen == "ADMIN_PANEL" -> {
                                 viewModel.navigateToScreen(AppScreens.ADMIN_PANEL)

@@ -258,7 +258,7 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
             savedJoinPhone.ifEmpty { _currentUserPhone.value }
         ).filter { it.isDigit() }
         if (phoneToLookup.length >= 7) {
-            db.collection("providers").whereEqualTo("phone", phoneToLookup).get().addOnSuccessListener { snapshot ->
+            db.collection("providers").whereEqualTo("phone", phoneToLookup).limit(5).get().addOnSuccessListener { snapshot ->
                 if (snapshot != null && !snapshot.isEmpty) {
                     val candidates = snapshot.documents.mapNotNull { doc ->
                         try {
@@ -289,7 +289,7 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
                         }
                     }
                 } else {
-                    db.collection("stores").whereEqualTo("phone", phoneToLookup).get().addOnSuccessListener { sSnap ->
+                    db.collection("stores").whereEqualTo("phone", phoneToLookup).limit(5).get().addOnSuccessListener { sSnap ->
                         if (sSnap != null && !sSnap.isEmpty) {
                             val candidates = sSnap.documents.mapNotNull { doc ->
                                 try {
@@ -329,7 +329,7 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
                                 }
                             }
                         } else {
-                            db.collection("pending_providers").whereEqualTo("phone", phoneToLookup).get().addOnSuccessListener { pSnapshot ->
+                            db.collection("pending_providers").whereEqualTo("phone", phoneToLookup).limit(5).get().addOnSuccessListener { pSnapshot ->
                                 if (pSnapshot != null && !pSnapshot.isEmpty) {
                                     val pend = try {
                                         pSnapshot.documents.first().toObject(PendingProviderEntity::class.java)

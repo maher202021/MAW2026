@@ -29,7 +29,7 @@ class JobManagementViewModel @Inject constructor(
 
     fun saveJob(job: JobEntity) {
         val targetId = job.id.ifBlank { java.util.UUID.randomUUID().toString() }
-        val finalJob = if (job.id.isBlank()) job.copy(id = targetId) else job
+        val finalJob = job.copy(id = targetId, updatedAt = System.currentTimeMillis())
         viewModelScope.launch {
             crud.saveEntity("jobs", targetId, finalJob,
                 onSuccess = { onTriggerNotification?.invoke("✅ تم حفظ الوظيفة بنجاح") },

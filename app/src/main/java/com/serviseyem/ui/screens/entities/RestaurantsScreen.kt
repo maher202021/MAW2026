@@ -54,7 +54,7 @@ fun RestaurantsScreen(
     val currentUserId by viewModel.currentUserId.collectAsState()
     val adminRole by viewModel.adminRole.collectAsState()
     val isAdminUser = adminRole == "ADMIN" || adminRole == "SUPER_ADMIN" || adminRole == "MAIN_ADMIN" || adminRole == "OWNER"
-    val isLoggedIn = currentUserId.isNotBlank() && currentUserId != "guest"
+    val isLoggedIn = !com.serviseyem.ui.isGuestSessionId(currentUserId)
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("الكل") }
@@ -64,7 +64,8 @@ fun RestaurantsScreen(
 
     val categories = listOf("الكل", "شعبية ويمنية", "بحرية", "وجبات سريعة", "مشاوي ولحوم", "مخابز وحلويات", "كافيهات وعصائر")
 
-    val isLoading = remember(stores) { stores.isEmpty() }
+    val isProvidersLoading by viewModel.isProvidersLoading.collectAsState()
+    val isLoading = isProvidersLoading && stores.isEmpty()
 
     val restaurantStores = remember(stores, searchQuery, selectedCategory, selectedCityId, selectedMinRating, currentUserId, adminRole) {
         stores.filter { store ->
@@ -138,9 +139,9 @@ fun RestaurantsScreen(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
-                Text("➕ تسجيل وإضافة مطعم / كافيه جديد", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center)
+                Text("➕ تسجيل وإضافة مطعم / كافيه جديد", color = themeColors.onPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center)
             }
         },
         itemContent = { rest ->
@@ -190,7 +191,7 @@ fun RestaurantCard(
                 colors = when {
                     isVip -> listOf(Color(0xFFFFDF00), Color(0xFFEA580C), Color(0xFFFFDF00).copy(alpha = 0.4f))
                     isVerified -> listOf(Color(0xFFF59E0B), Color(0xFFEF4444), Color(0xFFF59E0B).copy(alpha = 0.3f))
-                    else -> listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))
+                    else -> listOf(themeColors.border, themeColors.border.copy(alpha = 0.4f))
                 }
             )
         ),
@@ -362,7 +363,7 @@ fun RestaurantCard(
                             text = restaurant.name,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = themeColors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -389,13 +390,13 @@ fun RestaurantCard(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color.LightGray, modifier = Modifier.size(11.dp))
+                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = themeColors.textSecondary, modifier = Modifier.size(11.dp))
                         Spacer(modifier = Modifier.width(2.dp))
                         val locText = restaurant.localNeighborhood.ifBlank { "اليمن" }
                         Text(
                             text = locText,
                             fontSize = 9.sp,
-                            color = Color.LightGray,
+                            color = themeColors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -426,14 +427,14 @@ fun RestaurantCard(
                         shadowElevation = 3.dp,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .clickable { onClick() }
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = 48.dp)
                                 .background(
                                     Brush.verticalGradient(
                                         listOf(Color.White.copy(alpha = 0.25f), Color.Transparent)
@@ -441,7 +442,7 @@ fun RestaurantCard(
                                 )
                                 .padding(horizontal = 4.dp, vertical = 4.dp)
                         ) {
-                            Text("التفاصيل 📋", fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, color = Color.Black, fontWeight = FontWeight.Bold)
+                            Text("التفاصيل 📋", fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, color = themeColors.onPrimary, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -452,11 +453,11 @@ fun RestaurantCard(
                         shadowElevation = 2.dp,
                         modifier = Modifier
                             .weight(1.1f)
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .clickable { onChatClick() }
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
-                            Text("محادثة 💬", color = Color.White, fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
+                            Text("محادثة 💬", color = themeColors.onPrimary, fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -467,10 +468,10 @@ fun RestaurantCard(
                         shadowElevation = 2.dp,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .clickable { onOrderMealClick() }
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
                             Text("اطلب 🍕", color = Color.White, fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
                         }
                     }

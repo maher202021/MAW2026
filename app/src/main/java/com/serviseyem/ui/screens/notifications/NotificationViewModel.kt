@@ -96,7 +96,7 @@ class NotificationViewModel(
     ): List<NotificationEntity> {
         val cleanPhone = phone.trim().replace(" ", "").replace("+", "")
         val cleanUserId = uid.trim()
-        val isAdmin = role == "OWNER" || role == "SUPER_ADMIN" || role == "ADMIN" || role == "SUPERVISOR"
+        val isAdmin = role == "OWNER" || role == "SUPER_ADMIN" || role == "MAIN_ADMIN" || role == "ADMIN" || role == "SUPERVISOR"
         val isProv = isProviderUser
         val isReg = cleanPhone.isNotEmpty() || cleanUserId.isNotEmpty()
         val currentRes = currentUserResidence.value

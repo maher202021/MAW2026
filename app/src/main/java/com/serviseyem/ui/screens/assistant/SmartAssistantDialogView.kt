@@ -63,8 +63,27 @@ fun SmartAssistantDialogView(
     onNavigateToMap: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isOnline = remember(context) {
-        try { NetworkUtils.isNetworkAvailable(context) } catch (_: Exception) { true }
+    var isOnline by remember(context) {
+        mutableStateOf(
+            try { NetworkUtils.isNetworkAvailable(context) } catch (_: Exception) { true }
+        )
+    }
+    DisposableEffect(context) {
+        val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) {
+                isOnline = true
+            }
+            override fun onLost(network: android.net.Network) {
+                isOnline = try { NetworkUtils.isNetworkAvailable(context) } catch (_: Exception) { false }
+            }
+        }
+        try {
+            cm?.registerDefaultNetworkCallback(callback)
+        } catch (_: Exception) {}
+        onDispose {
+            try { cm?.unregisterNetworkCallback(callback) } catch (_: Exception) {}
+        }
     }
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -109,7 +128,7 @@ fun SmartAssistantDialogView(
         modifier = Modifier.fillMaxSize()
     ) {
         Box(
-            modifier = Modifier.fillMaxSize() // FIXED: Removed root imePadding to prevent dialog background squishing
+            modifier = Modifier.fillMaxSize()
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Header Bar
@@ -164,6 +183,7 @@ fun SmartAssistantDialogView(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
                             .padding(horizontal = 14.dp, vertical = 6.dp)
                             .clickable {
                                 try {
@@ -219,7 +239,7 @@ fun SmartAssistantDialogView(
                                     .background(themeColors.accent)
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
-                                Text("تحدث الآن", fontSize = 9.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+                                Text("تحدث الآن", fontSize = 9.sp, color = themeColors.onPrimary, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -297,13 +317,15 @@ fun SmartAssistantDialogView(
                         items(promptSuggestions) { pText ->
                             Box(
                                 modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(themeColors.surface)
                                     .border(0.8.dp, themeColors.border, RoundedCornerShape(12.dp))
                                     .clickable { assistantViewModel.updateTypedText(pText.substringAfter(" ")) }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(pText, fontSize = 10.sp, color = themeColors.textPrimary)
+                                Text(pText, fontSize = 10.5.sp, color = themeColors.textPrimary)
                             }
                         }
                     }

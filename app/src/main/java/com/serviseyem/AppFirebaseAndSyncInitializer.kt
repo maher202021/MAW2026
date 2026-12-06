@@ -42,7 +42,7 @@ internal object AppFirebaseAndSyncInitializer {
         try {
             val firestore = FirebaseFirestore.getInstance()
             val cacheSettings = com.google.firebase.firestore.PersistentCacheSettings.newBuilder()
-                .setSizeBytes(100 * 1024 * 1024L) // 100MB limit to prevent storage bloat
+                .setSizeBytes(150 * 1024 * 1024L) // 150MB limit to optimize offline caching & Spark quota
                 .build()
             val settings = FirebaseFirestoreSettings.Builder()
                 .setLocalCacheSettings(cacheSettings)

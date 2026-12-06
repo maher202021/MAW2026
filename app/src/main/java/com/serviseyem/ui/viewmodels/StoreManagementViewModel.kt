@@ -60,7 +60,8 @@ class StoreManagementViewModel @Inject constructor(
                 logoImage = resolvedLogo,
                 coverImage = resolvedCover,
                 images = resolvedImages,
-                pdfFileBase64 = resolvedPdf
+                pdfFileBase64 = resolvedPdf,
+                updatedAt = System.currentTimeMillis()
             )
             crud.saveEntity("stores", targetId, cleanStore,
                 onSuccess = { onTriggerNotification?.invoke("✅ تم حفظ المتجر بنجاح") },

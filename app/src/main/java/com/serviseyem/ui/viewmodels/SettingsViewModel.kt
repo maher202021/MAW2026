@@ -24,7 +24,10 @@ class SettingsViewModel @Inject constructor(
         val updated = _settings.value.copy(appLanguage = lang)
         _settings.value = updated
         try {
-            db.collection("settings").document("main_settings").update("appLanguage", lang)
+            db.collection("settings").document("main_settings").update(
+                mapOf("appLanguage" to lang, "updatedAt" to System.currentTimeMillis())
+            )
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "settings")
         } catch (e: Exception) {
             android.util.Log.e("SettingsViewModel", "Error: ", e)
         }
@@ -120,6 +123,7 @@ data class CardSettings(
         _cardSettings.value = settings
         try {
             db.collection("settings").document("card_settings").set(settings)
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "settings")
         } catch (e: Exception) {}
     }
 
@@ -189,6 +193,7 @@ fun loadCardSettings() {
         db.collection("settings").document("main_settings")
             .set(updated, com.google.firebase.firestore.SetOptions.merge())
             .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "settings")
                 try {
                     val auditEntry = hashMapOf(
                         "action" to "PUBLISH_THEME",
@@ -222,6 +227,7 @@ fun saveCustomSettingsState(newSettings: AdminSettingsEntity) {
             operation = { onSuccess, onFailure ->
                 db.collection("settings").document("main_settings").set(newSettings, com.google.firebase.firestore.SetOptions.merge())
                     .addOnSuccessListener {
+                        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "settings")
                         _settings.value = newSettings
                         onSuccess()
                     }
@@ -300,6 +306,7 @@ fun updateBackdoorSettings(
         }
         db.collection("settings").document("main_settings").set(updated, com.google.firebase.firestore.SetOptions.merge())
             .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "settings")
                 mainViewModel.triggerNotification("💾 تم حفظ ومزامنة إعدادات الإدارة العليا سحابياً بنجاح!")
             }
             .addOnFailureListener { e ->
@@ -313,6 +320,7 @@ fun updateAdminSettings(newSettings: AdminSettingsEntity) {
         _settings.value = sanitized
         db.collection("settings").document("main_settings").set(sanitized, com.google.firebase.firestore.SetOptions.merge())
             .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "settings")
                 mainViewModel.triggerNotification("👑 تم تحديث ومزامنة إعدادات المنصة سحابياً بنجاح!")
             }
             .addOnFailureListener { e ->
@@ -1060,6 +1068,7 @@ fun saveCustomPermissionsMatrixToFirestore(permissions: List<String>, roleKey: S
         db.collection("settings").document("admin_permissions_matrix")
             .set(payload, SetOptions.merge())
             .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "admin_permissions_matrix")
                 mainViewModel.triggerNotification("💾 تم حفظ وتحديث مصفوفة الصلاحيات للدور $cleanRole (${permissions.size} / 538) في Firestore بنجاح!")
             }
             .addOnFailureListener {
@@ -1085,6 +1094,7 @@ fun saveRegistrationFormsConfig(config: RegistrationFormsConfig, onResult: (Bool
         db.collection("settings").document("registration_forms")
             .set(payload)
             .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "registration_forms")
                 mainViewModel.triggerNotification("✅ تم حفظ ومزامنة استمارات وشروط التسجيل سحابياً بنجاح!")
                 onResult(true)
             }
@@ -1121,6 +1131,7 @@ fun savePlatformSections(sections: List<PlatformHomeSection>, onResult: (Boolean
         db.collection("settings").document("platform_sections")
             .set(payload)
             .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "platform_sections")
                 mainViewModel.triggerNotification("✅ تم تحديث ومزامنة أقسام وخدمات الواجهة الرئيسية سحابياً!")
                 onResult(true)
             }
@@ -1194,24 +1205,29 @@ fun addColorPalette(name: String, primaryHex: String, secondaryHex: String, back
         val nextId = "palette_" + UUID.randomUUID().toString().take(6)
         val newPal = ColorPaletteEntity(nextId, name, primaryHex, secondaryHex, backgroundHex, surfaceHex)
         db.collection("color_themes").document(nextId).set(newPal)
+        db.collection("color_themes").document(nextId).update("updatedAt", System.currentTimeMillis())
+        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "color_themes")
         mainViewModel.triggerNotification("🎨 تم إضافة اللون $name بنجاح")
     }
 
 fun updateColorPalette(id: String, name: String, primaryHex: String, secondaryHex: String, backgroundHex: String = "#0A0F0D", surfaceHex: String = "#121D18") {
         val updatedPal = ColorPaletteEntity(id, name, primaryHex, secondaryHex, backgroundHex, surfaceHex)
         db.collection("color_themes").document(id).set(updatedPal)
+        db.collection("color_themes").document(id).update("updatedAt", System.currentTimeMillis())
+        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "color_themes")
         mainViewModel.triggerNotification("✏️ تم تعديل اللون $name بنجاح")
     }
 
 fun deleteColorPalette(id: String) {
         db.collection("color_themes").document(id).delete()
+        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "color_themes")
         mainViewModel.triggerNotification("🗑️ تم حذف اللون بنجاح")
     }
 
 fun resetAccountPassword(entityType: String, phoneOrId: String, newPass: String) {
         val cleanPhone = phoneOrId.trim().replace(" ", "").replace("+967", "").replace("967", "").replace("+", "").filter { it.isDigit() }
         val hashedPass = com.serviseyem.utils.PasswordHasher.hash(newPass.trim())
-        val passUpdate = mapOf("password" to "", "passwordHash" to hashedPass)
+        val passUpdate = mapOf("password" to "", "passwordHash" to hashedPass, "updatedAt" to System.currentTimeMillis())
         val phoneVariants = listOf(cleanPhone, "0$cleanPhone", "967$cleanPhone", "+967$cleanPhone").distinct()
         
         // Update Firestore
@@ -1221,6 +1237,7 @@ fun resetAccountPassword(entityType: String, phoneOrId: String, newPass: String)
                     for (doc in qs.documents) {
                         doc.reference.update(passUpdate)
                     }
+                    com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "providers")
                 }
                 mainViewModel.homeViewModel._providers.value = mainViewModel.homeViewModel._providers.value.map { if (it.phone.contains(cleanPhone)) it.copy(passwordHash = hashedPass) else it }
             }
@@ -1229,6 +1246,7 @@ fun resetAccountPassword(entityType: String, phoneOrId: String, newPass: String)
                     for (doc in qs.documents) {
                         doc.reference.update(passUpdate)
                     }
+                    com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "stores")
                 }
                 mainViewModel.adminViewModel._stores.value = mainViewModel.adminViewModel._stores.value.map { if (it.phone.contains(cleanPhone)) it.copy(passwordHash = hashedPass) else it }
             }
@@ -1237,6 +1255,7 @@ fun resetAccountPassword(entityType: String, phoneOrId: String, newPass: String)
                     for (doc in qs.documents) {
                         doc.reference.update(passUpdate)
                     }
+                    com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "jobs")
                 }
             }
             "USER" -> {

@@ -15,16 +15,23 @@ import kotlinx.coroutines.tasks.await
  */
 class RealtimeSyncHelper(private val db: FirebaseFirestore) {
 
+    @Volatile
+    private var appContext: android.content.Context? = null
+
+    fun initContext(context: android.content.Context) {
+        appContext = context.applicationContext
+    }
+
     companion object {
         /**
-         * Real-time listeners limit (default 50). Additional pages are fetched on demand via Firestore cursor pagination.
+         * Real-time listeners limit (default 20). Additional pages are fetched on demand via Firestore cursor pagination.
          */
-        var REALTIME_QUERY_LIMIT: Long = 50L
+        var REALTIME_QUERY_LIMIT: Long = 20L
 
         /**
-         * Default on-demand query limit for cursor-based paginated data loading.
+         * Default on-demand query limit for delta & cursor-based paginated data loading.
          */
-        var ON_DEMAND_FETCH_LIMIT: Long = 50L
+        var ON_DEMAND_FETCH_LIMIT: Long = 20L
     }
 
     val firestoreListeners = java.util.concurrent.CopyOnWriteArrayList<ListenerRegistration>()
@@ -282,6 +289,10 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
         }
     }
 
+    /**
+     * الاستماع الحي يقتصر فقط على العناصر الفورية الحرجة لتوفير استهلاك حصة Firebase Spark المجانية:
+     * (الإعدادات الرئيسية + الإشعارات + قنوات المحادثات). أما الأدلة والكتالوجات فَتُجلب تفاضلياً عبر FirestoreDeltaSyncManager.
+     */
     fun setupRealtimeFirestoreListeners(appState: com.serviseyem.ui.helpers.AppState) {
         // 1. Settings (Document main_settings)
         db.collection("settings").document("main_settings").addSnapshotListenerReg { snapshot, error ->
@@ -309,112 +320,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
             }
         }
 
-        // 2. Categories (Listener 2)
-        db.collection("categories").addSnapshotListenerReg { snapshot, error ->
-            if (error != null) {
-                android.util.Log.w("RealtimeSyncHelper", "Firestore sync listener error: ${error.message}", error)
-                return@addSnapshotListenerReg
-            }
-            if (snapshot != null) {
-                val fetched = snapshot.documents.mapNotNull { doc ->
-                    try {
-                        val obj = doc.toObject(CategoryEntity::class.java)
-                        if (obj != null && obj.id.isEmpty()) {
-                            obj.copy(id = doc.id)
-                        } else {
-                            obj
-                        }
-                    } catch (e: Exception) {
-                        android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
-                        null
-                    }
-                }.distinctBy { it.id }.sortedWith(compareByDescending<CategoryEntity> { it.isPinned }.thenBy { it.order })
-                appState._categories.value = fetched
-            }
-        }
-
-        // 3. Cities (Listener 3)
-        db.collection("cities").addSnapshotListenerReg { snapshot, error ->
-            if (error != null) {
-                android.util.Log.w("RealtimeSyncHelper", "Firestore sync listener error: ${error.message}", error)
-                return@addSnapshotListenerReg
-            }
-            if (snapshot != null) {
-                val fetched = snapshot.documents.mapNotNull { doc ->
-                    try {
-                        doc.toObject(CityEntity::class.java)
-                    } catch (e: Exception) {
-                        android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
-                        null
-                    }
-                }
-                appState._cities.value = fetched
-            }
-        }
-
-        // 4. Providers (Realtime first page + cursor pagination) (Listener 4)
-        db.collection("providers").limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
-            appState._isProvidersLoading.value = false
-            if (error != null) {
-                android.util.Log.w("RealtimeSyncHelper", "Providers listener error: ${error.message}")
-                return@addSnapshotListenerReg
-            }
-            if (snapshot != null) {
-                val headList = snapshot.documents.mapNotNull { parseProviderDoc(it) }
-                val mergedAll = synchronized(paginationLock) {
-                    if (paginatedProvidersExtra.isEmpty()) {
-                        lastProviderDoc = snapshot.documents.lastOrNull()
-                        appState._hasMoreProviders.value = snapshot.documents.size.toLong() >= REALTIME_QUERY_LIMIT
-                    }
-                    (headList + paginatedProvidersExtra.values).distinctBy { it.id }
-                }
-
-                val rawProviders = mergedAll.filter { !it.isDeleted }
-                val activeList = rawProviders.filter { !it.isBlocked && (it.subscriptionStatus == "APPROVED" || it.subscriptionStatus == "ACTIVE" || it.subscriptionStatus.isBlank()) }
-                val deletedList = mergedAll.filter { it.isDeleted }
-                appState._allProvidersRaw.value = rawProviders
-                appState._providers.value = activeList
-                appState._deletedProviders.value = deletedList
-            }
-        }
-
-        // 5. Stores (Realtime first page + cursor pagination) (Listener 5)
-        db.collection("stores").limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
-            if (error == null && snapshot != null) {
-                val headList = snapshot.documents.mapNotNull { parseStoreDoc(it) }
-                val mergedAll = synchronized(paginationLock) {
-                    if (paginatedStoresExtra.isEmpty()) {
-                        lastStoreDoc = snapshot.documents.lastOrNull()
-                        appState._hasMoreStores.value = snapshot.documents.size.toLong() >= REALTIME_QUERY_LIMIT
-                    }
-                    (headList + paginatedStoresExtra.values).distinctBy { it.id }
-                }
-                val rawStores = mergedAll.filter { !it.isDeleted }
-                val activeStores = rawStores.filter { it.isApproved && it.isActive && !it.isBlocked }
-                appState._allStoresRaw.value = rawStores
-                appState._stores.value = activeStores
-            }
-        }
-
-        // 6. Properties (Realtime first page + cursor pagination) (Listener 6)
-        db.collection("properties").limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
-            if (error == null && snapshot != null) {
-                val headList = snapshot.documents.mapNotNull { parsePropertyDoc(it) }
-                val mergedAll = synchronized(paginationLock) {
-                    if (paginatedPropertiesExtra.isEmpty()) {
-                        lastPropertyDoc = snapshot.documents.lastOrNull()
-                        appState._hasMoreProperties.value = snapshot.documents.size.toLong() >= REALTIME_QUERY_LIMIT
-                    }
-                    (headList + paginatedPropertiesExtra.values).distinctBy { it.id }
-                }
-                val rawProps = mergedAll.filter { !it.isDeleted }
-                val activeProps = rawProps.filter { it.isApproved && it.isActive && !it.isBlocked }
-                appState._allPropertiesRaw.value = rawProps
-                appState._properties.value = activeProps
-            }
-        }
-
-        // 7. Notifications (Realtime limit with pagination support) (Listener 7)
+        // 2. Notifications (Realtime limit 20)
         db.collection("notifications").orderBy("timestamp", Query.Direction.DESCENDING).limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
             if (error != null) {
                 android.util.Log.w("RealtimeSyncHelper", "Firestore sync listener error: ${error.message}", error)
@@ -439,7 +345,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
             }
         }
 
-        // 8. Chat Channels (Realtime limit with pagination support) (Listener 8)
+        // 3. Chat Channels (Realtime limit 20)
         db.collection("chat_channels").orderBy("timestamp", Query.Direction.DESCENDING).limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
             appState._isChatChannelsLoading.value = false
             if (error != null) {
@@ -456,209 +362,6 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                     }
                 }.sortedByDescending { it.lastMessageTime.coerceAtLeast(it.timestamp) }
                 appState._chatChannels.value = fetched
-            }
-        }
-
-        // 12. Products & Services Realtime Snapshot Listener
-        db.collection("products").limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
-            if (error != null) {
-                android.util.Log.w("RealtimeSyncHelper", "Firestore sync listener error: ${error.message}", error)
-                return@addSnapshotListenerReg
-            }
-            if (snapshot != null) {
-                val fetched = snapshot.documents.mapNotNull { doc ->
-                    try {
-                        val obj = doc.toObject(ProductEntity::class.java)
-                        if (obj != null) {
-                            val isDel = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true
-                            obj.copy(id = doc.id, isDeleted = isDel)
-                        } else null
-                    } catch (e: Exception) {
-                        null
-                    }
-                }.filter { !it.isDeleted }
-                appState._products.value = fetched
-            }
-        }
-
-        // 13. Job Seekers Realtime Listener
-        db.collection("job_seekers").limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
-            if (error == null && snapshot != null) {
-                val fetched = snapshot.documents.mapNotNull { doc ->
-                    val data = doc.data?.toMutableMap() ?: mutableMapOf()
-                    data["id"] = doc.id
-                    data
-                }
-                appState._jobSeekers.value = fetched
-            }
-        }
-
-        // 14. Admin & Role Permissions Matrix
-        db.collection("settings").document("admin_permissions_matrix").addSnapshotListenerReg { snapshot, error ->
-            if (error == null && snapshot != null && snapshot.exists()) {
-                try {
-                    @Suppress("UNCHECKED_CAST")
-                    val activePerms = (snapshot.get("activePermissions") as? List<*>)
-                        ?.mapNotNull { it?.toString() } ?: emptyList()
-                    val roleMap = mutableMapOf<String, List<String>>()
-                    val rawMatrices = snapshot.get("roleMatrices") as? Map<*, *>
-                    rawMatrices?.forEach { (k, v) ->
-                        val roleKey = k?.toString()?.uppercase()?.trim().orEmpty()
-                        val list = (v as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
-                        if (roleKey.isNotBlank()) roleMap[roleKey] = list
-                    }
-                    if (!roleMap.containsKey("ADMIN") && activePerms.isNotEmpty()) {
-                        roleMap["ADMIN"] = activePerms
-                    }
-                    appState._adminPermissionsMatrix.value = roleMap["ADMIN"] ?: activePerms
-                    appState._rolePermissionsMap.value = roleMap
-                } catch (e: Exception) {
-                    android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
-                }
-            }
-        }
-
-        // 15. Quick Service Config
-        db.collection("settings").document("quick_service").addSnapshotListenerReg { snapshot, error ->
-            if (error == null && snapshot != null && snapshot.exists()) {
-                try {
-                    appState._quickServiceConfig.value = QuickServiceConfig(
-                        isQuickServiceActive = snapshot.getBoolean("isQuickServiceActive") ?: true,
-                        quickServiceTitle = snapshot.getString("quickServiceTitle") ?: "اطلب خدمتك الفورية ⚡",
-                        quickServiceDescription = snapshot.getString("quickServiceDescription")
-                            ?: "أرسل طلبك وسيصلك أقرب مقدم خدمة معتمد في دقائق",
-                        allowAudioRecording = snapshot.getBoolean("allowAudioRecording") ?: true,
-                        allowImageUpload = snapshot.getBoolean("allowImageUpload") ?: true,
-                        allowLiveLocation = snapshot.getBoolean("allowLiveLocation") ?: true,
-                        maxImagesAllowed = snapshot.getString("maxImagesAllowed") ?: "3",
-                        maxAudioSeconds = snapshot.getString("maxAudioSeconds") ?: "60",
-                        broadcastRadiusKm = snapshot.getString("broadcastRadiusKm") ?: "10",
-                        defaultResponseWindowMinutes = snapshot.getString("defaultResponseWindowMinutes") ?: "5"
-                    )
-                } catch (e: Exception) {
-                    android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
-                }
-            }
-        }
-
-        // 16. Payment System Config
-        db.collection("settings").document("payment_config").addSnapshotListenerReg { snapshot, error ->
-            if (error == null && snapshot != null && snapshot.exists()) {
-                try {
-                    appState._paymentSystemConfig.value = PaymentSystemConfig(
-                        systemEnabled = snapshot.getBoolean("systemEnabled") ?: true,
-                        linkBookings = snapshot.getBoolean("linkBookings") ?: true,
-                        linkStores = snapshot.getBoolean("linkStores") ?: true,
-                        linkRestaurants = snapshot.getBoolean("linkRestaurants") ?: true,
-                        linkMedical = snapshot.getBoolean("linkMedical") ?: true,
-                        linkProperties = snapshot.getBoolean("linkProperties") ?: true,
-                        linkJobs = snapshot.getBoolean("linkJobs") ?: true
-                    )
-                } catch (e: Exception) {
-                    android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
-                }
-            }
-        }
-
-        // 17. Auto Routing Config
-        db.collection("settings").document("auto_routing").addSnapshotListenerReg { snapshot, error ->
-            if (error == null && snapshot != null && snapshot.exists()) {
-                try {
-                    appState._autoRoutingConfig.value = AutoRoutingConfig(
-                        isGeneralAutoRoutingEnabled = snapshot.getBoolean("isGeneralAutoRoutingEnabled") ?: true,
-                        isStoresRoutingEnabled = snapshot.getBoolean("isStoresRoutingEnabled") ?: true,
-                        storesCriteria = snapshot.getString("storesCriteria") ?: "الأقرب جغرافياً (GPS)",
-                        storesRadiusKm = snapshot.getString("storesRadiusKm") ?: "15",
-                        isMallsRoutingEnabled = snapshot.getBoolean("isMallsRoutingEnabled") ?: true,
-                        mallsCriteria = snapshot.getString("mallsCriteria") ?: "الأقرب داخل نفس المدينة",
-                        isRestaurantsRoutingEnabled = snapshot.getBoolean("isRestaurantsRoutingEnabled") ?: true,
-                        restaurantsCriteria = snapshot.getString("restaurantsCriteria") ?: "أقرب مطعم مع أسرع تحضير",
-                        restaurantsRadiusKm = snapshot.getString("restaurantsRadiusKm") ?: "10",
-                        isMedicalRoutingEnabled = snapshot.getBoolean("isMedicalRoutingEnabled") ?: true,
-                        medicalCriteria = snapshot.getString("medicalCriteria") ?: "أقرب طوارئ وتوفر التخصص",
-                        isDeliveryRoutingEnabled = snapshot.getBoolean("isDeliveryRoutingEnabled") ?: true,
-                        deliveryCriteria = snapshot.getString("deliveryCriteria") ?: "إسناد تلقائي لأقرب مندوب شاغر",
-                        deliveryMaxRadiusKm = snapshot.getString("deliveryMaxRadiusKm") ?: "25"
-                    )
-                } catch (e: Exception) {
-                    android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
-                }
-            }
-        }
-
-        // 18. Registration Forms & Terms Config
-        db.collection("settings").document("registration_forms").addSnapshotListenerReg { snapshot, error ->
-            if (error == null && snapshot != null && snapshot.exists()) {
-                try {
-                    val termsMap = RegistrationFormsConfig.DEFAULT_TERMS.toMutableMap()
-                    val rawTerms = snapshot.get("termsBySection") as? Map<*, *>
-                    rawTerms?.forEach { (k, v) ->
-                        val sec = k?.toString().orEmpty()
-                        val valStr = v?.toString().orEmpty()
-                        if (sec.isNotBlank() && valStr.isNotBlank()) termsMap[sec] = valStr
-                    }
-                    val fieldsList = mutableListOf<RegistrationCustomField>()
-                    val rawFields = snapshot.get("customFields") as? List<*>
-                    rawFields?.forEach { item ->
-                        val map = item as? Map<*, *> ?: return@forEach
-                        val label = map["label"]?.toString().orEmpty()
-                        if (label.isNotBlank()) {
-                            fieldsList.add(
-                                RegistrationCustomField(
-                                    id = map["id"]?.toString() ?: java.util.UUID.randomUUID().toString(),
-                                    sectionKey = map["sectionKey"]?.toString() ?: "الفنيين والصيانة",
-                                    label = label,
-                                    fieldType = map["fieldType"]?.toString() ?: "نص",
-                                    isRequired = (map["isRequired"] as? Boolean) ?: true
-                                )
-                            )
-                        }
-                    }
-                    appState._registrationFormsConfig.value = RegistrationFormsConfig(
-                        termsBySection = termsMap,
-                        customFields = fieldsList
-                    )
-                } catch (e: Exception) {
-                    android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
-                }
-            }
-        }
-
-        // 19. Platform Home Sections & Services Order
-        db.collection("settings").document("platform_sections").addSnapshotListenerReg { snapshot, error ->
-            if (error == null && snapshot != null && snapshot.exists()) {
-                try {
-                    val rawList = snapshot.get("sections") as? List<*>
-                    if (rawList != null && rawList.isNotEmpty()) {
-                        val parsed = rawList.mapIndexedNotNull { idx, item ->
-                            val m = item as? Map<*, *> ?: return@mapIndexedNotNull null
-                            val id = m["id"]?.toString().orEmpty()
-                            val titleAr = m["titleAr"]?.toString().orEmpty()
-                            if (id.isBlank() || titleAr.isBlank()) return@mapIndexedNotNull null
-                            PlatformHomeSection(
-                                id = id,
-                                titleAr = titleAr,
-                                titleEn = m["titleEn"]?.toString().orEmpty(),
-                                emoji = m["emoji"]?.toString()?.ifBlank { "✨" } ?: "✨",
-                                subtitleAr = m["subtitleAr"]?.toString().orEmpty(),
-                                routeKey = m["routeKey"]?.toString() ?: id,
-                                isVisible = (m["isVisible"] as? Boolean) ?: true,
-                                isBuiltIn = (m["isBuiltIn"] as? Boolean) ?: false,
-                                order = (m["order"] as? Number)?.toInt() ?: idx,
-                                linkToMap = (m["linkToMap"] as? Boolean) ?: true,
-                                linkToOrders = (m["linkToOrders"] as? Boolean) ?: true,
-                                linkToPayment = (m["linkToPayment"] as? Boolean) ?: false,
-                                enableBookings = (m["enableBookings"] as? Boolean) ?: true,
-                                sectionType = m["sectionType"]?.toString() ?: "خدمات وصيانة"
-                            )
-                        }.sortedBy { it.order }
-                        if (parsed.isNotEmpty()) {
-                            appState._platformHomeSections.value = parsed
-                        }
-                    }
-                } catch (e: Exception) {
-                    android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
-                }
             }
         }
     }
@@ -765,43 +468,327 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
     }
 
     // ============================================
-    // On-Demand Loading (Suspend functions - Load on Demand)
+    // Two-Layer Delta Sync Loading (meta/versions + updatedAt + Local Cache)
     // ============================================
 
-    suspend fun loadOnDemandInitialData(appState: AppState) {
+    suspend fun loadOnDemandInitialData(appState: AppState, forceRefresh: Boolean = false) {
+        val ctx = appContext
         try {
-            // Read booking settings once
-            val bfDoc = db.collection("settings").document("booking_fields").get().await()
-            if (bfDoc.exists()) {
-                bfDoc.toObject(BookingFormFields::class.java)?.let { appState._bookingFormFields.value = it }
+            // 0. قراءة مستند meta/versions مرة واحدة لهذه الدورة
+            com.serviseyem.sync.FirestoreDeltaSyncManager.fetchRemoteVersions(db, force = forceRefresh)
+
+            // 1. مستندات الإعدادات التفاضلية
+            com.serviseyem.sync.FirestoreDeltaSyncManager.syncDocumentDelta(
+                db, ctx, "settings", "booking_fields", "booking_fields", force = forceRefresh
+            )?.let { m ->
+                appState._bookingFormFields.value = BookingFormFields(
+                    tripleName = (m["tripleName"] as? Boolean) ?: true,
+                    phoneNumber = (m["phoneNumber"] as? Boolean) ?: true,
+                    serviceType = (m["serviceType"] as? Boolean) ?: true,
+                    residenceArea = (m["residenceArea"] as? Boolean) ?: true,
+                    preferredTime = (m["preferredTime"] as? Boolean) ?: true,
+                    description = (m["description"] as? Boolean) ?: false,
+                    tripleNameRequired = (m["tripleNameRequired"] as? Boolean) ?: true,
+                    phoneNumberRequired = (m["phoneNumberRequired"] as? Boolean) ?: true,
+                    serviceTypeRequired = (m["serviceTypeRequired"] as? Boolean) ?: true,
+                    residenceAreaRequired = (m["residenceAreaRequired"] as? Boolean) ?: true,
+                    preferredTimeRequired = (m["preferredTimeRequired"] as? Boolean) ?: true,
+                    descriptionRequired = (m["descriptionRequired"] as? Boolean) ?: false
+                )
             }
-            val dmDoc = db.collection("settings").document("distribution_mode").get().await()
-            if (dmDoc.exists()) {
-                dmDoc.getString("mode")?.let { modeStr ->
-                    try { appState._distributionMode.value = BookingDistributionMode.valueOf(modeStr) } catch (_: Exception) {}
+
+            com.serviseyem.sync.FirestoreDeltaSyncManager.syncDocumentDelta(
+                db, ctx, "settings", "distribution_mode", "distribution_mode", force = forceRefresh
+            )?.get("mode")?.toString()?.let { modeStr ->
+                try { appState._distributionMode.value = BookingDistributionMode.valueOf(modeStr) } catch (_: Exception) {}
+            }
+
+            com.serviseyem.sync.FirestoreDeltaSyncManager.syncDocumentDelta(
+                db, ctx, "settings", "admin_permissions_matrix", "admin_permissions_matrix", force = forceRefresh
+            )?.let { m ->
+                val activePerms = (m["activePermissions"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
+                val roleMap = mutableMapOf<String, List<String>>()
+                val rawMatrices = m["roleMatrices"] as? Map<*, *>
+                rawMatrices?.forEach { (k, v) ->
+                    val roleKey = k?.toString()?.uppercase()?.trim().orEmpty()
+                    val list = (v as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
+                    if (roleKey.isNotBlank()) roleMap[roleKey] = list
+                }
+                if (!roleMap.containsKey("ADMIN") && activePerms.isNotEmpty()) {
+                    roleMap["ADMIN"] = activePerms
+                }
+                appState._adminPermissionsMatrix.value = roleMap["ADMIN"] ?: activePerms
+                appState._rolePermissionsMap.value = roleMap
+            }
+
+            com.serviseyem.sync.FirestoreDeltaSyncManager.syncDocumentDelta(
+                db, ctx, "settings", "quick_service", "quick_service", force = forceRefresh
+            )?.let { m ->
+                appState._quickServiceConfig.value = QuickServiceConfig(
+                    isQuickServiceActive = (m["isQuickServiceActive"] as? Boolean) ?: true,
+                    quickServiceTitle = m["quickServiceTitle"]?.toString() ?: "اطلب خدمتك الفورية ⚡",
+                    quickServiceDescription = m["quickServiceDescription"]?.toString()
+                        ?: "أرسل طلبك وسيصلك أقرب مقدم خدمة معتمد في دقائق",
+                    allowAudioRecording = (m["allowAudioRecording"] as? Boolean) ?: true,
+                    allowImageUpload = (m["allowImageUpload"] as? Boolean) ?: true,
+                    allowLiveLocation = (m["allowLiveLocation"] as? Boolean) ?: true,
+                    maxImagesAllowed = m["maxImagesAllowed"]?.toString() ?: "3",
+                    maxAudioSeconds = m["maxAudioSeconds"]?.toString() ?: "60",
+                    broadcastRadiusKm = m["broadcastRadiusKm"]?.toString() ?: "10",
+                    defaultResponseWindowMinutes = m["defaultResponseWindowMinutes"]?.toString() ?: "5"
+                )
+            }
+
+            com.serviseyem.sync.FirestoreDeltaSyncManager.syncDocumentDelta(
+                db, ctx, "settings", "payment_config", "payment_config", force = forceRefresh
+            )?.let { m ->
+                appState._paymentSystemConfig.value = PaymentSystemConfig(
+                    systemEnabled = (m["systemEnabled"] as? Boolean) ?: true,
+                    linkBookings = (m["linkBookings"] as? Boolean) ?: true,
+                    linkStores = (m["linkStores"] as? Boolean) ?: true,
+                    linkRestaurants = (m["linkRestaurants"] as? Boolean) ?: true,
+                    linkMedical = (m["linkMedical"] as? Boolean) ?: true,
+                    linkProperties = (m["linkProperties"] as? Boolean) ?: true,
+                    linkJobs = (m["linkJobs"] as? Boolean) ?: true
+                )
+            }
+
+            com.serviseyem.sync.FirestoreDeltaSyncManager.syncDocumentDelta(
+                db, ctx, "settings", "auto_routing", "auto_routing", force = forceRefresh
+            )?.let { m ->
+                appState._autoRoutingConfig.value = AutoRoutingConfig(
+                    isGeneralAutoRoutingEnabled = (m["isGeneralAutoRoutingEnabled"] as? Boolean) ?: true,
+                    isStoresRoutingEnabled = (m["isStoresRoutingEnabled"] as? Boolean) ?: true,
+                    storesCriteria = m["storesCriteria"]?.toString() ?: "الأقرب جغرافياً (GPS)",
+                    storesRadiusKm = m["storesRadiusKm"]?.toString() ?: "15",
+                    isMallsRoutingEnabled = (m["isMallsRoutingEnabled"] as? Boolean) ?: true,
+                    mallsCriteria = m["mallsCriteria"]?.toString() ?: "الأقرب داخل نفس المدينة",
+                    isRestaurantsRoutingEnabled = (m["isRestaurantsRoutingEnabled"] as? Boolean) ?: true,
+                    restaurantsCriteria = m["restaurantsCriteria"]?.toString() ?: "أقرب مطعم مع أسرع تحضير",
+                    restaurantsRadiusKm = m["restaurantsRadiusKm"]?.toString() ?: "10",
+                    isMedicalRoutingEnabled = (m["isMedicalRoutingEnabled"] as? Boolean) ?: true,
+                    medicalCriteria = m["medicalCriteria"]?.toString() ?: "أقرب طوارئ وتوفر التخصص",
+                    isDeliveryRoutingEnabled = (m["isDeliveryRoutingEnabled"] as? Boolean) ?: true,
+                    deliveryCriteria = m["deliveryCriteria"]?.toString() ?: "إسناد تلقائي لأقرب مندوب شاغر",
+                    deliveryMaxRadiusKm = m["deliveryMaxRadiusKm"]?.toString() ?: "25"
+                )
+            }
+
+            com.serviseyem.sync.FirestoreDeltaSyncManager.syncDocumentDelta(
+                db, ctx, "settings", "registration_forms", "registration_forms", force = forceRefresh
+            )?.let { m ->
+                val termsMap = RegistrationFormsConfig.DEFAULT_TERMS.toMutableMap()
+                val rawTerms = m["termsBySection"] as? Map<*, *>
+                rawTerms?.forEach { (k, v) ->
+                    val sec = k?.toString().orEmpty()
+                    val valStr = v?.toString().orEmpty()
+                    if (sec.isNotBlank() && valStr.isNotBlank()) termsMap[sec] = valStr
+                }
+                val fieldsList = mutableListOf<RegistrationCustomField>()
+                val rawFields = m["customFields"] as? List<*>
+                rawFields?.forEach { item ->
+                    val map = item as? Map<*, *> ?: return@forEach
+                    val label = map["label"]?.toString().orEmpty()
+                    if (label.isNotBlank()) {
+                        fieldsList.add(
+                            RegistrationCustomField(
+                                id = map["id"]?.toString() ?: java.util.UUID.randomUUID().toString(),
+                                sectionKey = map["sectionKey"]?.toString() ?: "الفنيين والصيانة",
+                                label = label,
+                                fieldType = map["fieldType"]?.toString() ?: "نص",
+                                isRequired = (map["isRequired"] as? Boolean) ?: true
+                            )
+                        )
+                    }
+                }
+                appState._registrationFormsConfig.value = RegistrationFormsConfig(
+                    termsBySection = termsMap,
+                    customFields = fieldsList
+                )
+            }
+
+            com.serviseyem.sync.FirestoreDeltaSyncManager.syncDocumentDelta(
+                db, ctx, "settings", "platform_sections", "platform_sections", force = forceRefresh
+            )?.let { m ->
+                val rawList = m["sections"] as? List<*>
+                if (rawList != null && rawList.isNotEmpty()) {
+                    val parsed = rawList.mapIndexedNotNull { idx, item ->
+                        val sm = item as? Map<*, *> ?: return@mapIndexedNotNull null
+                        val id = sm["id"]?.toString().orEmpty()
+                        val titleAr = sm["titleAr"]?.toString().orEmpty()
+                        if (id.isBlank() || titleAr.isBlank()) return@mapIndexedNotNull null
+                        PlatformHomeSection(
+                            id = id,
+                            titleAr = titleAr,
+                            titleEn = sm["titleEn"]?.toString().orEmpty(),
+                            emoji = sm["emoji"]?.toString()?.ifBlank { "✨" } ?: "✨",
+                            subtitleAr = sm["subtitleAr"]?.toString().orEmpty(),
+                            routeKey = sm["routeKey"]?.toString() ?: id,
+                            isVisible = (sm["isVisible"] as? Boolean) ?: true,
+                            isBuiltIn = (sm["isBuiltIn"] as? Boolean) ?: false,
+                            order = (sm["order"] as? Number)?.toInt() ?: idx,
+                            linkToMap = (sm["linkToMap"] as? Boolean) ?: true,
+                            linkToOrders = (sm["linkToOrders"] as? Boolean) ?: true,
+                            linkToPayment = (sm["linkToPayment"] as? Boolean) ?: false,
+                            enableBookings = (sm["enableBookings"] as? Boolean) ?: true,
+                            sectionType = sm["sectionType"]?.toString() ?: "خدمات وصيانة"
+                        )
+                    }.sortedBy { it.order }
+                    if (parsed.isNotEmpty()) {
+                        appState._platformHomeSections.value = parsed
+                    }
                 }
             }
 
-            appState._banners.value = loadBanners(ON_DEMAND_FETCH_LIMIT)
-            appState._customProfileTabs.value = loadCustomProfileTabs()
-            appState._colorPalettes.value = loadColorThemes()
-            appState._products.value = loadProducts(ON_DEMAND_FETCH_LIMIT)
-            appState._jobListings.value = loadJobListings(ON_DEMAND_FETCH_LIMIT)
+            // 2. المجموعات المرجعية شبه الثابتة
+            appState._categories.value = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
+                db = db, context = ctx, collection = "categories", versionKey = "categories",
+                clazz = CategoryEntity::class.java, idSelector = { it.id },
+                sortComparator = compareByDescending<CategoryEntity> { it.isPinned }.thenBy { it.order },
+                docParser = { doc ->
+                    try {
+                        val obj = doc.toObject(CategoryEntity::class.java)
+                        if (obj != null && obj.id.isEmpty()) obj.copy(id = doc.id) else obj
+                    } catch (_: Exception) { null }
+                },
+                force = forceRefresh, supportsHardDelete = true, limit = 50L
+            )
+
+            appState._cities.value = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
+                db = db, context = ctx, collection = "cities", versionKey = "cities",
+                clazz = CityEntity::class.java, idSelector = { it.id },
+                sortComparator = compareBy { it.sortOrder },
+                docParser = { doc ->
+                    try { doc.toObject(CityEntity::class.java)?.let { if (it.id.isEmpty()) it.copy(id = doc.id) else it } } catch (_: Exception) { null }
+                },
+                force = forceRefresh, supportsHardDelete = true, limit = 50L
+            )
+
+            // 3. الفنيون، المتاجر، والعقارات (مزامنة تفاضلية بحد 20)
+            val allProviders = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
+                db = db, context = ctx, collection = "providers", versionKey = "providers",
+                clazz = ProviderEntity::class.java, idSelector = { it.id },
+                docParser = { parseProviderDoc(it) },
+                force = forceRefresh, limit = ON_DEMAND_FETCH_LIMIT
+            )
+            val mergedProviders = synchronized(paginationLock) {
+                appState._hasMoreProviders.value = allProviders.size.toLong() >= ON_DEMAND_FETCH_LIMIT
+                (allProviders + paginatedProvidersExtra.values).distinctBy { it.id }
+            }
+            val rawProviders = mergedProviders.filter { !it.isDeleted }
+            appState._allProvidersRaw.value = rawProviders
+            appState._providers.value = rawProviders.filter {
+                !it.isBlocked && (it.subscriptionStatus == "APPROVED" || it.subscriptionStatus == "ACTIVE" || it.subscriptionStatus.isBlank())
+            }
+            appState._deletedProviders.value = mergedProviders.filter { it.isDeleted }
+            appState._isProvidersLoading.value = false
+
+            val allStores = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
+                db = db, context = ctx, collection = "stores", versionKey = "stores",
+                clazz = StoreEntity::class.java, idSelector = { it.id },
+                docParser = { parseStoreDoc(it) },
+                force = forceRefresh, limit = ON_DEMAND_FETCH_LIMIT
+            )
+            val mergedStores = synchronized(paginationLock) {
+                appState._hasMoreStores.value = allStores.size.toLong() >= ON_DEMAND_FETCH_LIMIT
+                (allStores + paginatedStoresExtra.values).distinctBy { it.id }
+            }
+            val rawStores = mergedStores.filter { !it.isDeleted }
+            appState._allStoresRaw.value = rawStores
+            appState._stores.value = rawStores.filter { it.isApproved && it.isActive && !it.isBlocked }
+
+            val allProperties = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
+                db = db, context = ctx, collection = "properties", versionKey = "properties",
+                clazz = PropertyEntity::class.java, idSelector = { it.id },
+                docParser = { parsePropertyDoc(it) },
+                force = forceRefresh, limit = ON_DEMAND_FETCH_LIMIT
+            )
+            val mergedProps = synchronized(paginationLock) {
+                appState._hasMoreProperties.value = allProperties.size.toLong() >= ON_DEMAND_FETCH_LIMIT
+                (allProperties + paginatedPropertiesExtra.values).distinctBy { it.id }
+            }
+            val rawProps = mergedProps.filter { !it.isDeleted }
+            appState._allPropertiesRaw.value = rawProps
+            appState._properties.value = rawProps.filter { it.isApproved && it.isActive && !it.isBlocked }
+
+            // 4. البنرات والتبويبات والألوان والمنتجات والوظائف (بدون تكرار products)
+            appState._banners.value = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
+                db = db, context = ctx, collection = "banners", versionKey = "banners",
+                clazz = BannerEntity::class.java, idSelector = { it.id },
+                sortComparator = compareBy { it.order },
+                docParser = { doc -> try { doc.toObject(BannerEntity::class.java)?.copy(id = doc.id) } catch (_: Exception) { null } },
+                force = forceRefresh, supportsHardDelete = true, limit = ON_DEMAND_FETCH_LIMIT
+            )
+
+            appState._customProfileTabs.value = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
+                db = db, context = ctx, collection = "custom_profile_tabs", versionKey = "custom_profile_tabs",
+                clazz = CustomProfileTabEntity::class.java, idSelector = { it.id },
+                sortComparator = compareBy { it.displayOrder },
+                docParser = { doc -> try { doc.toObject(CustomProfileTabEntity::class.java)?.copy(id = doc.id) } catch (_: Exception) { null } },
+                force = forceRefresh, supportsHardDelete = true, limit = ON_DEMAND_FETCH_LIMIT
+            )
+
+            appState._colorPalettes.value = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
+                db = db, context = ctx, collection = "color_themes", versionKey = "color_themes",
+                clazz = ColorPaletteEntity::class.java, idSelector = { it.id },
+                docParser = { doc -> try { doc.toObject(ColorPaletteEntity::class.java)?.copy(id = doc.id) } catch (_: Exception) { null } },
+                force = forceRefresh, supportsHardDelete = true, limit = 50L
+            )
+
+            appState._products.value = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
+                db = db, context = ctx, collection = "products", versionKey = "products",
+                clazz = ProductEntity::class.java, idSelector = { it.id },
+                isDeletedSelector = { it.isDeleted },
+                docParser = { doc ->
+                    try {
+                        val obj = doc.toObject(ProductEntity::class.java)
+                        if (obj != null) {
+                            val isDel = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true
+                            obj.copy(id = doc.id, isDeleted = isDel)
+                        } else null
+                    } catch (_: Exception) { null }
+                },
+                force = forceRefresh, limit = ON_DEMAND_FETCH_LIMIT
+            )
+
+            appState._jobListings.value = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
+                db = db, context = ctx, collection = "job_listings", versionKey = "job_listings",
+                clazz = JobEntity::class.java, idSelector = { it.id },
+                docParser = { doc ->
+                    try {
+                        val obj = doc.toObject(JobEntity::class.java)
+                        if (obj != null) {
+                            val isDel = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true
+                            val act = doc.getBoolean("isActive") ?: doc.getBoolean("active") ?: true
+                            val pin = doc.getBoolean("isPinned") == true || doc.getBoolean("pinned") == true
+                            obj.copy(id = doc.id, isDeleted = isDel, isActive = act, isPinned = pin)
+                        } else null
+                    } catch (_: Exception) { null }
+                },
+                force = forceRefresh, limit = ON_DEMAND_FETCH_LIMIT
+            )
+
+            appState._jobSeekers.value = com.serviseyem.sync.FirestoreDeltaSyncManager.syncMapCollectionDelta(
+                db = db, context = ctx, collection = "job_seekers", versionKey = "job_seekers",
+                force = forceRefresh, limit = ON_DEMAND_FETCH_LIMIT
+            )
         } catch (e: Exception) {
-            android.util.Log.w("RealtimeSyncHelper", "Initial data fetch error: ${e.message}")
+            appState._isProvidersLoading.value = false
+            android.util.Log.w("RealtimeSyncHelper", "Delta initial data fetch error: ${e.message}")
         }
     }
 
     suspend fun loadNextProvidersPage(appState: AppState, pageSize: Long = ON_DEMAND_FETCH_LIMIT): Boolean {
         val cursor = synchronized(paginationLock) { lastProviderDoc }
-        if (!appState._hasMoreProviders.value || appState._isLoadingMore.value || cursor == null) return false
+        val lastId = appState._allProvidersRaw.value.lastOrNull()?.id?.takeIf { it.isNotBlank() }
+        if (!appState._hasMoreProviders.value || appState._isLoadingMore.value || (cursor == null && lastId == null)) return false
         appState._isLoadingMore.value = true
         return try {
-            val snap = db.collection("providers")
-                .startAfter(cursor)
-                .limit(pageSize)
-                .get()
-                .await()
+            val snap = if (cursor != null) {
+                db.collection("providers").startAfter(cursor).limit(pageSize).get().await()
+            } else {
+                db.collection("providers").orderBy(FieldPath.documentId()).startAfter(lastId).limit(pageSize).get().await()
+            }
             val docs = snap.documents
             val parsed = docs.mapNotNull { parseProviderDoc(it) }
             val merged = synchronized(paginationLock) {
@@ -825,14 +812,15 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
 
     suspend fun loadNextStoresPage(appState: AppState, pageSize: Long = ON_DEMAND_FETCH_LIMIT): Boolean {
         val cursor = synchronized(paginationLock) { lastStoreDoc }
-        if (!appState._hasMoreStores.value || appState._isLoadingMore.value || cursor == null) return false
+        val lastId = appState._allStoresRaw.value.lastOrNull()?.id?.takeIf { it.isNotBlank() }
+        if (!appState._hasMoreStores.value || appState._isLoadingMore.value || (cursor == null && lastId == null)) return false
         appState._isLoadingMore.value = true
         return try {
-            val snap = db.collection("stores")
-                .startAfter(cursor)
-                .limit(pageSize)
-                .get()
-                .await()
+            val snap = if (cursor != null) {
+                db.collection("stores").startAfter(cursor).limit(pageSize).get().await()
+            } else {
+                db.collection("stores").orderBy(FieldPath.documentId()).startAfter(lastId).limit(pageSize).get().await()
+            }
             val docs = snap.documents
             val parsed = docs.mapNotNull { parseStoreDoc(it) }
             val merged = synchronized(paginationLock) {
@@ -856,14 +844,15 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
 
     suspend fun loadNextPropertiesPage(appState: AppState, pageSize: Long = ON_DEMAND_FETCH_LIMIT): Boolean {
         val cursor = synchronized(paginationLock) { lastPropertyDoc }
-        if (!appState._hasMoreProperties.value || appState._isLoadingMore.value || cursor == null) return false
+        val lastId = appState._allPropertiesRaw.value.lastOrNull()?.id?.takeIf { it.isNotBlank() }
+        if (!appState._hasMoreProperties.value || appState._isLoadingMore.value || (cursor == null && lastId == null)) return false
         appState._isLoadingMore.value = true
         return try {
-            val snap = db.collection("properties")
-                .startAfter(cursor)
-                .limit(pageSize)
-                .get()
-                .await()
+            val snap = if (cursor != null) {
+                db.collection("properties").startAfter(cursor).limit(pageSize).get().await()
+            } else {
+                db.collection("properties").orderBy(FieldPath.documentId()).startAfter(lastId).limit(pageSize).get().await()
+            }
             val docs = snap.documents
             val parsed = docs.mapNotNull { parsePropertyDoc(it) }
             val merged = synchronized(paginationLock) {

@@ -165,6 +165,19 @@ class WalletManager(private val context: Context? = null) {
         return Result.success(cur)
     }
 
+    private fun mapWalletError(e: Exception): Throwable {
+        val fnCode = (e as? com.google.firebase.functions.FirebaseFunctionsException)?.code
+        val fsCode = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code
+        return when {
+            fnCode == com.google.firebase.functions.FirebaseFunctionsException.Code.PERMISSION_DENIED ||
+            fsCode == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED ||
+            e.message?.contains("PERMISSION_DENIED", ignoreCase = true) == true -> {
+                IllegalStateException("عذراً، لا تملك صلاحية تنفيذ هذه العملية المالية. يرجى التحقق من تسجيل الدخول.")
+            }
+            else -> e
+        }
+    }
+
     private suspend fun invokeServerWalletOperation(
         operation: String,
         walletId: String,
@@ -268,7 +281,7 @@ class WalletManager(private val context: Context? = null) {
                     e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.INVALID_ARGUMENT ||
                     e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION
                 ) {
-                    return@withContext Result.failure(e)
+                    return@withContext Result.failure(mapWalletError(e))
                 }
                 null
             } catch (_: Throwable) {
@@ -330,7 +343,7 @@ class WalletManager(private val context: Context? = null) {
             cacheLocalResult(txResult.first, txResult.second)
             Result.success(txResult.second)
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(mapWalletError(e))
         }
     }
 
@@ -363,7 +376,7 @@ class WalletManager(private val context: Context? = null) {
                     e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.INVALID_ARGUMENT ||
                     e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION
                 ) {
-                    return@withContext Result.failure(e)
+                    return@withContext Result.failure(mapWalletError(e))
                 }
                 null
             } catch (_: Throwable) {
@@ -433,7 +446,7 @@ class WalletManager(private val context: Context? = null) {
             cacheLocalResult(txResult.first, txResult.second)
             Result.success(txResult.second)
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(mapWalletError(e))
         }
     }
 
@@ -471,7 +484,7 @@ class WalletManager(private val context: Context? = null) {
                     e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.INVALID_ARGUMENT ||
                     e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION
                 ) {
-                    return@withContext Result.failure(e)
+                    return@withContext Result.failure(mapWalletError(e))
                 }
                 null
             } catch (_: Throwable) {
@@ -550,7 +563,7 @@ class WalletManager(private val context: Context? = null) {
             cacheLocalResult(txResult.first, txResult.second)
             Result.success(txResult.second)
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(mapWalletError(e))
         }
     }
 
@@ -680,7 +693,7 @@ class WalletManager(private val context: Context? = null) {
                     e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.INVALID_ARGUMENT ||
                     e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION
                 ) {
-                    return@withContext Result.failure(e)
+                    return@withContext Result.failure(mapWalletError(e))
                 }
                 null
             } catch (_: Throwable) {
@@ -708,7 +721,7 @@ class WalletManager(private val context: Context? = null) {
                 onFailure = { Result.failure(it) }
             )
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(mapWalletError(e))
         }
     }
 
@@ -743,7 +756,7 @@ class WalletManager(private val context: Context? = null) {
                     e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.INVALID_ARGUMENT ||
                     e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION
                 ) {
-                    return@withContext Result.failure(e)
+                    return@withContext Result.failure(mapWalletError(e))
                 }
                 null
             } catch (_: Throwable) {
@@ -759,7 +772,7 @@ class WalletManager(private val context: Context? = null) {
                 onFailure = { Result.failure(it) }
             )
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(mapWalletError(e))
         }
     }
 
@@ -792,7 +805,7 @@ class WalletManager(private val context: Context? = null) {
                     e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.INVALID_ARGUMENT ||
                     e.code == com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION
                 ) {
-                    return@withContext Result.failure(e)
+                    return@withContext Result.failure(mapWalletError(e))
                 }
                 null
             } catch (_: Throwable) {
@@ -808,7 +821,7 @@ class WalletManager(private val context: Context? = null) {
                 onFailure = { Result.failure(it) }
             )
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(mapWalletError(e))
         }
     }
 

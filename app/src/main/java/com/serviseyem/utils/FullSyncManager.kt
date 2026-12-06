@@ -71,8 +71,21 @@ class FullSyncManager @Inject constructor(
     suspend fun pullRemoteSettingsToLocalCache(): Boolean = withContext(Dispatchers.IO) {
         _isSyncing.value = true
         try {
-            val remoteData = restoreAllSettings()
             val now = System.currentTimeMillis()
+            val hasLocal = !prefs.getString(KEY_LOCAL_SETTINGS_CACHE, null).isNullOrBlank()
+            val changed = com.serviseyem.sync.FirestoreDeltaSyncManager.isKeyChanged(
+                db = firestore,
+                context = context,
+                versionKey = "settings",
+                force = false
+            )
+            if (!changed && hasLocal) {
+                prefs.edit().putLong(KEY_LAST_SYNC_TS, now).apply()
+                _lastSyncTimestamp.value = now
+                return@withContext true
+            }
+
+            val remoteData = restoreAllSettings()
             if (remoteData != null) {
                 val safeMap = remoteData.mapValues { (_, v) ->
                     when (v) {
@@ -85,6 +98,11 @@ class FullSyncManager @Inject constructor(
                     .putString(KEY_LOCAL_SETTINGS_CACHE, jsonStr)
                     .putLong(KEY_LAST_SYNC_TS, now)
                     .apply()
+                com.serviseyem.sync.FirestoreDeltaSyncManager.markKeySyncedFromRemote(
+                    db = firestore,
+                    context = context,
+                    versionKey = "settings"
+                )
             } else {
                 prefs.edit().putLong(KEY_LAST_SYNC_TS, now).apply()
             }
@@ -178,6 +196,7 @@ class FullSyncManager @Inject constructor(
             .document(DOC_MAIN_CONFIG)
             .set(dataToSync, SetOptions.merge())
             .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "settings")
                 if (continuation.isActive) continuation.resume(true) {}
             }
             .addOnFailureListener { err ->
@@ -210,6 +229,7 @@ class FullSyncManager @Inject constructor(
             .document(DOC_THEME_CONFIG)
             .set(themeMap, SetOptions.merge())
             .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "settings")
                 if (continuation.isActive) continuation.resume(true) {}
             }
             .addOnFailureListener {
@@ -240,6 +260,7 @@ class FullSyncManager @Inject constructor(
             .document(DOC_FORMS_CONFIG)
             .set(data, SetOptions.merge())
             .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "settings")
                 if (continuation.isActive) continuation.resume(true) {}
             }
             .addOnFailureListener {

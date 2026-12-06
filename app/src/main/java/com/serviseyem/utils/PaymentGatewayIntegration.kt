@@ -312,8 +312,10 @@ class PaymentGatewayIntegration(private val context: Context? = null) {
         }
     }
 
-    private fun persistPendingPaymentIntent(payment: Payment, status: String) {
+    private fun persistPendingPaymentIntent(payment: Payment, gatewayStage: String) {
         try {
+            val now = System.currentTimeMillis()
+            val ruleStatus = if (gatewayStage.contains("GATEWAY", ignoreCase = true)) "PROCESSING" else "PENDING"
             val payload = hashMapOf(
                 "id" to payment.id,
                 "userId" to payment.userId,
@@ -321,8 +323,10 @@ class PaymentGatewayIntegration(private val context: Context? = null) {
                 "currency" to payment.currency,
                 "method" to payment.method,
                 "transferId" to payment.transferId,
-                "status" to status,
-                "timestamp" to payment.timestamp
+                "status" to ruleStatus,
+                "gatewayStage" to gatewayStage,
+                "timestamp" to payment.timestamp,
+                "updatedAt" to now
             )
             firestore.collection("payments").document(payment.id).set(payload)
         } catch (e: Exception) {

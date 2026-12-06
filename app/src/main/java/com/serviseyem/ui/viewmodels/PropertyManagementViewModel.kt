@@ -42,7 +42,8 @@ class PropertyManagementViewModel @Inject constructor(
             val cleanProp = property.copy(
                 id = targetId,
                 images = resolvedImages,
-                pdfFileBase64 = resolvedPdf
+                pdfFileBase64 = resolvedPdf,
+                updatedAt = System.currentTimeMillis()
             )
             crud.saveEntity("properties", targetId, cleanProp,
                 onSuccess = { onTriggerNotification?.invoke("✅ تم حفظ العقار بنجاح") },

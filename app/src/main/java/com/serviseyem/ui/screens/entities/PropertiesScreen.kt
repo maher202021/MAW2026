@@ -54,7 +54,7 @@ fun PropertiesScreen(
     val currentUserId by viewModel.currentUserId.collectAsState()
     val adminRole by viewModel.adminRole.collectAsState()
     val isAdminUser = adminRole == "ADMIN" || adminRole == "SUPER_ADMIN" || adminRole == "MAIN_ADMIN" || adminRole == "OWNER"
-    val isLoggedIn = currentUserId.isNotBlank() && currentUserId != "guest"
+    val isLoggedIn = !com.serviseyem.ui.isGuestSessionId(currentUserId)
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("الكل") }
@@ -65,8 +65,9 @@ fun PropertiesScreen(
 
     val categories = listOf("الكل", "شقة", "بيت ومستقل", "محل تجاري", "أرض")
 
-    // Determine loading state from properties list presence
-    val isLoading = remember(properties) { properties.isEmpty() }
+    // Determine loading state from providers/sync flag + empty list
+    val isProvidersLoading by viewModel.isProvidersLoading.collectAsState()
+    val isLoading = isProvidersLoading && properties.isEmpty()
 
     val filteredProperties = remember(properties, searchQuery, selectedCategory, selectedCityId, selectedTypeFilter, selectedMinRating, currentUserId, adminRole) {
         properties.filter { prop ->
@@ -136,9 +137,9 @@ fun PropertiesScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
-                    Text("➕ تسجيل وإضافة إعلان عقاري جديد", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center)
+                    Text("➕ تسجيل وإضافة إعلان عقاري جديد", color = themeColors.onPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center)
                 }
 
                 // 🔑 Listing Type Filter (Rent vs Sale)
@@ -147,7 +148,7 @@ fun PropertiesScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                Text("🏷️ طبيعة العقد:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.LightGray)
+                Text("🏷️ طبيعة العقد:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = themeColors.textSecondary)
                 listOf(
                     "الكل" to "الكل",
                     "rent" to "للإيجار 🔑",
@@ -159,7 +160,7 @@ fun PropertiesScreen(
                         label = { Text(typeLabel, fontSize = 10.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = themeColors.accent,
-                            selectedLabelColor = Color.Black
+                            selectedLabelColor = themeColors.onPrimary
                         )
                     )
                 }
@@ -355,7 +356,7 @@ fun PropertyCard(
                         text = property.title,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = themeColors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -390,13 +391,13 @@ fun PropertyCard(
                         maxLines = 1
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color.LightGray, modifier = Modifier.size(10.dp))
+                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = themeColors.textSecondary, modifier = Modifier.size(10.dp))
                         Spacer(modifier = Modifier.width(2.dp))
                         val locText = property.localNeighborhood.ifBlank { "اليمن" }
                         Text(
                             text = locText,
                             fontSize = 9.sp,
-                            color = Color.LightGray,
+                            color = themeColors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -418,11 +419,11 @@ fun PropertyCard(
                         shadowElevation = 2.dp,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .clickable { onClick() }
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
-                            Text("التفاصيل 📋", fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, color = Color.Black, fontWeight = FontWeight.Bold)
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
+                            Text("التفاصيل 📋", fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, color = themeColors.onPrimary, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -433,11 +434,11 @@ fun PropertyCard(
                         shadowElevation = 2.dp,
                         modifier = Modifier
                             .weight(1.1f)
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .clickable { onChatClick() }
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
-                            Text("محادثة 💬", color = Color.White, fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
+                            Text("محادثة 💬", color = themeColors.onPrimary, fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -448,10 +449,10 @@ fun PropertyCard(
                         shadowElevation = 2.dp,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .clickable { onRequestInspectionClick() }
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp)) {
                             Text("معاينة 👁️", color = Color.White, fontSize = 9.5.sp, lineHeight = 14.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
                         }
                     }
