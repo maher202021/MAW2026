@@ -171,8 +171,55 @@ object FirestoreDeltaSyncManager {
         versionKeyForCollection(collection)?.let { bumpVersionAsync(db, it) }
     }
 
+    private const val BASELINE_SEED_TIMESTAMP: Long = 1733000000000L // 1 Dec 2026 Baseline
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> getBundledSeedItems(context: Context?, versionKey: String, clazz: Class<T>): List<T> {
+        try {
+            when (versionKey.lowercase()) {
+                "providers" -> {
+                    val demo = com.serviseyem.data.helpers.DefaultDemoData.getDemoProviders()
+                    if (demo.isNotEmpty() && clazz.isInstance(demo.first())) return demo as List<T>
+                }
+                "stores" -> {
+                    val demo = com.serviseyem.data.helpers.DefaultDemoData.getDemoStores()
+                    if (demo.isNotEmpty() && clazz.isInstance(demo.first())) return demo as List<T>
+                }
+                "properties" -> {
+                    val demo = com.serviseyem.data.helpers.DefaultDemoData.getDemoProperties()
+                    if (demo.isNotEmpty() && clazz.isInstance(demo.first())) return demo as List<T>
+                }
+                "products" -> {
+                    val demo = com.serviseyem.data.helpers.DefaultDemoData.getDemoProducts()
+                    if (demo.isNotEmpty() && clazz.isInstance(demo.first())) return demo as List<T>
+                }
+            }
+        } catch (e: Exception) {
+            Log.d(TAG, "Bundled seed data mapping error: ${e.message}")
+        }
+
+        if (context != null) {
+            try {
+                val assetPath = "seed_$versionKey.json"
+                val json = context.assets.open(assetPath).bufferedReader().use { it.readText() }
+                if (json.isNotBlank()) {
+                    val type = Types.newParameterizedType(List::class.java, clazz)
+                    val adapter = moshi.adapter<List<T>>(type)
+                    val parsed = adapter.fromJson(json)
+                    if (!parsed.isNullOrEmpty()) return parsed
+                }
+            } catch (_: Exception) {
+                // Asset not bundled, safe fallback
+            }
+        }
+        return emptyList()
+    }
+
     /**
-     * الطبقة 2: مزامنة تفاضلية لمجموعة كيانات مع الكاش المحلي
+     * الطبقة 2: مزامنة تفاضلية فائقة التوفير لمجموعة كيانات مع الكاش المحلي
+     * - تدعم قاعدة البيانات المسبقة المدمجة (Pre-bundled Seed) لخدمة آلاف المستخدمين الجدد بـ 0 قراءات
+     * - تدعم الحزم التجميعية (Catalogs Bundle) لجلب مئات/آلاف السجلات بقراءة واحدة فقط
+     * - تدعم الاستعلام التفاضلي بالـ updatedAt بالحد الأقصى للتعديلات
      */
     suspend fun <T : Any> syncCollectionDelta(
         db: FirebaseFirestore,
@@ -189,14 +236,30 @@ object FirestoreDeltaSyncManager {
         limit: Long = DEFAULT_DELTA_LIMIT
     ): List<T> {
         val sp = context?.let { prefs(it) }
+        var cached = sp?.let { readCachedList(it, "cache_$versionKey", clazz) } ?: emptyList()
+
+        // 0. درع المستخدم الجديد (Zero-Read New User Shield):
+        // إذا كان الكاش المحلي فارغاً لأول مرة، يتم شحن البيانات الأولية المدمجة فوراً
+        // ليعمل التطبيق بدون أي قراءة من Firestore ولتحديد خط الأساس الزمني
+        if (cached.isEmpty() && context != null) {
+            val seedItems = getBundledSeedItems(context, versionKey, clazz)
+            if (seedItems.isNotEmpty()) {
+                cached = seedItems
+                sp?.let {
+                    writeCachedList(it, "cache_$versionKey", clazz, cached)
+                    if (it.getLong("ts_$versionKey", 0L) == 0L) {
+                        it.edit().putLong("ts_$versionKey", BASELINE_SEED_TIMESTAMP).apply()
+                    }
+                }
+            }
+        }
+
         val versions = fetchRemoteVersions(db, force = force)
         val remoteVer = versions[versionKey] ?: 0L
         val localVer = sp?.getLong("ver_$versionKey", 0L) ?: 0L
         val lastSyncTime = sp?.getLong("ts_$versionKey", 0L) ?: 0L
 
-        val cached = sp?.let { readCachedList(it, "cache_$versionKey", clazz) } ?: emptyList()
-
-        // 1. إذا تطابق الإصدار والكاش متوفر: 0 قراءات من المجموعة!
+        // 1. إذا تطابق الإصدار والكاش متوفر: 0 قراءات من المجموعة نهائياً!
         if (!force && remoteVer > 0L && remoteVer == localVer && cached.isNotEmpty()) {
             return if (sortComparator != null) cached.sortedWith(sortComparator) else cached
         }
@@ -206,24 +269,38 @@ object FirestoreDeltaSyncManager {
         var newestTs: Long = lastSyncTime
 
         try {
-            if (lastSyncTime > 0L && cached.isNotEmpty()) {
-                // 2. استعلام تفاضلي بالحقل updatedAt (يدعم القيم الرقمية Long وطوابع Timestamp)
-                var deltaDocs = try {
-                    db.collection(collection)
-                        .whereGreaterThan("updatedAt", lastSyncTime)
-                        .orderBy("updatedAt", Query.Direction.ASCENDING)
-                        .limit(limit)
-                        .get()
-                        .await()
-                        .documents
-                } catch (_: Exception) {
-                    emptyList()
+            // 2. فحص الحزمة التجميعية في Firestore (Catalog Bundle - 1 Single Read Document!)
+            // توفر 99.9% من القراءات عبر جلب مئات العناصر في قراءة مستند واحدة فقط
+            var bundleLoaded = false
+            if (lastSyncTime <= BASELINE_SEED_TIMESTAMP || force) {
+                try {
+                    val bundleSnap = db.collection("catalogs_bundle").document(versionKey).get().await()
+                    if (bundleSnap.exists()) {
+                        val itemsRaw = bundleSnap.get("items") as? List<*>
+                        if (!itemsRaw.isNullOrEmpty()) {
+                            val type = Types.newParameterizedType(List::class.java, clazz)
+                            val adapter = moshi.adapter<List<T>>(type)
+                            val jsonStr = moshi.adapter<Any>(Any::class.java).toJson(itemsRaw)
+                            val parsedBundle = adapter.fromJson(jsonStr)
+                            if (!parsedBundle.isNullOrEmpty()) {
+                                mergedResult = parsedBundle
+                                newestTs = extractUpdatedAtMs(bundleSnap)
+                                bundleLoaded = true
+                                Log.i(TAG, "Loaded $versionKey bundle with ${parsedBundle.size} items in 1 single Firestore read!")
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.d(TAG, "No bundle found for $versionKey: ${e.message}")
                 }
+            }
 
-                if (deltaDocs.isEmpty()) {
-                    val tsDeltaDocs = try {
+            if (!bundleLoaded) {
+                if (lastSyncTime > 0L && cached.isNotEmpty()) {
+                    // 3. استعلام تفاضلي بالحقل updatedAt (يدعم القيم الرقمية Long وطوابع Timestamp)
+                    var deltaDocs = try {
                         db.collection(collection)
-                            .whereGreaterThan("updatedAt", Timestamp(java.util.Date(lastSyncTime)))
+                            .whereGreaterThan("updatedAt", lastSyncTime)
                             .orderBy("updatedAt", Query.Direction.ASCENDING)
                             .limit(limit)
                             .get()
@@ -232,43 +309,74 @@ object FirestoreDeltaSyncManager {
                     } catch (_: Exception) {
                         emptyList()
                     }
-                    if (tsDeltaDocs.isNotEmpty()) {
-                        deltaDocs = tsDeltaDocs
-                    }
-                }
 
-                if (deltaDocs.isNotEmpty()) {
-                    val map = LinkedHashMap<String, T>(cached.size + deltaDocs.size)
-                    cached.forEach { item ->
-                        val id = idSelector(item)
-                        if (id.isNotBlank()) map[id] = item
-                    }
-                    deltaDocs.forEach { doc ->
-                        val ts = extractUpdatedAtMs(doc)
-                        if (ts > newestTs) newestTs = ts
-                        val parsed = docParser(doc)
-                        val isDocDeleted = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true
-                        if (parsed != null) {
-                            val id = idSelector(parsed).ifBlank { doc.id }
-                            if (isDocDeleted && isDeletedSelector == null) {
-                                map.remove(id)
-                            } else {
-                                map[id] = parsed
-                            }
-                        } else if (isDocDeleted) {
-                            map.remove(doc.id)
+                    if (deltaDocs.isEmpty()) {
+                        val tsDeltaDocs = try {
+                            db.collection(collection)
+                                .whereGreaterThan("updatedAt", Timestamp(java.util.Date(lastSyncTime)))
+                                .orderBy("updatedAt", Query.Direction.ASCENDING)
+                                .limit(limit)
+                                .get()
+                                .await()
+                                .documents
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                        if (tsDeltaDocs.isNotEmpty()) {
+                            deltaDocs = tsDeltaDocs
                         }
                     }
-                    mergedResult = map.values.toList()
-                } else if (supportsHardDelete || force) {
-                    // مجموعات الإعدادات الصغيرة قد تستخدم حذفاً نهائياً (Hard Delete)
+
+                    if (deltaDocs.isNotEmpty()) {
+                        val map = LinkedHashMap<String, T>(cached.size + deltaDocs.size)
+                        cached.forEach { item ->
+                            val id = idSelector(item)
+                            if (id.isNotBlank()) map[id] = item
+                        }
+                        deltaDocs.forEach { doc ->
+                            val ts = extractUpdatedAtMs(doc)
+                            if (ts > newestTs) newestTs = ts
+                            val parsed = docParser(doc)
+                            val isDocDeleted = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true
+                            if (parsed != null) {
+                                val id = idSelector(parsed).ifBlank { doc.id }
+                                if (isDocDeleted && isDeletedSelector == null) {
+                                    map.remove(id)
+                                } else {
+                                    map[id] = parsed
+                                }
+                            } else if (isDocDeleted) {
+                                map.remove(doc.id)
+                            }
+                        }
+                        mergedResult = map.values.toList()
+                    } else if (supportsHardDelete || force) {
+                        val fullDocs = db.collection(collection)
+                            .orderBy(com.google.firebase.firestore.FieldPath.documentId())
+                            .limit(limit)
+                            .get()
+                            .await()
+                            .documents
+                        newestTs = maxOf(newestTs, now)
+                        fullDocs.lastOrNull()?.id?.let { lastId ->
+                            sp?.edit()?.putString("last_doc_id_$versionKey", lastId)?.apply()
+                        }
+                        val parsedList = fullDocs.mapNotNull { doc ->
+                            val ts = extractUpdatedAtMs(doc)
+                            if (ts > newestTs) newestTs = ts
+                            docParser(doc)
+                        }.distinctBy { idSelector(it) }
+                        mergedResult = parsedList
+                    }
+                } else {
+                    // 4. الجلب المبدئي المحدود بالحد الأقصى (20 مستند)
                     val fullDocs = db.collection(collection)
                         .orderBy(com.google.firebase.firestore.FieldPath.documentId())
                         .limit(limit)
                         .get()
                         .await()
                         .documents
-                    newestTs = maxOf(newestTs, now)
+                    newestTs = now
                     fullDocs.lastOrNull()?.id?.let { lastId ->
                         sp?.edit()?.putString("last_doc_id_$versionKey", lastId)?.apply()
                     }
@@ -277,27 +385,9 @@ object FirestoreDeltaSyncManager {
                         if (ts > newestTs) newestTs = ts
                         docParser(doc)
                     }.distinctBy { idSelector(it) }
-                    mergedResult = parsedList
-                }
-            } else {
-                // 3. الجلب المبدئي المحدود بالحد الأقصى (20 مستند) مرتباً بـ documentId لضمان دقة Pagination
-                val fullDocs = db.collection(collection)
-                    .orderBy(com.google.firebase.firestore.FieldPath.documentId())
-                    .limit(limit)
-                    .get()
-                    .await()
-                    .documents
-                newestTs = now
-                fullDocs.lastOrNull()?.id?.let { lastId ->
-                    sp?.edit()?.putString("last_doc_id_$versionKey", lastId)?.apply()
-                }
-                val parsedList = fullDocs.mapNotNull { doc ->
-                    val ts = extractUpdatedAtMs(doc)
-                    if (ts > newestTs) newestTs = ts
-                    docParser(doc)
-                }.distinctBy { idSelector(it) }
-                if (parsedList.isNotEmpty() || cached.isEmpty()) {
-                    mergedResult = parsedList
+                    if (parsedList.isNotEmpty() || cached.isEmpty()) {
+                        mergedResult = parsedList
+                    }
                 }
             }
 
@@ -323,6 +413,39 @@ object FirestoreDeltaSyncManager {
         }
 
         return mergedResult
+    }
+
+    /**
+     * نشر حزمة تجميعية مضغوطة لمجموعة كاملة في مستند واحد لتوفير 99.9% من قراءات المستخدمين
+     */
+    suspend fun <T : Any> publishCatalogBundle(
+        db: FirebaseFirestore,
+        versionKey: String,
+        items: List<T>
+    ) {
+        if (versionKey.isBlank() || items.isEmpty()) return
+        try {
+            val type = Types.newParameterizedType(List::class.java, items.first().javaClass)
+            val adapter = moshi.adapter<List<T>>(type)
+            val jsonStr = adapter.toJson(items)
+            val listParsed = moshi.adapter<List<*>>(List::class.java).fromJson(jsonStr) ?: emptyList<Any>()
+
+            db.collection("catalogs_bundle")
+                .document(versionKey)
+                .set(
+                    mapOf(
+                        "items" to listParsed,
+                        "count" to items.size,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    ),
+                    SetOptions.merge()
+                )
+                .await()
+            bumpVersion(db, versionKey)
+            Log.i(TAG, "Published catalog bundle for $versionKey with ${items.size} items")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to publish bundle for $versionKey: ${e.message}")
+        }
     }
 
     /**

@@ -93,7 +93,15 @@ internal fun MapControlsDock(
             }
         },
         tiltAngle = state.tiltAngle,
-        onToggleTilt = { state.tiltAngle = if (state.tiltAngle > 0) 0f else 32f },
+        onToggleTilt = {
+            if (state.tiltAngle > 0f || state.currentMapMode == MapMode.VELA_3D) {
+                state.tiltAngle = 0f
+                state.currentMapMode = MapMode.STANDARD_2D
+            } else {
+                state.tiltAngle = 32f
+                state.currentMapMode = MapMode.VELA_3D
+            }
+        },
         onOpenAleph = {
             state.alephSelectedEntity = state.selectedEntity
             state.isAlephDialogOpen = true

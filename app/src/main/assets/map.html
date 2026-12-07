@@ -55,7 +55,7 @@
             backface-visibility: hidden;
             -webkit-backface-visibility: hidden;
         }
-        .mode-3d-tilted { transform: perspective(850px) rotateX(46deg) scale(1.12); transform-origin: 50% 75%; transition: transform 0.38s cubic-bezier(0.2, 0, 0, 1); }
+        .mode-3d-tilted { transform: perspective(900px) rotateX(32deg) scale(1.25); transform-origin: 50% 85%; transition: transform 0.38s cubic-bezier(0.2, 0, 0, 1); }
         #map.is-gesturing { transition: none !important; }
         .semantic-label-pill {
             display: inline-flex;
@@ -1708,7 +1708,7 @@
 
         function setVelaMode(mode) {
             var el = document.getElementById('map');
-            if (mode === 'VELA_3D' || mode === 'AERIAL_OAM') {
+            if (mode === 'VELA_3D') {
                 el.classList.add('mode-3d-tilted');
             } else {
                 el.classList.remove('mode-3d-tilted');

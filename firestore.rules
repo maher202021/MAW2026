@@ -675,6 +675,11 @@ service cloud.firestore {
       allow read, write: if isOwnerOrAdmin();
     }
 
+    match /catalogs_bundle/{d} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+
     match /meta/{d} {
       allow read: if true;
       allow create: if isStaff() || (

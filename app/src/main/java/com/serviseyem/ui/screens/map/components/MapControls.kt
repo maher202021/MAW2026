@@ -20,7 +20,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.serviseyem.ui.screens.map.MapMode
 import com.serviseyem.utils.VisualThemePalette
 
@@ -130,6 +132,46 @@ fun MapControls(
                         tint = if (anyExtraLayerActive) Color(0xFF00E5FF) else Color.White,
                         modifier = Modifier.size(22.dp)
                     )
+                }
+            }
+
+            // 2D / 3D Mode Toggle FAB (زر أنيق وصغير للتبديل بين 2D و 3D)
+            val is3DActive = tiltAngle > 0f || currentMode == MapMode.VELA_3D
+            Surface(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onToggleTilt()
+                },
+                shape = CircleShape,
+                color = if (is3DActive) Color(0xFF0A2239) else Color(0xFF0B1220).copy(alpha = 0.94f),
+                border = BorderStroke(
+                    if (is3DActive) 1.8.dp else 1.2.dp,
+                    if (is3DActive) Color(0xFF00E5FF) else Color.White.copy(alpha = 0.22f)
+                ),
+                shadowElevation = 8.dp,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .testTag("map_3d_toggle_fab")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = if (is3DActive) "2D" else "3D",
+                            color = if (is3DActive) Color(0xFF00E5FF) else Color.White,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 13.sp
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(4.dp)
+                                .clip(CircleShape)
+                                .background(if (is3DActive) Color(0xFF00E5FF) else Color.Transparent)
+                        )
+                    }
                 }
             }
 

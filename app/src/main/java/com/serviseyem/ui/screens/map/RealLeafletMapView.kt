@@ -51,13 +51,13 @@ fun RealLeafletMapView(
     panOffset: Offset = Offset.Zero,
     onPanOffsetChange: (Offset) -> Unit = {},
     selectedEntity: Any? = null,
-    mapMode: MapMode = MapMode.VELA_3D,
+    mapMode: MapMode = MapMode.STANDARD_2D,
     currentMapLayer: String = "esri_world_imagery",
     onBaseLayerChanged: ((String) -> Unit)? = null,
     maxZoom: Int = 22,
     showSatMenu: Boolean = true,
     showMeasureTool: Boolean = true,
-    tiltAngle: Float = 30f,
+    tiltAngle: Float = 0f,
     onProviderSelected: (ProviderEntity) -> Unit,
     onStoreSelected: (StoreEntity) -> Unit,
     onPropertySelected: (PropertyEntity) -> Unit,
@@ -310,7 +310,7 @@ fun RealLeafletMapView(
     // إمالة الكاميرا التفاعلية للوضع ثلاثي الأبعاد 3D Tilt
     LaunchedEffect(isMapReady, tiltAngle, mapMode) {
         if (isMapReady && webViewRef != null) {
-            val effectiveTilt = if (mapMode == MapMode.VELA_3D) tiltAngle else 0f
+            val effectiveTilt = if (mapMode == MapMode.VELA_3D || tiltAngle > 0f) (if (tiltAngle > 0f) tiltAngle else 32f) else 0f
             val script = "if (window.setTilt) { window.setTilt($effectiveTilt); }"
             webViewRef?.evaluateJavascript(script, null)
         }

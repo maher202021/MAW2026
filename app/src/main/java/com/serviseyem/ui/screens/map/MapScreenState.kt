@@ -10,6 +10,7 @@ import com.serviseyem.data.ProviderEntity
 import com.serviseyem.data.StoreEntity
 
 enum class MapMode(val label: String, val icon: String, val hint: String) {
+    STANDARD_2D("الخريطة الطبيعية", "🗺️", "الخريطة العادية الكاملة بدون إمالة"),
     VELA_3D("Vela 3D", "🏙️", "خريطة شوارع ومباني ثلاثية الأبعاد تفاعلية"),
     AERIAL_OAM("الصور الجوية OAM", "🛰️", "صور جوية وأقمار صناعية فائقة الدقة"),
     AR_VPS("واقع معزز VPS", "📷", "الرؤية الحاسوبية المباشرة عبر الكاميرا"),
@@ -29,7 +30,7 @@ class MapScreenState(
     selectedCity: String = "الكل",
     searchQuery: String = "",
     maxRangeKm: Float = 25.0f,
-    initialMode: MapMode = MapMode.VELA_3D
+    initialMode: MapMode = MapMode.STANDARD_2D
 ) {
     var currentMapMode by mutableStateOf(initialMode)
     var isRadarMode by mutableStateOf(isRadarMode)
@@ -44,8 +45,8 @@ class MapScreenState(
     var zoomScale by mutableFloatStateOf(1.0f)
     var panOffset by mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
     var recenterTrigger by mutableIntStateOf(0)
-    var tiltAngle by mutableFloatStateOf(30f)
-    var is3DBuildingsActive by mutableStateOf(true)
+    var tiltAngle by mutableFloatStateOf(0f)
+    var is3DBuildingsActive by mutableStateOf(false)
     var isLabelsOverlayActive by mutableStateOf(true)
 
     // New Local Map Feature States
@@ -123,7 +124,7 @@ class MapScreenState(
                 )
             },
             restore = { saved ->
-                val mode = try { MapMode.valueOf(saved.getOrNull(6) as? String ?: "VELA_3D") } catch (_: Exception) { MapMode.VELA_3D }
+                val mode = try { MapMode.valueOf(saved.getOrNull(6) as? String ?: "STANDARD_2D") } catch (_: Exception) { MapMode.STANDARD_2D }
                 MapScreenState(
                     isRadarMode = saved[0] as Boolean,
                     isHeatmapActive = saved[1] as Boolean,
@@ -134,8 +135,8 @@ class MapScreenState(
                     initialMode = mode
                 ).apply {
                     currentMapLayer = (saved.getOrNull(7) as? String) ?: "esri_world_imagery"
-                    tiltAngle = (saved.getOrNull(8) as? Number)?.toFloat() ?: 30f
-                    is3DBuildingsActive = (saved.getOrNull(9) as? Boolean) ?: true
+                    tiltAngle = (saved.getOrNull(8) as? Number)?.toFloat() ?: 0f
+                    is3DBuildingsActive = (saved.getOrNull(9) as? Boolean) ?: false
                     isNightModeActive = (saved.getOrNull(10) as? Boolean) ?: false
                     isNasaGibsActive = (saved.getOrNull(11) as? Boolean) ?: false
                     gibsProduct = (saved.getOrNull(12) as? String) ?: "viirs_noaa20"
