@@ -64,17 +64,34 @@ internal fun MapControlsDock(
             MapToolActions.switchLayer(state, layerKey, webViewRef, onOpenDestChooser)
         },
         onZoomIn = {
-            state.zoomScale = (state.zoomScale * 1.3f).coerceIn(0.25f, 8.0f)
-            webViewRef?.post { webViewRef.evaluateJavascript("if (window.zoomIn) { window.zoomIn(); }", null) }
+            val ctrl = state.mapEngineController
+            if (ctrl != null) {
+                ctrl.zoomIn()
+            } else {
+                state.zoomScale = (state.zoomScale * 1.3f).coerceIn(0.25f, 8.0f)
+                webViewRef?.post { webViewRef.evaluateJavascript("if (window.zoomIn) { window.zoomIn(); }", null) }
+            }
         },
         onZoomOut = {
-            state.zoomScale = (state.zoomScale / 1.3f).coerceIn(0.25f, 8.0f)
-            webViewRef?.post { webViewRef.evaluateJavascript("if (window.zoomOut) { window.zoomOut(); }", null) }
+            val ctrl = state.mapEngineController
+            if (ctrl != null) {
+                ctrl.zoomOut()
+            } else {
+                state.zoomScale = (state.zoomScale / 1.3f).coerceIn(0.25f, 8.0f)
+                webViewRef?.post { webViewRef.evaluateJavascript("if (window.zoomOut) { window.zoomOut(); }", null) }
+            }
         },
         onRecenterLocation = {
             state.panOffset = Offset.Zero
             state.zoomScale = 1.0f
             state.recenterTrigger++
+            state.mapEngineController?.recenter(
+                lat = safeUserLat,
+                lng = safeUserLng,
+                zoom = 16.2,
+                bearing = 0.0,
+                tilt = if (state.tiltAngle > 0f || state.currentMapMode == MapMode.VELA_3D) 46.0 else 0.0
+            )
             viewModel.startLocationUpdates()
         },
         isGpsActive = viewModel.isGpsTrackingActive.collectAsState().value,
@@ -86,10 +103,6 @@ internal fun MapControlsDock(
                 onOpenDestChooser()
             } else {
                 state.currentMapMode = mode
-                if (mode == MapMode.NAVIGATION) {
-                    state.currentMapLayer = "navigation"
-                    webViewRef?.post { webViewRef.evaluateJavascript("if (window.switchLayer) { window.switchLayer('navigation'); }", null) }
-                }
             }
         },
         tiltAngle = state.tiltAngle,
@@ -299,14 +312,15 @@ internal object MapToolActions {
             if (state.pendingNavDestination == null) {
                 onOpenDestChooser()
             } else {
-                state.currentMapLayer = layerKey
                 state.currentMapMode = MapMode.NAVIGATION
-                webViewRef?.post { webViewRef.evaluateJavascript("if (window.switchLayer) { window.switchLayer('$layerKey'); }", null) }
             }
         } else {
             state.currentMapLayer = layerKey
             if (state.currentMapMode == MapMode.NAVIGATION) {
-                state.currentMapMode = MapMode.VELA_3D
+                state.currentMapMode = if (state.tiltAngle > 0f) MapMode.VELA_3D else MapMode.STANDARD_2D
+                state.activeRouteCoords = emptyList()
+                state.activeRouteDestinationName = ""
+                state.activeCorridorPois = emptyList()
                 webViewRef?.post { webViewRef.evaluateJavascript("if (window.clearRoute) { window.clearRoute(); }", null) }
             }
             val quoted = org.json.JSONObject.quote(layerKey)

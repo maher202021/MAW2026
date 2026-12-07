@@ -86,6 +86,8 @@ fun RealLeafletMapView(
     onMapLongPress: ((Double, Double) -> Unit)? = null,
     onMapTap: (() -> Unit)? = null,
     waypointMarkers: List<Triple<String, Double, Double>> = emptyList(),
+    hasRealLocation: Boolean = true,
+    hasBottomOverlay: Boolean = false,
     themeColors: VisualThemePalette = resolveThemePalette(AdminSettingsEntity()),
     modifier: Modifier = Modifier
 ) {
@@ -261,10 +263,23 @@ fun RealLeafletMapView(
     }
 
     // تحديث موقع المستخدم الفعلي على الخريطة
-    LaunchedEffect(isMapReady, userCoords) {
-        if (isMapReady && webViewRef != null && userCoords.first != 0.0 && userCoords.second != 0.0) {
-            val script = "if (window.updateUserLocation) { window.updateUserLocation(${userCoords.first}, ${userCoords.second}, 30, false); }"
-            webViewRef?.evaluateJavascript(script, null)
+    LaunchedEffect(isMapReady, userCoords, hasRealLocation) {
+        if (isMapReady && webViewRef != null) {
+            if (hasRealLocation && userCoords.first != 0.0 && userCoords.second != 0.0) {
+                val script = "if (window.updateUserLocation) { window.updateUserLocation(${userCoords.first}, ${userCoords.second}, 30, false, true); }"
+                webViewRef?.evaluateJavascript(script, null)
+            } else {
+                val script = "if (window.updateUserLocation) { window.updateUserLocation(0, 0, 0, false, false); }"
+                webViewRef?.evaluateJavascript(script, null)
+            }
+        }
+    }
+
+    // إخفاء/تحريك أدوات WebView السفلية عند فتح لوحة الملاحة أو التفاصيل لمنع التداخل
+    LaunchedEffect(isMapReady, hasBottomOverlay) {
+        if (isMapReady && webViewRef != null) {
+            val offsetPx = if (hasBottomOverlay) -1 else 24
+            webViewRef?.evaluateJavascript("if (window.setBottomOverlayOffset) { window.setBottomOverlayOffset($offsetPx); }", null)
         }
     }
 

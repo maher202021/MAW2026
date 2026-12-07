@@ -50,6 +50,8 @@ fun SmartNavigationPanel(
     onOpenPlacesDownload: (() -> Unit)? = null,
     onLaunchTurnByTurn: ((Double, Double, String) -> Unit)? = null,
     offlineStateKey: Int = 0,
+    computedDistanceKm: Double? = null,
+    computedDurationSeconds: Int? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -121,9 +123,21 @@ fun SmartNavigationPanel(
         }
     }
 
+    val collapsedDistText = remember(computedDistanceKm, activeRoute.distanceKm) {
+        val d = computedDistanceKm ?: activeRoute.distanceKm
+        String.format(Locale.US, "%.1f", d)
+    }
+    val collapsedDurText = remember(computedDurationSeconds, activeRoute.durationText) {
+        if (computedDurationSeconds != null) {
+            val mins = max(1, (computedDurationSeconds / 60.0).roundToInt())
+            if (mins >= 60) "${mins / 60} س ${mins % 60} د" else "$mins دقيقة"
+        } else {
+            activeRoute.durationText
+        }
+    }
+
     if (isCollapsed) {
-        // ==================== COMPACT HUD BAR (Waze/Google Maps style - Leaves 90% map visible) ====================
-        // [نظام خرائط وملاحة عالمي - ملكنا]
+        // ==================== COMPACT 2-ROW HUD BAR (Clean, Non-Wrapping) ====================
         Card(
             shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xF80B1220)),
@@ -133,17 +147,16 @@ fun SmartNavigationPanel(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
                         shape = CircleShape,
@@ -154,52 +167,42 @@ fun SmartNavigationPanel(
                             Icon(Icons.Default.Navigation, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(20.dp))
                         }
                     }
-                    Column {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
                             text = activeRoute.destinationName,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(text = "📏 ${activeRoute.distanceKm} كم", fontSize = 11.sp, color = Color(0xFF00E5FF))
-                            Text(text = "⏱️ ${activeRoute.durationText}", fontSize = 11.sp, color = Color(0xFF93C5FD))
-                        }
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (onOpenDestinationChooser != null) {
-                        OutlinedButton(
-                            onClick = onOpenDestinationChooser,
-                            border = BorderStroke(1.dp, Color(0xFF5B86FF)),
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("الوجهة", color = Color(0xFF93C5FD), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "📏 $collapsedDistText كم",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF00E5FF),
+                                softWrap = false,
+                                maxLines = 1
+                            )
+                            Text(text = "•", fontSize = 11.sp, color = Color(0xFF64748B))
+                            Text(
+                                text = "⏱️ $collapsedDurText",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF93C5FD),
+                                softWrap = false,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
-
-                    // Expand Button
-                    Button(
-                        onClick = { isCollapsed = false },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3A6BFF)),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Icon(Icons.Default.ExpandLess, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Text("توسيع", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    // Close Navigation
                     IconButton(
                         onClick = {
                             onClearRoute()
@@ -210,7 +213,64 @@ fun SmartNavigationPanel(
                             .size(48.dp)
                             .background(Color(0xFF7F1D1D).copy(alpha = 0.65f), CircleShape)
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color(0xFFFCA5A5), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Close, contentDescription = "إغلاق الملاحة", tint = Color(0xFFFCA5A5), modifier = Modifier.size(18.dp))
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onLaunchTurnByTurn != null) {
+                        Button(
+                            onClick = {
+                                onLaunchTurnByTurn(
+                                    activeRoute.destCoords.first,
+                                    activeRoute.destCoords.second,
+                                    activeRoute.destinationName
+                                )
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .weight(1.25f)
+                                .defaultMinSize(minHeight = 48.dp)
+                        ) {
+                            Icon(Icons.Default.Navigation, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("ابدأ الملاحة", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
+                        }
+                    }
+
+                    Button(
+                        onClick = { isCollapsed = false },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
+                        border = BorderStroke(1.dp, Color(0xFF3A6BFF).copy(alpha = 0.7f)),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(0.95f)
+                            .defaultMinSize(minHeight = 48.dp)
+                    ) {
+                        Icon(Icons.Default.ExpandLess, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Text("خيارات", color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
+                    }
+
+                    if (onOpenDestinationChooser != null) {
+                        OutlinedButton(
+                            onClick = onOpenDestinationChooser,
+                            border = BorderStroke(1.dp, Color(0xFF5B86FF)),
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .weight(0.9f)
+                                .defaultMinSize(minHeight = 48.dp)
+                        ) {
+                            Text("الوجهة", color = Color(0xFF93C5FD), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -632,10 +692,15 @@ fun SmartNavigationPanel(
                     "EASIEST" -> 1.08
                     else -> 1.0
                 }
-                val scaledDistanceKm = activeRoute.distanceKm * distanceMultiplier
+                val baseDistKm = computedDistanceKm ?: activeRoute.distanceKm
+                val scaledDistanceKm = baseDistKm * distanceMultiplier
                 val displayDistance = String.format(Locale.US, "%.1f", scaledDistanceKm)
                 val baseSpeedKmH = if (selectedNavTab == 0) 68.0 else if (selectedNavTab == 2) 4.2 else 32.0
-                val scaledMinutes = max(1, ((scaledDistanceKm / baseSpeedKmH) * 60.0 * durationMultiplier).roundToInt())
+                val scaledMinutes = if (computedDurationSeconds != null && selectedNavTab != 2) {
+                    max(1, ((computedDurationSeconds / 60.0) * durationMultiplier).roundToInt())
+                } else {
+                    max(1, ((scaledDistanceKm / baseSpeedKmH) * 60.0 * durationMultiplier).roundToInt())
+                }
                 val displayDurationText = if (scaledMinutes >= 60) {
                     "${scaledMinutes / 60} ساعة و ${scaledMinutes % 60} دقيقة"
                 } else {

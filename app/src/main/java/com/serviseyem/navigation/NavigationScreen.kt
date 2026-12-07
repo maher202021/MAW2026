@@ -146,6 +146,15 @@ fun NavigationScreen(
         lat != 0.0 && lng != 0.0 && !lat.isNaN() && !lng.isNaN() && lat in -90.0..90.0 && lng in -180.0..180.0
 
     val hasValidStartGps = isValidGps(locationFix.latitude, locationFix.longitude)
+    val vmLat by (viewModel?.userLatitude?.collectAsState() ?: remember { mutableDoubleStateOf(0.0) })
+    val vmLng by (viewModel?.userLongitude?.collectAsState() ?: remember { mutableDoubleStateOf(0.0) })
+    val vmAcc by (viewModel?.userAccuracyMeters?.collectAsState() ?: remember { mutableFloatStateOf(30f) })
+    LaunchedEffect(viewModel, vmLat, vmLng) {
+        if (!hasValidStartGps && isValidGps(vmLat, vmLng)) {
+            locationEngine.seedInitialLocation(vmLat, vmLng, vmAcc)
+        }
+        viewModel?.startLocationUpdates()
+    }
     val locationStatus = remember(
         locationFix.latitude,
         locationFix.longitude,
@@ -196,10 +205,21 @@ fun NavigationScreen(
         }
     }
 
-    // Map WebView reference & resilience
+    // Map engine & resilience
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var navEngineController by remember { mutableStateOf<com.serviseyem.ui.screens.map.engine.MapEngineController?>(null) }
+    var useLegacyNavFallback by remember { mutableStateOf(false) }
+    var activeRouteCoords by remember { mutableStateOf<List<Pair<Double, Double>>>(emptyList()) }
+    var activeRouteProgressIdx by remember { mutableIntStateOf(0) }
+    var activeHazards by remember { mutableStateOf<List<com.serviseyem.utils.RoadHazard>>(emptyList()) }
+    var isHudCompact by remember { mutableStateOf(false) }
+    var tappedRoadPoint by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var hasTilesLoaded by remember { mutableStateOf(false) }
     var hasWebError by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        activeHazards = com.serviseyem.utils.RoadHazardManager.getActiveHazards(context)
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -265,6 +285,8 @@ fun NavigationScreen(
             if (result is NavigationRouteResult.Success) {
                 totalTripDistanceMeters = result.totalDistanceMeters.coerceAtLeast(1.0)
                 tripProgressFraction = 0.02f
+                activeRouteCoords = result.points.map { it.lat to it.lon }
+                activeRouteProgressIdx = 0
                 remainingDistanceText = HaversinePrecisionNavigator.formatDistanceArabic(result.totalDistanceMeters)
                 estimatedTimeText = HaversinePrecisionNavigator.formatDurationArabic(result.estimatedDurationSeconds)
 
@@ -396,6 +418,10 @@ fun NavigationScreen(
             }
             userAlongMeters = projection?.alongMeters
                 ?: (totalTripDistanceMeters - directRemaining).coerceAtLeast(0.0)
+            if (projection != null && res.points.size >= 2) {
+                val frac = (projection.alongMeters / projection.totalRouteMeters.coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
+                activeRouteProgressIdx = (frac * res.points.lastIndex).toInt().coerceIn(0, res.points.lastIndex)
+            }
 
             remainingDistanceText = HaversinePrecisionNavigator.formatDistanceArabic(remainingMeters)
             tripProgressFraction = HaversinePrecisionNavigator.calculateTripProgress(totalTripDistanceMeters, remainingMeters)
@@ -591,6 +617,50 @@ fun NavigationScreen(
                 },
                 modifier = Modifier.fillMaxSize()
             )
+        } else if (com.serviseyem.utils.NavConfig.MAP_ENGINE == com.serviseyem.utils.MapEngineType.MAPLIBRE && !useLegacyNavFallback) {
+            val effectiveHeading = if (locationFix.speedKmh > 4f && locationFix.bearingDegrees > 0f) {
+                locationFix.bearingDegrees
+            } else {
+                compassHeading
+            }
+            MapLibreNavigationView(
+                userLat = locationFix.latitude,
+                userLng = locationFix.longitude,
+                hasValidUserGps = hasValidStartGps,
+                headingDeg = effectiveHeading,
+                speedKmh = locationFix.speedKmh,
+                targetLat = targetLat,
+                targetLng = targetLng,
+                targetName = targetName,
+                routeCoords = activeRouteCoords,
+                routeProgressIndex = activeRouteProgressIdx,
+                distanceToNextTurnMeters = distanceToNextTurnMeters,
+                corridorPois = corridorPois,
+                hazards = activeHazards,
+                navMapStyle = navMapStyle,
+                is3DMode = is3DModeActive,
+                isFollowingUser = isFollowingUser,
+                pickMode = pickingOnNavMap,
+                onFollowingChanged = { following -> isFollowingUser = following },
+                onMapPicked = { la, lo ->
+                    if (pickingOnNavMap) pickedNavPoint = la to lo
+                },
+                onRoadTapped = { la, lo ->
+                    tappedRoadPoint = la to lo
+                },
+                onCorridorPoiTapped = { poi ->
+                    selectedCorridorPoiId = poi.id
+                    isFollowingUser = false
+                    navEngineController?.flyTo(poi.lat, poi.lng, 17.5)
+                },
+                onTilesReady = { hasTilesLoaded = true },
+                onControllerReady = { navEngineController = it },
+                onFatal = { _ ->
+                    navEngineController = null
+                    useLegacyNavFallback = true
+                },
+                modifier = Modifier.fillMaxSize()
+            )
         } else {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -769,10 +839,13 @@ fun NavigationScreen(
             onFocusPoi = { poi ->
                 selectedCorridorPoiId = poi.id
                 isFollowingUser = false
+                navEngineController?.flyTo(poi.lat, poi.lng, 17.5)
                 val quotedId = org.json.JSONObject.quote(poi.id)
                 val script = "if (window.focusCorridorPoi) { window.focusCorridorPoi(${poi.lat}, ${poi.lng}, $quotedId); }"
                 webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
-            }
+            },
+            isHudCompact = isHudCompact,
+            onToggleHudCompact = { isHudCompact = !isHudCompact }
         )
 
         NavigationFloatingWidgets(
@@ -799,11 +872,15 @@ fun NavigationScreen(
             },
             onZoomIn = {
                 com.serviseyem.utils.HapticFeedbackHelper.tick(context)
-                webViewRef?.post { webViewRef?.evaluateJavascript("if (window.zoomIn) { window.zoomIn(); }", null) }
+                val ctrl = navEngineController
+                if (ctrl != null) ctrl.zoomIn()
+                else webViewRef?.post { webViewRef?.evaluateJavascript("if (window.zoomIn) { window.zoomIn(); }", null) }
             },
             onZoomOut = {
                 com.serviseyem.utils.HapticFeedbackHelper.tick(context)
-                webViewRef?.post { webViewRef?.evaluateJavascript("if (window.zoomOut) { window.zoomOut(); }", null) }
+                val ctrl = navEngineController
+                if (ctrl != null) ctrl.zoomOut()
+                else webViewRef?.post { webViewRef?.evaluateJavascript("if (window.zoomOut) { window.zoomOut(); }", null) }
             },
             onReportHazardClick = {
                 com.serviseyem.utils.HapticFeedbackHelper.click(context)
@@ -812,11 +889,22 @@ fun NavigationScreen(
             onRecenterClick = {
                 com.serviseyem.utils.HapticFeedbackHelper.click(context)
                 isFollowingUser = true
+                tappedRoadPoint = null
                 if (hasValidStartGps) {
+                    val hdg = if (locationFix.speedKmh > 4f && locationFix.bearingDegrees > 0f) locationFix.bearingDegrees else compassHeading
+                    navEngineController?.recenter(
+                        lat = locationFix.latitude,
+                        lng = locationFix.longitude,
+                        zoom = 17.2,
+                        bearing = if (is3DModeActive) hdg.toDouble() else 0.0,
+                        tilt = if (is3DModeActive) 58.0 else 0.0
+                    )
                     val script = "if (window.centerOnUser) { window.centerOnUser(${locationFix.latitude}, ${locationFix.longitude}); }"
                     webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
                 } else {
                     locationEngine.startNavigationTracking()
+                    viewModel?.startLocationUpdates()
+                    statusBannerText = "جاري التقاط إشارة GPS لتحديد موقعك..."
                 }
             },
             modifier = Modifier
@@ -847,6 +935,33 @@ fun NavigationScreen(
                     .padding(14.dp)
                     .fillMaxWidth()
             )
+        } else if (tappedRoadPoint != null) {
+            tappedRoadPoint?.let { (rLat, rLng) ->
+                val userBaseLat = if (hasValidStartGps) locationFix.latitude else targetLat
+                val userBaseLng = if (hasValidStartGps) locationFix.longitude else targetLng
+                NavigationRoadTapCard(
+                    context = context,
+                    lat = rLat,
+                    lng = rLng,
+                    fromUserMeters = HaversinePrecisionNavigator.distanceMeters(userBaseLat, userBaseLng, rLat, rLng),
+                    toDestMeters = HaversinePrecisionNavigator.distanceMeters(rLat, rLng, targetLat, targetLng),
+                    onSetDestination = { label, la, lo ->
+                        tappedRoadPoint = null
+                        RecentDestinations(context).add(label, la, lo)
+                        targetLat = la
+                        targetLng = lo
+                        targetName = label
+                        isFollowingUser = true
+                        recalculateRoute(announce = true)
+                    },
+                    onDismiss = { tappedRoadPoint = null },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(14.dp)
+                        .fillMaxWidth()
+                )
+            }
         } else {
             Column(
                 modifier = Modifier
@@ -855,27 +970,30 @@ fun NavigationScreen(
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                NavigationCorridorPoiStrip(
-                    corridorPois = corridorPois,
-                    userAlongMeters = userAlongMeters,
-                    selectedPoiId = selectedCorridorPoiId,
-                    onFocusPoi = { poi ->
-                        selectedCorridorPoiId = poi.id
-                        isFollowingUser = false
-                        val quotedId = org.json.JSONObject.quote(poi.id)
-                        val script = "if (window.focusCorridorPoi) { window.focusCorridorPoi(${poi.lat}, ${poi.lng}, $quotedId); }"
-                        webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
-                    },
-                    onNavigateToPoi = { poi ->
-                        selectedCorridorPoiId = null
-                        RecentDestinations(context).add(poi.name, poi.lat, poi.lng)
-                        targetLat = poi.lat
-                        targetLng = poi.lng
-                        targetName = poi.name
-                        isFollowingUser = true
-                        recalculateRoute(announce = true)
-                    }
-                )
+                if (!isHudCompact) {
+                    NavigationCorridorPoiStrip(
+                        corridorPois = corridorPois,
+                        userAlongMeters = userAlongMeters,
+                        selectedPoiId = selectedCorridorPoiId,
+                        onFocusPoi = { poi ->
+                            selectedCorridorPoiId = poi.id
+                            isFollowingUser = false
+                            navEngineController?.flyTo(poi.lat, poi.lng, 17.5)
+                            val quotedId = org.json.JSONObject.quote(poi.id)
+                            val script = "if (window.focusCorridorPoi) { window.focusCorridorPoi(${poi.lat}, ${poi.lng}, $quotedId); }"
+                            webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+                        },
+                        onNavigateToPoi = { poi ->
+                            selectedCorridorPoiId = null
+                            RecentDestinations(context).add(poi.name, poi.lat, poi.lng)
+                            targetLat = poi.lat
+                            targetLng = poi.lng
+                            targetName = poi.name
+                            isFollowingUser = true
+                            recalculateRoute(announce = true)
+                        }
+                    )
+                }
 
                 RealtimeNavigationProgressComponent(
                     isOfflineMode = hasValhallaFiles,
@@ -892,10 +1010,20 @@ fun NavigationScreen(
                     onRecenterClick = {
                         isFollowingUser = true
                         if (hasValidStartGps) {
+                            val hdg = if (locationFix.speedKmh > 4f && locationFix.bearingDegrees > 0f) locationFix.bearingDegrees else compassHeading
+                            navEngineController?.recenter(
+                                lat = locationFix.latitude,
+                                lng = locationFix.longitude,
+                                zoom = 17.2,
+                                bearing = if (is3DModeActive) hdg.toDouble() else 0.0,
+                                tilt = if (is3DModeActive) 58.0 else 0.0
+                            )
                             val script = "if (window.centerOnUser) { window.centerOnUser(${locationFix.latitude}, ${locationFix.longitude}); }"
                             webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
                         } else {
                             locationEngine.startNavigationTracking()
+                            viewModel?.startLocationUpdates()
+                            statusBannerText = "جاري التقاط إشارة GPS لتحديد موقعك..."
                         }
                     },
                     onEndNavigationClick = {
@@ -915,6 +1043,7 @@ fun NavigationScreen(
             onHazardReported = {
                 coroutineScope.launch {
                     val hazards = com.serviseyem.utils.RoadHazardManager.getActiveHazards(context)
+                    activeHazards = hazards
                     if (hazards.isNotEmpty()) {
                         val arr = org.json.JSONArray()
                         hazards.forEach { h ->

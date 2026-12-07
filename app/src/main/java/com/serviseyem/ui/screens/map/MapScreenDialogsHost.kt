@@ -125,8 +125,6 @@ internal fun MapScreenDialogsHost(
                     onOpenDestChooser()
                 } else {
                     state.currentMapMode = MapMode.NAVIGATION
-                    state.currentMapLayer = "navigation"
-                    webViewRef?.post { webViewRef.evaluateJavascript("if (window.switchLayer) { window.switchLayer('navigation'); }", null) }
                 }
             },
             onOpenPlacesDownload = onOpenPlacesDownload,
@@ -255,7 +253,6 @@ internal fun MapScreenDialogsHost(
             themeColors = themeColors,
             onCalculatePlannedRoute = { start, stops, dest ->
                 state.currentMapMode = MapMode.NAVIGATION
-                state.currentMapLayer = "navigation"
                 val points = buildList {
                     val sc = OfflineMapManager.getCityCoordinates(start)
                     add(Triple(start, sc.latitude, sc.longitude))
@@ -266,6 +263,9 @@ internal fun MapScreenDialogsHost(
                     val dc = OfflineMapManager.getCityCoordinates(dest)
                     add(Triple(dest, dc.latitude, dc.longitude))
                 }
+                state.activeRouteCoords = points.map { it.second to it.third }
+                state.activeRouteDestinationName = dest
+                state.mapEngineController?.fitBounds(state.activeRouteCoords, 100)
                 val wpJson = org.json.JSONArray().apply {
                     points.forEach { (name, la, lo) ->
                         put(org.json.JSONObject().apply {

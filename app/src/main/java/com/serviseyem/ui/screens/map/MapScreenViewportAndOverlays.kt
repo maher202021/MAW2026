@@ -72,6 +72,8 @@ internal fun MapMainViewport(
     maxZoom: Int = 22,
     showSatMenu: Boolean = true,
     showMeasureTool: Boolean = true,
+    hasRealLocation: Boolean = true,
+    hasBottomOverlay: Boolean = false,
     themeColors: VisualThemePalette
 ) {
     if (state.isRadarMode) {
@@ -108,6 +110,85 @@ internal fun MapMainViewport(
             themeColors = themeColors,
             modifier = Modifier.fillMaxSize()
         )
+    } else if (com.serviseyem.utils.NavConfig.MAP_ENGINE == com.serviseyem.utils.MapEngineType.MAPLIBRE && !state.useLegacyLeafletFallback) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            com.serviseyem.ui.screens.map.engine.MapLibreMapView(
+                userCoords = Pair(safeUserLat, safeUserLng),
+                nearbyProviders = filteredProviders,
+                nearbyStores = filteredStores,
+                nearbyProperties = filteredProperties,
+                dynamicOffsets = state.dynamicOffsets,
+                selectedCity = state.selectedCity,
+                mapMode = state.currentMapMode,
+                currentMapLayer = state.currentMapLayer,
+                maxZoom = maxZoom,
+                tiltAngle = state.tiltAngle,
+                onProviderSelected = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    state.selectedEntity = it
+                },
+                onStoreSelected = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    state.selectedEntity = it
+                },
+                onPropertySelected = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    state.selectedEntity = it
+                },
+                onDeselect = { state.selectedEntity = null },
+                isEarthquakeLayerActive = state.isEarthquakeLayerActive,
+                earthquakeUpdateTrigger = state.earthquakeUpdateTrigger,
+                onEarthquakeDataLoaded = { timestamp, count ->
+                    state.lastEarthquakeUpdateTime = timestamp
+                    state.earthquakeCount = count
+                    state.isEarthquakeLoading = false
+                },
+                onEarthquakeDataError = { _ ->
+                    state.isEarthquakeLoading = false
+                },
+                isNasaGibsActive = state.isNasaGibsActive,
+                gibsProduct = state.gibsProduct,
+                isEoxCloudlessActive = state.isEoxCloudlessActive,
+                isEsriImageryActive = state.isEsriImageryActive,
+                eumetEnabled = state.eumetEnabled,
+                eumetLayer = state.eumetLayerName,
+                isDataSaverActive = state.isDataSaverActive,
+                isLabelsOverlayActive = state.isLabelsOverlayActive,
+                isNightModeActive = state.isNightModeActive,
+                isHeatmapActive = state.isHeatmapActive,
+                isDeadZoneOverlayActive = state.isDeadZoneOverlayActive,
+                isReliabilityLayerActive = state.isReliabilityLayerActive,
+                isRoadSafetyActive = state.isRoadSafetyActive,
+                recenterTrigger = state.recenterTrigger,
+                pickMode = pickingDestination,
+                onMapPicked = { la, lo ->
+                    if (pickingDestination) onPickedPointChange(la to lo)
+                },
+                onMapLongPress = { la, lo ->
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onMapLongPress(la, lo)
+                },
+                onMapTap = onMapTap,
+                waypointMarkers = when {
+                    pickingDestination && pickedPoint != null ->
+                        listOf(Triple("الوجهة المختارة", pickedPoint.first, pickedPoint.second))
+                    longPressDraftPoint != null ->
+                        listOf(Triple("نقطة محددة", longPressDraftPoint.first, longPressDraftPoint.second))
+                    else -> emptyList()
+                },
+                routeCoords = state.activeRouteCoords,
+                routeDestinationName = state.activeRouteDestinationName,
+                corridorPois = state.activeCorridorPois,
+                hasRealLocation = hasRealLocation,
+                hasBottomOverlay = hasBottomOverlay,
+                onControllerReady = { state.mapEngineController = it },
+                onFatal = { _ ->
+                    state.mapEngineController = null
+                    state.useLegacyLeafletFallback = true
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     } else {
         Box(modifier = Modifier.fillMaxSize()) {
             RealLeafletMapView(
@@ -151,17 +232,7 @@ internal fun MapMainViewport(
                     state.isRadarMode = true
                 },
                 onWebViewCreated = onWebViewCreated,
-                onTilesFailedOffline = { layerKey ->
-                    if (layerKey != "osm_ar" && layerKey != "osm" && OfflineTileInterceptor.hasAnyInstalledRegions(context)) {
-                        state.currentMapLayer = "osm"
-                        webViewRef?.post {
-                            webViewRef.evaluateJavascript("if (window.switchLayer) { window.switchLayer('osm'); }", null)
-                        }
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar("تم التبديل للخريطة المحفوظة بلا إنترنت © مساهمو OpenStreetMap")
-                        }
-                    }
-                },
+                onTilesFailedOffline = { _ -> },
                 isEarthquakeLayerActive = state.isEarthquakeLayerActive,
                 earthquakeUpdateTrigger = state.earthquakeUpdateTrigger,
                 onEarthquakeDataLoaded = { timestamp, count ->
@@ -220,6 +291,8 @@ internal fun MapMainViewport(
                         listOf(Triple("نقطة محددة", longPressDraftPoint.first, longPressDraftPoint.second))
                     else -> emptyList()
                 },
+                hasRealLocation = hasRealLocation,
+                hasBottomOverlay = hasBottomOverlay,
                 modifier = Modifier.fillMaxSize()
             )
         }

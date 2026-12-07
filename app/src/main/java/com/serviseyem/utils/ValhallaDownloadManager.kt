@@ -21,7 +21,7 @@ object ValhallaDownloadManager {
     private const val MARKER_FILE_NAME = "is_valhalla_downloaded.txt"
     private const val VALHALLA_DIR_NAME = "valhalla"
     private const val TILES_ARCHIVE_NAME = "valhalla_tiles.tar"
-    private const val MIN_VALID_SIZE_BYTES = 10_000_000L // 10 ميجابايت كحد أدنى لمنع الحزم الفارغة أو التالفة
+    private const val MIN_VALID_SIZE_BYTES = 2_000_000L // 2 ميجابايت كحد أدنى لمنع الحزم الفارغة أو التالفة
 
     fun getValhallaDir(context: Context): File {
         val dir = File(context.filesDir, VALHALLA_DIR_NAME)
@@ -283,11 +283,16 @@ object ValhallaDownloadManager {
                 }
             }
 
-            val displayName = uri.lastPathSegment.orEmpty().lowercase()
+            val safName = runCatching {
+                resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            }.getOrNull().orEmpty().lowercase()
+            val displayName = safName.ifBlank { uri.lastPathSegment.orEmpty().lowercase() }
             if (hasUstar || displayName.endsWith(".tar")) {
                 onProgress(0.75f, "جاري التحقق من ملف valhalla_tiles.tar وحفظه...")
                 if (copiedSource.length() < MIN_VALID_SIZE_BYTES) {
-                    throw IOException("حجم ملف الـ TAR غير مكتمل (${copiedSource.length() / (1024 * 1024)} MB) — يجب ألا يقل عن 10 ميجابايت")
+                    throw IOException("حجم ملف الـ TAR غير مكتمل (${copiedSource.length() / (1024 * 1024)} MB) — يجب ألا يقل عن 2 ميجابايت")
                 }
                 if (!copiedSource.renameTo(stagingArchive)) {
                     copiedSource.copyTo(stagingArchive, overwrite = true)
@@ -403,7 +408,7 @@ object ValhallaDownloadManager {
         }
     }
 
-    private fun promoteInstalledArchive(
+    internal fun promoteInstalledArchive(
         context: Context,
         stagingArchive: File,
         targetArchive: File,

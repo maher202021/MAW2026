@@ -148,22 +148,25 @@ internal object ValhallaRoutingEngine {
         endLon: Double,
         destinationName: String
     ): NavigationRouteResult? {
-        var conn: java.net.HttpURLConnection? = null
-        return try {
-            val url = java.net.URL(
-                "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=polyline6&steps=true"
-            )
-            conn = (url.openConnection() as java.net.HttpURLConnection).apply {
-                connectTimeout = 5000
-                readTimeout = 5000
-                setRequestProperty("User-Agent", "AlYemenServicesApp/1.2 (Android)")
-            }
-            if (conn.responseCode !in 200..299) return null
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val json = JSONObject(body)
-            if (json.optString("code") != "Ok") return null
-            val routes = json.optJSONArray("routes") ?: return null
-            if (routes.length() == 0) return null
+        val mirrors = listOf(
+            "https://router.project-osrm.org/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=polyline6&steps=true",
+            "https://routing.openstreetmap.de/routed-car/route/v1/driving/$startLon,$startLat;$endLon,$endLat?overview=full&geometries=polyline6&steps=true"
+        )
+        for (mirrorUrl in mirrors) {
+            var conn: java.net.HttpURLConnection? = null
+            try {
+                val url = java.net.URL(mirrorUrl)
+                conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 5500
+                    setRequestProperty("User-Agent", "AlYemenServicesApp/1.2 (Android)")
+                }
+                if (conn.responseCode !in 200..299) continue
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = JSONObject(body)
+                if (json.optString("code") != "Ok") continue
+                val routes = json.optJSONArray("routes") ?: continue
+                if (routes.length() == 0) continue
 
             val route = routes.getJSONObject(0)
             val totalDistM = route.optDouble("distance", 0.0)
@@ -235,20 +238,21 @@ internal object ValhallaRoutingEngine {
                 )
             }
 
-            NavigationRouteResult.Success(
-                points = points,
-                instructions = instructions,
-                totalDistanceMeters = totalDistM,
-                estimatedDurationSeconds = totalDurSec,
-                isOfflineEngine = false,
-                modeLabel = "ملاحة شوارع حية (OSM)"
-            )
-        } catch (e: Exception) {
-            Log.w("ValhallaRoutingEngine", "OSRM fallback error: ${e.message}")
-            null
-        } finally {
-            conn?.disconnect()
+                return NavigationRouteResult.Success(
+                    points = points,
+                    instructions = instructions,
+                    totalDistanceMeters = totalDistM,
+                    estimatedDurationSeconds = totalDurSec,
+                    isOfflineEngine = false,
+                    modeLabel = "ملاحة شوارع حية (OSM)"
+                )
+            } catch (e: Exception) {
+                Log.w("ValhallaRoutingEngine", "OSRM mirror error ($mirrorUrl): ${e.message}")
+            } finally {
+                conn?.disconnect()
+            }
         }
+        return null
     }
 
     private fun translateOsrmManeuver(
@@ -276,7 +280,8 @@ internal object ValhallaRoutingEngine {
     }
 
     /**
-     * الوضع المباشر الأساسي مع توضيح صريح عند عدم تنزيل حزم الأوفلاين
+     * موجّه شبكة الشوارع اليمنية المدمجة أوفلاين (Dijkstra على الشوارع الرئيسية عند غياب الإنترنت و valhalla_tiles.tar)
+     * ويعود للمسار المباشر فقط إذا كانت النقاط بعيدة عن شبكة الشوارع الحضرية.
      */
     fun calculateBasicDirectRoute(
         startLat: Double,
@@ -285,8 +290,9 @@ internal object ValhallaRoutingEngine {
         endLon: Double,
         destinationName: String
     ): NavigationRouteResult {
-        val directDistance = HaversinePrecisionNavigator.distanceMeters(startLat, startLon, endLat, endLon)
+        tryStreetGraphRoute(startLat, startLon, endLat, endLon, destinationName)?.let { return it }
 
+        val directDistance = HaversinePrecisionNavigator.distanceMeters(startLat, startLon, endLat, endLon)
         val directPoints = listOf(
             RoutePoint(startLat, startLon),
             RoutePoint(endLat, endLon)
@@ -313,15 +319,211 @@ internal object ValhallaRoutingEngine {
             )
         )
 
-        val durationSeconds = ((directDistance / 11.11)).toInt().coerceAtLeast(60)
+        val durationSeconds = (directDistance / 11.11).toInt().coerceAtLeast(60)
 
         return NavigationRouteResult.Success(
             points = directPoints,
             instructions = basicInstructions,
             totalDistanceMeters = directDistance,
             estimatedDurationSeconds = durationSeconds,
-            isOfflineEngine = false,
-            modeLabel = "تقريبي - مسافة مباشرة (أضف حزمة الأوفلاين للتوجيه بلا نت)"
+            isOfflineEngine = true,
+            modeLabel = "مسار مباشر (أضف valhalla_tiles.tar لتفاصيل الأزقة)"
+        )
+    }
+
+    private data class GraphEdge(val to: Int, val distM: Double, val streetName: String)
+
+    private fun tryStreetGraphRoute(
+        startLat: Double,
+        startLon: Double,
+        endLat: Double,
+        endLon: Double,
+        destinationName: String
+    ): NavigationRouteResult? {
+        val cityKeys = listOf("صنعاء", "عدن", "تعز", "الحديدة", "إب", "المكلا", "مأرب", "ذمار")
+        val allSegments = cityKeys.flatMap {
+            com.serviseyem.ui.screens.map.components.getCityRoads(it)
+        }
+        if (allSegments.isEmpty()) return null
+
+        val nodes = ArrayList<Pair<Double, Double>>(256)
+        val adj = HashMap<Int, MutableList<GraphEdge>>()
+
+        fun getOrAddNode(lat: Double, lon: Double): Int {
+            for (i in nodes.indices) {
+                val n = nodes[i]
+                if (kotlin.math.abs(n.first - lat) < 0.0005 && kotlin.math.abs(n.second - lon) < 0.0005) {
+                    return i
+                }
+            }
+            val id = nodes.size
+            nodes.add(lat to lon)
+            adj[id] = mutableListOf()
+            return id
+        }
+
+        // إضافة مقاطع الشوارع مع تقسيمات وسطية لالتقاط نقاط التقاطع القريبة بدقة
+        for (seg in allSegments) {
+            if (seg.points.size < 2) continue
+            for (i in 0 until seg.points.size - 1) {
+                val p1 = seg.points[i]
+                val p2 = seg.points[i + 1]
+                val u = getOrAddNode(p1.first, p1.second)
+                val v = getOrAddNode(p2.first, p2.second)
+                val d = HaversinePrecisionNavigator.distanceMeters(p1.first, p1.second, p2.first, p2.second)
+                if (u != v && d > 1.0) {
+                    adj[u]?.add(GraphEdge(v, d, seg.name))
+                    adj[v]?.add(GraphEdge(u, d, seg.name))
+                }
+            }
+        }
+
+        // ربط التقاطعات المتقاربة (< 650 متر) ليتمكن المسار من الانتقال بين الشوارع المتجاورة بسلاسة
+        for (i in nodes.indices) {
+            for (j in i + 1 until nodes.size) {
+                val d = HaversinePrecisionNavigator.distanceMeters(
+                    nodes[i].first, nodes[i].second, nodes[j].first, nodes[j].second
+                )
+                if (d in 1.0..650.0 && adj[i]?.none { it.to == j } == true) {
+                    adj[i]?.add(GraphEdge(j, d * 1.15, "تقاطع رئيسي"))
+                    adj[j]?.add(GraphEdge(i, d * 1.15, "تقاطع رئيسي"))
+                }
+            }
+        }
+
+        var startNode = -1
+        var startSnapDist = Double.MAX_VALUE
+        var endNode = -1
+        var endSnapDist = Double.MAX_VALUE
+        for (i in nodes.indices) {
+            val d1 = HaversinePrecisionNavigator.distanceMeters(startLat, startLon, nodes[i].first, nodes[i].second)
+            if (d1 < startSnapDist) {
+                startSnapDist = d1
+                startNode = i
+            }
+            val d2 = HaversinePrecisionNavigator.distanceMeters(endLat, endLon, nodes[i].first, nodes[i].second)
+            if (d2 < endSnapDist) {
+                endSnapDist = d2
+                endNode = i
+            }
+        }
+
+        val directDist = HaversinePrecisionNavigator.distanceMeters(startLat, startLon, endLat, endLon)
+        if (startNode < 0 || endNode < 0 || startSnapDist > 3800.0 || endSnapDist > 3800.0 || directDist < 320.0) {
+            return null
+        }
+
+        val dist = DoubleArray(nodes.size) { Double.MAX_VALUE }
+        val prevNode = IntArray(nodes.size) { -1 }
+        val prevStreet = arrayOfNulls<String>(nodes.size)
+        dist[startNode] = 0.0
+
+        val pq = java.util.PriorityQueue<Pair<Int, Double>>(compareBy { it.second })
+        pq.add(startNode to 0.0)
+        while (pq.isNotEmpty()) {
+            val (u, d) = pq.poll() ?: break
+            if (d > dist[u]) continue
+            if (u == endNode) break
+            val edges = adj[u] ?: continue
+            for (e in edges) {
+                val nd = d + e.distM
+                if (nd < dist[e.to]) {
+                    dist[e.to] = nd
+                    prevNode[e.to] = u
+                    prevStreet[e.to] = e.streetName
+                    pq.add(e.to to nd)
+                }
+            }
+        }
+
+        if (dist[endNode] == Double.MAX_VALUE) return null
+
+        val nodePath = ArrayList<Int>()
+        var cur = endNode
+        while (cur != -1) {
+            nodePath.add(cur)
+            cur = prevNode[cur]
+        }
+        nodePath.reverse()
+        if (nodePath.size < 2) return null
+
+        val totalNetworkDist = startSnapDist + dist[endNode] + endSnapDist
+        if (totalNetworkDist > directDist * 2.4 && directDist > 500.0) return null
+
+        val routePoints = ArrayList<RoutePoint>(nodePath.size + 2)
+        routePoints.add(RoutePoint(startLat, startLon))
+        for (nid in nodePath) {
+            val coord = nodes[nid]
+            routePoints.add(RoutePoint(coord.first, coord.second))
+        }
+        routePoints.add(RoutePoint(endLat, endLon))
+
+        val instructions = ArrayList<NavigationInstruction>()
+        var remDist = totalNetworkDist
+        if (startSnapDist > 35.0) {
+            val firstStreet = prevStreet.getOrNull(nodePath[1]) ?: "الطريق الرئيسي"
+            instructions.add(
+                NavigationInstruction(
+                    text = "اتجه نحو $firstStreet",
+                    maneuverType = ManeuverType.START,
+                    distanceRemaining = remDist,
+                    segmentDistance = startSnapDist,
+                    streetName = firstStreet,
+                    maneuverLat = nodes[startNode].first,
+                    maneuverLon = nodes[startNode].second,
+                    shapeIndex = 0
+                )
+            )
+            remDist = (remDist - startSnapDist).coerceAtLeast(0.0)
+        }
+
+        var lastStreet = ""
+        for (idx in 1 until nodePath.size) {
+            val toId = nodePath[idx]
+            val fromId = nodePath[idx - 1]
+            val segLen = HaversinePrecisionNavigator.distanceMeters(
+                nodes[fromId].first, nodes[fromId].second, nodes[toId].first, nodes[toId].second
+            )
+            val stName = (prevStreet[toId] ?: "الطريق الرئيسي").takeIf { it != "تقاطع رئيسي" } ?: lastStreet.ifBlank { "الطريق الرئيسي" }
+            if (stName != lastStreet) {
+                instructions.add(
+                    NavigationInstruction(
+                        text = if (instructions.isEmpty()) "انطلق عبر $stName" else "تابع السير عبر $stName",
+                        maneuverType = if (instructions.isEmpty()) ManeuverType.START else ManeuverType.STRAIGHT,
+                        distanceRemaining = remDist,
+                        segmentDistance = segLen,
+                        streetName = stName,
+                        maneuverLat = nodes[fromId].first,
+                        maneuverLon = nodes[fromId].second,
+                        shapeIndex = idx
+                    )
+                )
+                lastStreet = stName
+            }
+            remDist = (remDist - segLen).coerceAtLeast(0.0)
+        }
+
+        instructions.add(
+            NavigationInstruction(
+                text = "الوصول إلى $destinationName",
+                maneuverType = ManeuverType.DESTINATION,
+                distanceRemaining = 0.0,
+                segmentDistance = endSnapDist,
+                streetName = destinationName,
+                maneuverLat = endLat,
+                maneuverLon = endLon,
+                shapeIndex = (routePoints.size - 1).coerceAtLeast(0)
+            )
+        )
+
+        val durationSeconds = (totalNetworkDist / 9.72).toInt().coerceAtLeast(60)
+        return NavigationRouteResult.Success(
+            points = routePoints,
+            instructions = instructions,
+            totalDistanceMeters = totalNetworkDist,
+            estimatedDurationSeconds = durationSeconds,
+            isOfflineEngine = true,
+            modeLabel = "شبكة شوارع اليمن المدمجة (أوفلاين)"
         )
     }
 

@@ -56,7 +56,7 @@ fun ValhallaOfflineDialog(
         progress = 0.05f
         statusText = "جاري فتح وقراءة ملف الخرائط من ذاكرة الهاتف..."
         downloadJob = coroutineScope.launch {
-            val result = ValhallaDownloadManager.importFromUri(context, uri) { prog, msg ->
+            val result = UnifiedOfflineImporter.importUri(context, uri) { prog, msg ->
                 progress = prog
                 statusText = msg
             }
@@ -64,9 +64,9 @@ fun ValhallaOfflineDialog(
             isAlreadyDownloaded = ValhallaDownloadManager.isDownloaded(context)
             installedMb = ValhallaDownloadManager.getInstalledSizeMb(context)
             placesInstalled = OfflinePlacesDb.isInstalled(context)
-            result.onSuccess { msg ->
-                onStatusMessage(msg)
-                if (isAlreadyDownloaded && !msg.contains("قاعدة الأماكن")) {
+            result.onSuccess { outcome ->
+                onStatusMessage(outcome.summaryMessage)
+                if (outcome.installedValhallaTar && isAlreadyDownloaded) {
                     onDismiss()
                     onStartNavigation()
                 }
@@ -155,7 +155,7 @@ fun ValhallaOfflineDialog(
                             color = Color(0xFF7DD3FC)
                         )
                         Text(
-                            text = "يمكنك اختيار ملف (zip أو tar أو places.db) مباشرة من ذاكرة هاتفك وسيقوم التطبيق بحفظه وتفعيله فوراً دون استهلاك باقة الإنترنت.",
+                            text = "يمكنك اختيار ملف (.zip أو .tar أو .mbtiles أو places.db) مباشرة من ذاكرة هاتفك وسيقوم التطبيق بحفظه وتفعيله فوراً دون إنترنت.",
                             fontSize = 10.5.sp,
                             color = Color.White.copy(alpha = 0.75f)
                         )
@@ -186,7 +186,7 @@ fun ValhallaOfflineDialog(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "إضافة ملف مضغوط (.zip / .tar) من ذاكرة الهاتف",
+                                text = "استيراد ملف (.zip / .tar / .mbtiles / .db)",
                                 color = Color(0xFF38BDF8),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
@@ -382,18 +382,18 @@ fun PlacesDownloadDialog(
         progress = 0.1f
         statusText = "جاري قراءة قاعدة الأماكن..."
         coroutineScope.launch {
-            val res = PlacesDbDownloader.importFromUri(context, uri) { prog, msg ->
+            val res = UnifiedOfflineImporter.importUri(context, uri) { prog, msg ->
                 progress = prog
                 statusText = msg
             }
             isBusy = false
-            res.onSuccess { count ->
-                installed = true
-                rowCount = count
+            res.onSuccess { outcome ->
+                installed = OfflinePlacesDb.isInstalled(context)
+                rowCount = if (installed) OfflinePlacesDb.rowCount(context) else 0L
                 onDismiss()
-                onCompleted("تم استيراد قاعدة الأماكن بنجاح ✓ ($count مكان)")
+                onCompleted(outcome.summaryMessage)
             }.onFailure { err ->
-                errorMessage = err.localizedMessage ?: "تعذر استيراد قاعدة الأماكن"
+                errorMessage = err.localizedMessage ?: "تعذر استيراد الملف المختار"
             }
         }
     }

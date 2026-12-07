@@ -55,7 +55,7 @@
             backface-visibility: hidden;
             -webkit-backface-visibility: hidden;
         }
-        .mode-3d-tilted { transform: perspective(900px) rotateX(32deg) scale(1.25); transform-origin: 50% 85%; transition: transform 0.38s cubic-bezier(0.2, 0, 0, 1); }
+        .mode-3d-tilted { transform: perspective(860px) rotateX(40deg) scale(1.34); transform-origin: 50% 85%; transition: transform 0.38s cubic-bezier(0.2, 0, 0, 1); }
         #map.is-gesturing { transition: none !important; }
         .semantic-label-pill {
             display: inline-flex;
@@ -453,6 +453,7 @@
 
     <script src="leaflet.js"></script>
     <script src="leaflet.markercluster.js"></script>
+    <script src="yemen_vector_basemap.js"></script>
     <script>
         var map;
         var currentTileLayer = null;
@@ -468,6 +469,13 @@
         var userMarker = null;
         var userLat = 15.3694;
         var userLng = 44.1910;
+        var hasRealUserGps = false;
+        var is3DActive = false;
+        var hasRasterTiles = false;
+        var isNightMode = false;
+        var yemenVectorLayer = null;
+        var adminAllowSatMenu = true;
+        var adminAllowMeasure = true;
 
         var nasaGibsLayer = null;
         var sentinel2HubLayer = null;
@@ -708,6 +716,15 @@
                     markerZoomAnimation: false
                 });
 
+                // Attach bundled vector streets, parks, roundabouts & 3D buildings layer
+                yemenVectorLayer = window.YemenVectorBasemap
+                    ? window.YemenVectorBasemap.attach(map, {
+                        getIs3D: function() { return is3DActive; },
+                        getHasRasterTiles: function() { return hasRasterTiles; },
+                        getIsNightMode: function() { return isNightMode; }
+                    })
+                    : null;
+
                 // Default to crisp Satellite Imagery with semantic Arabic street & landmark labels
                 switchLayer('esri_world_imagery');
 
@@ -817,11 +834,13 @@
         }
 
         function notifyTiles(failing) {
+            hasRasterTiles = !failing && loadedTileCount > 0;
             try { map.getContainer().classList.toggle('no-tiles', !!failing); } catch (e) {}
             var banner = document.getElementById('offline-tiles-banner');
             if (banner) {
                 banner.style.display = failing ? 'block' : 'none';
             }
+            if (yemenVectorLayer) { yemenVectorLayer.redraw(); }
             if (!failing && window.AndroidBridge && window.AndroidBridge.onTilesLoaded) {
                 try { window.AndroidBridge.onTilesLoaded(); } catch (e) {}
             }
@@ -836,6 +855,7 @@
             layer.on('tileload', function() {
                 loadedTileCount++;
                 failedTileCount = 0;
+                hasRasterTiles = true;
                 notifyTiles(false);
             });
             layer.on('tileerror', function() {
@@ -875,12 +895,14 @@
         }
 
         function toggleNightMode(enable) {
+            isNightMode = !!enable;
             var el = document.getElementById('map');
             if (enable) {
                 el.classList.add('night-mode-active');
             } else {
                 el.classList.remove('night-mode-active');
             }
+            if (yemenVectorLayer) { yemenVectorLayer.redraw(); }
         }
 
         var rainViewerLayer = null;
@@ -1690,6 +1712,7 @@
 
             failedTileCount = 0;
             loadedTileCount = 0;
+            hasRasterTiles = false;
             currentLayerKey = targetKey;
             if (tileProviders[targetKey]) {
                 bindTileStatusListeners(tileProviders[targetKey]);
@@ -1699,6 +1722,7 @@
                 bindTileStatusListeners(tileProviders['esri_world_imagery']);
                 currentTileLayer = tileProviders['esri_world_imagery'].addTo(map);
             }
+            if (yemenVectorLayer) { yemenVectorLayer.redraw(); }
             syncDropdownUiForLayer(currentLayerKey);
             syncLabelsOverlayForCurrentBase(currentLayerKey);
             if (window.AndroidBridge && window.AndroidBridge.onLayerChanged && currentLayerKey !== 'navigation') {
@@ -1707,25 +1731,37 @@
         }
 
         function setVelaMode(mode) {
+            is3DActive = (mode === 'VELA_3D');
             var el = document.getElementById('map');
-            if (mode === 'VELA_3D') {
+            if (is3DActive) {
                 el.classList.add('mode-3d-tilted');
             } else {
                 el.classList.remove('mode-3d-tilted');
             }
+            if (yemenVectorLayer) { yemenVectorLayer.redraw(); }
         }
 
         function setTilt(angle) {
+            is3DActive = angle > 0;
             var el = document.getElementById('map');
-            if (angle > 0) {
+            if (is3DActive) {
                 el.classList.add('mode-3d-tilted');
             } else {
                 el.classList.remove('mode-3d-tilted');
             }
+            if (yemenVectorLayer) { yemenVectorLayer.redraw(); }
         }
 
-        function updateUserLocation(lat, lng, acc, pan) {
-            if (!isFinite(lat) || !isFinite(lng) || (lat === 0 && lng === 0)) return;
+        function updateUserLocation(lat, lng, acc, pan, isReal) {
+            if (isReal === false || !isFinite(lat) || !isFinite(lng) || (lat === 0 && lng === 0)) {
+                hasRealUserGps = false;
+                if (userMarker && map) {
+                    map.removeLayer(userMarker);
+                    userMarker = null;
+                }
+                return;
+            }
+            hasRealUserGps = true;
             userLat = lat; userLng = lng;
             var icon = L.divIcon({
                 className: '',
@@ -1857,8 +1893,9 @@
                 destinationMarker.bindTooltip(escapeHtml(destName), { permanent: true, direction: 'top', className: 'custom-pin-label' });
             }
 
-            // Real Road Routing via OSRM API
+            // Real Road Routing via OSRM API + Backup Mirror
             var osrmUrl = 'https://router.project-osrm.org/route/v1/driving/' + lng1 + ',' + lat1 + ';' + lng2 + ',' + lat2 + '?overview=full&geometries=geojson';
+            var backupOsrmUrl = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/' + lng1 + ',' + lat1 + ';' + lng2 + ',' + lat2 + '?overview=full&geometries=geojson';
 
             startOsrmFetch(
                 osrmUrl,
@@ -1867,16 +1904,66 @@
                         var coordinates = data.routes[0].geometry.coordinates;
                         var latLngs = coordinates.map(function(pt) { return [pt[1], pt[0]]; });
                         addStyledRoutePolyline(latLngs, routeColor, false);
-                        map.fitBounds(activeRouteLine.getBounds(), { padding: [60, 60], maxZoom: 18 });
+                        map.fitBounds(activeRouteLine.getBounds(), { paddingTopLeft: [44, 110], paddingBottomRight: [44, 165], maxZoom: 18 });
                     } else {
-                        drawFallbackStraightRoute(lat1, lng1, lat2, lng2, routeColor);
+                        startOsrmFetch(
+                            backupOsrmUrl,
+                            function(bData) {
+                                if (bData && bData.routes && bData.routes.length > 0) {
+                                    var bCoords = bData.routes[0].geometry.coordinates.map(function(pt) { return [pt[1], pt[0]]; });
+                                    addStyledRoutePolyline(bCoords, routeColor, false);
+                                    map.fitBounds(activeRouteLine.getBounds(), { paddingTopLeft: [44, 110], paddingBottomRight: [44, 165], maxZoom: 18 });
+                                } else {
+                                    drawFallbackStraightRoute(lat1, lng1, lat2, lng2, routeColor);
+                                }
+                            },
+                            function() {
+                                drawFallbackStraightRoute(lat1, lng1, lat2, lng2, routeColor);
+                            }
+                        );
                     }
                 },
                 function() {
-                    drawFallbackStraightRoute(lat1, lng1, lat2, lng2, routeColor);
+                    startOsrmFetch(
+                        backupOsrmUrl,
+                        function(bData) {
+                            if (bData && bData.routes && bData.routes.length > 0) {
+                                var bCoords = bData.routes[0].geometry.coordinates.map(function(pt) { return [pt[1], pt[0]]; });
+                                addStyledRoutePolyline(bCoords, routeColor, false);
+                                map.fitBounds(activeRouteLine.getBounds(), { paddingTopLeft: [44, 110], paddingBottomRight: [44, 165], maxZoom: 18 });
+                            } else {
+                                drawFallbackStraightRoute(lat1, lng1, lat2, lng2, routeColor);
+                            }
+                        },
+                        function() {
+                            drawFallbackStraightRoute(lat1, lng1, lat2, lng2, routeColor);
+                        }
+                    );
                 }
             );
         }
+
+        function renderRouteCoords(coordsJson, lat2, lng2, color, destName, isDashed) {
+            clearRoute();
+            var routeColor = safeColor(color, '#00E5FF');
+            var coords = (typeof coordsJson === 'string') ? JSON.parse(coordsJson) : coordsJson;
+            if (!coords || !Array.isArray(coords) || coords.length === 0) return;
+
+            var destHtml = '<div style="background:#2851D8; color:#FFFFFF; border-radius:50%; width:36px; height:36px; display:flex; align-items:center; justify-content:center; border:2px solid #00E5FF; box-shadow:0 0 14px rgba(0,229,255,0.75); font-size:18px;">🏁</div>';
+            if (isFinite(lat2) && isFinite(lng2)) {
+                destinationMarker = L.marker([lat2, lng2], {
+                    icon: L.divIcon({ className: '', html: destHtml, iconSize: [36, 36], iconAnchor: [18, 18] })
+                }).addTo(map);
+                if (destName) {
+                    destinationMarker.bindTooltip(escapeHtml(destName), { permanent: true, direction: 'top', className: 'custom-pin-label' });
+                }
+            }
+
+            var latLngs = coords.map(function(pt) { return [pt[0], pt[1]]; });
+            addStyledRoutePolyline(latLngs, routeColor, !!isDashed);
+            map.fitBounds(activeRouteLine.getBounds(), { paddingTopLeft: [44, 110], paddingBottomRight: [44, 165], maxZoom: 18 });
+        }
+        window.renderRouteCoords = renderRouteCoords;
 
         function drawMultiStopRoute(waypointsJson, color) {
             clearRoute();
@@ -1944,7 +2031,7 @@
         function zoomIn() { if (map) map.zoomIn(); }
         function zoomOut() { if (map) map.zoomOut(); }
         function recenterUser() {
-            if (map && isFinite(userLat) && isFinite(userLng) && (userLat !== 0 || userLng !== 0)) {
+            if (map && hasRealUserGps && isFinite(userLat) && isFinite(userLng) && (userLat !== 0 || userLng !== 0)) {
                 map.setView([userLat, userLng], 17, { animate: true });
             }
         }
@@ -2058,6 +2145,30 @@
             }
         };
 
+        window.setBottomOverlayOffset = function(bottomPx) {
+            var satDropdown = document.getElementById('satelliteDropdown');
+            var measureHud = document.getElementById('measure-hud');
+            var attrEl = document.getElementById('osm-attribution');
+            if (bottomPx < 0) {
+                if (satDropdown) satDropdown.style.display = 'none';
+                if (attrEl) attrEl.style.display = 'none';
+                if (measureHud) measureHud.style.bottom = '160px';
+            } else {
+                var allowBottom = adminAllowSatMenu || adminAllowMeasure;
+                if (satDropdown) {
+                    satDropdown.style.display = allowBottom ? 'block' : 'none';
+                    satDropdown.style.bottom = (bottomPx || 24) + 'px';
+                }
+                if (measureHud) {
+                    measureHud.style.bottom = ((bottomPx || 24) + 48) + 'px';
+                }
+                if (attrEl) {
+                    attrEl.style.display = 'block';
+                    attrEl.style.bottom = Math.max(8, (bottomPx || 24) - 16) + 'px';
+                }
+            }
+        };
+
         window.applyAdminMapConfig = function(cfgJson) {
             try {
                 var cfg = (typeof cfgJson === 'string') ? JSON.parse(cfgJson) : cfgJson;
@@ -2067,9 +2178,11 @@
                 var measureBtn = document.getElementById('measureBtn');
                 var measureHud = document.getElementById('measure-hud');
                 if (satBtn && typeof cfg.showSatMenu === 'boolean') {
+                    adminAllowSatMenu = cfg.showSatMenu;
                     satBtn.style.display = cfg.showSatMenu ? 'flex' : 'none';
                 }
                 if (measureBtn && typeof cfg.showMeasureTool === 'boolean') {
+                    adminAllowMeasure = cfg.showMeasureTool;
                     measureBtn.style.display = cfg.showMeasureTool ? 'flex' : 'none';
                     if (!cfg.showMeasureTool && isMeasureMode) {
                         isMeasureMode = false;

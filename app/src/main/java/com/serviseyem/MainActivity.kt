@@ -57,6 +57,7 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private var locationCallback: com.google.android.gms.location.LocationCallback? = null
+    private var nativeLocationListener: LocationListener? = null
     private var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
     private var fallbackSpeechRecognizer: android.speech.SpeechRecognizer? = null
     private val pendingNavigationIntent = kotlinx.coroutines.flow.MutableStateFlow<Intent?>(null)
@@ -166,39 +167,76 @@ class MainActivity : ComponentActivity() {
         try {
             val context = activity.applicationContext
             val fusedLocationClient = com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(context)
-            if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
-                androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                
+            val hasFine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            val hasCoarse = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (hasFine || hasCoarse) {
+                val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+
                 fusedLocationClient.lastLocation.addOnSuccessListener { location ->
                     if (location != null) {
-                        viewModel.updateUserLocation(location.latitude, location.longitude)
+                        val acc = if (location.hasAccuracy() && location.accuracy > 0f) location.accuracy else 35f
+                        viewModel.updateUserLocation(location.latitude, location.longitude, acc, location.time)
                     }
                 }
-                
+                lm?.let { manager ->
+                    val gpsLast = runCatching { manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) }.getOrNull()
+                    val netLast = runCatching { manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }.getOrNull()
+                    listOfNotNull(gpsLast, netLast).maxByOrNull { it.time }?.let { loc ->
+                        val acc = if (loc.hasAccuracy() && loc.accuracy > 0f) loc.accuracy else 40f
+                        viewModel.updateUserLocation(loc.latitude, loc.longitude, acc, loc.time)
+                    }
+                }
+
                 locationCallback?.let { existingCallback ->
-                    try {
-                        fusedLocationClient.removeLocationUpdates(existingCallback)
-                    } catch (_: Exception) {}
+                    runCatching { fusedLocationClient.removeLocationUpdates(existingCallback) }
+                }
+                nativeLocationListener?.let { existingNative ->
+                    runCatching { lm?.removeUpdates(existingNative) }
                 }
 
                 val locationRequest = com.google.android.gms.location.LocationRequest.Builder(
-                    com.google.android.gms.location.Priority.PRIORITY_BALANCED_POWER_ACCURACY, 60000L // 🚨 M-14: 60-second interval to prevent battery drain
-                ).setMinUpdateIntervalMillis(30000L).build()
-                
+                    com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY, 12_000L
+                ).setMinUpdateIntervalMillis(4_000L).setMinUpdateDistanceMeters(3f).build()
+
                 locationCallback = object : com.google.android.gms.location.LocationCallback() {
                     override fun onLocationResult(result: com.google.android.gms.location.LocationResult) {
                         for (loc in result.locations) {
-                            viewModel.updateUserLocation(loc.latitude, loc.longitude)
+                            val acc = if (loc.hasAccuracy() && loc.accuracy > 0f) loc.accuracy else 25f
+                            viewModel.updateUserLocation(loc.latitude, loc.longitude, acc, loc.time)
                         }
                     }
                 }
-                
+
                 locationCallback?.let { callback ->
                     fusedLocationClient.requestLocationUpdates(
                         locationRequest,
                         callback,
                         android.os.Looper.getMainLooper()
                     )
+                }
+
+                val nativeListener = object : LocationListener {
+                    override fun onLocationChanged(loc: Location) {
+                        val acc = if (loc.hasAccuracy() && loc.accuracy > 0f) loc.accuracy else 25f
+                        viewModel.updateUserLocation(loc.latitude, loc.longitude, acc, loc.time)
+                    }
+                    @Deprecated("Deprecated in API 29")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) {}
+                }
+                nativeLocationListener = nativeListener
+                lm?.let { manager ->
+                    runCatching {
+                        if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                            manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5_000L, 2f, nativeListener, android.os.Looper.getMainLooper())
+                        }
+                    }
+                    runCatching {
+                        if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                            manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 8_000L, 5f, nativeListener, android.os.Looper.getMainLooper())
+                        }
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -218,6 +256,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
             locationCallback = null
+            nativeLocationListener?.let { listener ->
+                runCatching {
+                    val lm = applicationContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+                    lm?.removeUpdates(listener)
+                }
+            }
+            nativeLocationListener = null
 
             // إلغاء تسجيل مستمع الشبكة لمنع تسريب الذاكرة
             networkCallback?.let { cb ->

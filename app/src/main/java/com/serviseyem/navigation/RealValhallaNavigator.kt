@@ -69,7 +69,7 @@ class RealValhallaNavigator(private val context: Context) {
             val marker = File(valhallaDir, OfflineMapLifecycleManager.MARKER_FILE)
             val archive = File(valhallaDir, OfflineMapLifecycleManager.TILES_ARCHIVE)
 
-            if (marker.exists() && archive.exists() && archive.length() >= 10_000_000L) {
+            if (marker.exists() && archive.exists() && archive.length() >= 2_000_000L) {
                 val configFile = ensureConfigFile(valhallaDir, archive)
                 currentConfigPath = configFile.absolutePath
 

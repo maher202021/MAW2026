@@ -248,7 +248,7 @@ object PlacesDbDownloader {
         return validateAndInstallPlacesDb(context, candidateDb)
     }
 
-    private fun validateAndInstallPlacesDb(context: Context, candidateDb: File): Long {
+    internal fun validateAndInstallPlacesDb(context: Context, candidateDb: File): Long {
         if (!candidateDb.exists() || candidateDb.length() < 100_000L) {
             throw IOException("حجم قاعدة الأماكن غير مكتمل")
         }

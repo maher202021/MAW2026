@@ -20,10 +20,11 @@ internal fun buildNavigationLeafletHtml(
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-        <link rel="stylesheet" href="file:///android_asset/leaflet.css" />
-        <script src="file:///android_asset/leaflet.js"></script>
+        <link rel="stylesheet" href="https://openstreetmap.org/__assets__/leaflet.css" />
+        <script src="https://openstreetmap.org/__assets__/leaflet.js"></script>
+        <script src="https://openstreetmap.org/__assets__/yemen_vector_basemap.js"></script>
         <style>
-            html, body, #map { width: 100%; height: 100%; margin: 0; padding: 0; background: #0B1220; overflow: hidden; }
+            html, body, #map { width: 100%; height: 100%; margin: 0; padding: 0; background: #101C2D; overflow: hidden; }
             #map, .leaflet-tile-pane, .leaflet-tile {
                 will-change: transform;
                 backface-visibility: hidden;
@@ -310,16 +311,36 @@ internal fun buildNavigationLeafletHtml(
 
             var tileErrCount = 0;
             var notifiedTilesLoaded = false;
+            var hasNavRasterTiles = false;
+            var navVectorLayer = (typeof window.YemenVectorBasemap !== 'undefined')
+                ? window.YemenVectorBasemap.attach(map, {
+                    getIs3D: function() { return is3DMode && !pickMode; },
+                    getHasRasterTiles: function() { return hasNavRasterTiles; },
+                    getIsNightMode: function() { return currentNavStyle === 'night'; }
+                })
+                : null;
             function notifyNavTiles(failing) {
+                hasNavRasterTiles = !failing && notifiedTilesLoaded;
                 var el = document.getElementById('map');
                 var b = document.getElementById('offline-tiles-banner');
                 if (el) el.classList.toggle('no-tiles', failing);
                 if (b) b.style.display = failing ? 'block' : 'none';
+                if (navVectorLayer) navVectorLayer.redraw();
             }
-            function bindTileEvents(layer) {
+            function bindTileEvents(layer, fallbackTemplate) {
                 if (!layer || layer._navEventsBound) return;
                 layer._navEventsBound = true;
-                layer.on('tileerror', function() {
+                layer.on('tileerror', function(err) {
+                    var tile = err && err.tile;
+                    var coords = err && err.coords;
+                    if (fallbackTemplate && tile && coords && !tile._hasMirrorFallback) {
+                        tile._hasMirrorFallback = true;
+                        tile.src = fallbackTemplate
+                            .replace('{z}', coords.z)
+                            .replace('{x}', coords.x)
+                            .replace('{y}', coords.y);
+                        return;
+                    }
                     tileErrCount++;
                     if (tileErrCount >= 6) {
                         notifyNavTiles(true);
@@ -330,17 +351,16 @@ internal fun buildNavigationLeafletHtml(
                 });
                 layer.on('tileload', function() {
                     tileErrCount = 0;
+                    notifiedTilesLoaded = true;
+                    hasNavRasterTiles = true;
                     notifyNavTiles(false);
-                    if (!notifiedTilesLoaded) {
-                        notifiedTilesLoaded = true;
-                        if (window.NavBridge && window.NavBridge.onTilesLoaded) {
-                            window.NavBridge.onTilesLoaded();
-                        }
+                    if (window.NavBridge && window.NavBridge.onTilesLoaded) {
+                        window.NavBridge.onTilesLoaded();
                     }
                 });
             }
-            bindTileEvents(osmLayer);
-            bindTileEvents(satLayer);
+            bindTileEvents(osmLayer, 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}');
+            bindTileEvents(satLayer, 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg');
 
             window.setNavMapStyle = function(styleKey) {
                 currentNavStyle = styleKey || 'osm_streets';
@@ -354,6 +374,7 @@ internal fun buildNavigationLeafletHtml(
                     el.classList.toggle('nav-sat', currentNavStyle === 'satellite_hybrid');
                 }
                 tileErrCount = 0;
+                hasNavRasterTiles = false;
                 if (currentNavStyle === 'satellite_hybrid') {
                     satLayer.addTo(map);
                     satRoadsLabels.addTo(map);
@@ -363,6 +384,7 @@ internal fun buildNavigationLeafletHtml(
                     osmLayer.addTo(map);
                     if (attrEl) attrEl.textContent = '© مساهمو OpenStreetMap';
                 }
+                if (navVectorLayer) navVectorLayer.redraw();
             };
 
             function makeUserHtml(deg) {
@@ -446,8 +468,8 @@ internal fun buildNavigationLeafletHtml(
                 if (!mapEl) return;
                 if (is3DMode && !pickMode) {
                     mapEl.style.perspective = '820px';
-                    mapEl.style.transform = 'perspective(820px) rotateX(52deg) scale(1.18)';
-                    mapEl.style.transformOrigin = 'center 75%';
+                    mapEl.style.transform = 'perspective(820px) rotateX(48deg) scale(1.30)';
+                    mapEl.style.transformOrigin = 'center 76%';
                     if (!mapEl.classList.contains('is-gesturing')) {
                         mapEl.style.transition = 'transform 0.4s cubic-bezier(0.2, 0, 0, 1)';
                     }
@@ -460,6 +482,7 @@ internal fun buildNavigationLeafletHtml(
                     }
                     if (fadeEl) fadeEl.style.display = 'none';
                 }
+                if (navVectorLayer) navVectorLayer.redraw();
             }
 
             function setFollowingState(following) {
@@ -878,6 +901,11 @@ internal fun buildNavigationLeafletHtml(
 
             window.centerOnUser = function(lat, lng) {
                 if (!isValidGps(lat, lng)) return;
+                if (!userMarker) {
+                    userMarker = L.marker([lat, lng], { icon: userIcon, zIndexOffset: 2000 }).addTo(map);
+                } else {
+                    userMarker.setLatLng([lat, lng]);
+                }
                 setFollowingState(true);
                 isProgrammaticMove = true;
                 map.setView([lat, lng], 17, { animate: true });

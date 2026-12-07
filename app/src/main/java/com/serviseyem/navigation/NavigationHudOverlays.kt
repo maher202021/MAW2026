@@ -61,7 +61,9 @@ internal fun NavigationTopHudColumn(
     locationStatus: LocationStatus? = null,
     onLocationStatusAction: () -> Unit = {},
     corridorPois: List<CorridorPoi> = emptyList(),
-    onFocusPoi: (CorridorPoi) -> Unit = {}
+    onFocusPoi: (CorridorPoi) -> Unit = {},
+    isHudCompact: Boolean = false,
+    onToggleHudCompact: () -> Unit = {}
 ) {
     var isSearchExpanded by remember { mutableStateOf(false) }
     val showSearchPanel = isSearchExpanded || searchQuery.isNotEmpty() || searchResults.isNotEmpty() || searchMessage != null
@@ -143,6 +145,20 @@ internal fun NavigationTopHudColumn(
                         imageVector = Icons.Default.AltRoute,
                         contentDescription = "تغيير الوجهة",
                         tint = Color(0xFF5B86FF)
+                    )
+                }
+
+                IconButton(
+                    onClick = onToggleHudCompact,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(Color(0xFF0B1220).copy(alpha = 0.92f), RoundedCornerShape(14.dp))
+                        .testTag("nav_hud_compact_toggle")
+                ) {
+                    Icon(
+                        imageVector = if (isHudCompact) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                        contentDescription = if (isHudCompact) "وضع مفصّل" else "وضع مبسّط",
+                        tint = Color(0xFFA7F3D0)
                     )
                 }
 
@@ -431,8 +447,8 @@ internal fun NavigationTopHudColumn(
             }
         }
 
-        // Route Itinerary / Street Corridor Flow Strip (تسلسل الشوارع والمعالم على المسار)
-        if (corridorPois.isNotEmpty()) {
+        // Route Itinerary / Street Corridor Flow Strip (تسلسل الشوارع والمعالم على المسار - مخفي في الوضع المبسّط)
+        if (!isHudCompact && corridorPois.isNotEmpty()) {
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -941,6 +957,74 @@ internal fun NavigationPickOnMapBar(
                     ) {
                         Text("إلغاء", color = Color.White)
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun NavigationRoadTapCard(
+    context: Context,
+    lat: Double,
+    lng: Double,
+    fromUserMeters: Double,
+    toDestMeters: Double,
+    onSetDestination: (label: String, lat: Double, lng: Double) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val nearest by produceState<String?>(initialValue = null, key1 = lat, key2 = lng) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            OfflinePlacesDb.nearest(context, lat, lng, 450.0)
+        }
+    }
+    val placeLabel = nearest?.let { "قرب $it" } ?: "نقطة على الطريق"
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xF50B1220),
+        border = BorderStroke(1.5.dp, Color(0xFF38BDF8)),
+        shadowElevation = 12.dp,
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "📍 $placeLabel",
+                    color = Color.White,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color(0xFF94A3B8))
+                }
+            }
+            Text(
+                text = "عنك: ${HaversinePrecisionNavigator.formatDistanceArabic(fromUserMeters)} • للوجهة: ${HaversinePrecisionNavigator.formatDistanceArabic(toDestMeters)}",
+                color = Color(0xFF38BDF8),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { onSetDestination(placeLabel, lat, lng) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("تغيير الوجهة إليها 🎯", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                }
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("إغلاق", color = Color.White)
                 }
             }
         }

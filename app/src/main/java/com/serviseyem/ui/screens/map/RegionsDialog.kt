@@ -30,6 +30,7 @@ import androidx.work.WorkManager
 import com.serviseyem.utils.InstalledRegionMarker
 import com.serviseyem.utils.RegionPack
 import com.serviseyem.utils.RegionPackManager
+import com.serviseyem.utils.UnifiedOfflineImporter
 import kotlinx.coroutines.launch
 
 @Composable
@@ -84,19 +85,19 @@ fun RegionsDialog(
         if (uri == null) return@rememberLauncherForActivityResult
         isImportingLocal = true
         importProgress = 0.05f
-        importStatus = "جاري تحضير استيراد الخريطة من ذاكرة الهاتف..."
+        importStatus = "جاري تحضير استيراد الملف من ذاكرة الهاتف..."
         errorText = null
         statusMessage = null
         coroutineScope.launch {
-            val result = RegionPackManager.importFromUri(context, uri) { prog, msg ->
+            val result = UnifiedOfflineImporter.importUri(context, uri) { prog, msg ->
                 importProgress = prog
                 importStatus = msg
             }
             isImportingLocal = false
-            result.onSuccess { marker ->
+            result.onSuccess { outcome ->
                 refreshLocalState()
                 onRegionsChanged()
-                statusMessage = "تم تثبيت خريطة \"${marker.name}\" (${marker.sizeMb} م.ب) بنجاح ✓"
+                statusMessage = outcome.summaryMessage
             }.onFailure { err ->
                 errorText = err.localizedMessage ?: "تعذر استيراد ملف الخريطة المختار"
             }
@@ -226,7 +227,7 @@ fun RegionsDialog(
                                 fontSize = 12.5.sp
                             )
                             Text(
-                                text = "اختر ملف خريطة (.mbtiles) محفوظ على جهازك وسيتم نسخه وتفعيله فوراً للعمل بلا إنترنت دون استهلاك الباقة.",
+                                text = "اختر ملف خريطة من جهازك (.mbtiles أو .tar أو .zip أو places.db) وسيتم فكّه وتفعيله فوراً للعمل بلا إنترنت.",
                                 color = Color.White.copy(alpha = 0.78f),
                                 fontSize = 11.sp,
                                 lineHeight = 17.sp
@@ -252,6 +253,8 @@ fun RegionsDialog(
                                         mbtilesPickerLauncher.launch(
                                             arrayOf(
                                                 "application/octet-stream",
+                                                "application/zip",
+                                                "application/x-tar",
                                                 "application/vnd.sqlite3",
                                                 "*/*"
                                             )
@@ -272,7 +275,7 @@ fun RegionsDialog(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "اختيار ملف .mbtiles من ذاكرة الهاتف",
+                                        text = "اختيار ملف (.mbtiles / .tar / .zip / .db)",
                                         color = Color(0xFF38BDF8),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold

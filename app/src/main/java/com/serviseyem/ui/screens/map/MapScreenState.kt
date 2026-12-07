@@ -82,6 +82,12 @@ class MapScreenState(
     var isAlephDialogOpen by mutableStateOf(false)
     var alephSelectedEntity by mutableStateOf<Any?>(null)
 
+    var activeRouteCoords by mutableStateOf<List<Pair<Double, Double>>>(emptyList())
+    var activeRouteDestinationName by mutableStateOf("")
+    var activeCorridorPois by mutableStateOf<List<com.serviseyem.navigation.CorridorPoi>>(emptyList())
+    var mapEngineController by mutableStateOf<com.serviseyem.ui.screens.map.engine.MapEngineController?>(null)
+    var useLegacyLeafletFallback by mutableStateOf(false)
+
     val dynamicOffsets = mutableStateMapOf<String, Pair<Double, Double>>()
 
     fun resetSelection() {

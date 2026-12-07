@@ -50,6 +50,9 @@ class MainViewModel @Inject constructor(
     val registrationHelper by lazy { com.serviseyem.ui.helpers.RegistrationHelper(db, auth, preferenceHelper) }
     val accountRecoveryHelper by lazy { com.serviseyem.ui.helpers.AccountRecoveryHelper(db, preferenceHelper) }
 
+    private var continuousFusedCallback: com.google.android.gms.location.LocationCallback? = null
+    private var continuousNativeListener: android.location.LocationListener? = null
+
     override fun onCleared() {
         super.onCleared()
         try {
@@ -57,6 +60,25 @@ class MainViewModel @Inject constructor(
         } catch (e: Exception) {
             android.util.Log.w("MainViewModel", "Error clearing listeners: ${e.message}")
         }
+        try {
+            val ctx = appContext
+            if (ctx != null) {
+                continuousFusedCallback?.let { cb ->
+                    runCatching {
+                        com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(ctx)
+                            .removeLocationUpdates(cb)
+                    }
+                }
+                continuousNativeListener?.let { nl ->
+                    runCatching {
+                        (ctx.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager)
+                            ?.removeUpdates(nl)
+                    }
+                }
+            }
+            continuousFusedCallback = null
+            continuousNativeListener = null
+        } catch (_: Exception) {}
     }
     val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
     internal val _currentLanguage = MutableStateFlow("ar")
@@ -424,48 +446,101 @@ class MainViewModel @Inject constructor(
         _userAccuracyMeters.value = if (accuracyMeters.isFinite() && accuracyMeters > 0f) accuracyMeters else 50f
         _lastLocationTimestampMs.value = if (timestampMs > 0L) timestampMs else System.currentTimeMillis()
     }
+    @android.annotation.SuppressLint("MissingPermission")
     fun startLocationUpdates() {
         _isGpsTrackingActive.value = true
-        appContext?.let { ctx ->
-            try {
-                if (com.serviseyem.utils.LocationCapture.hasLocationPermission(ctx)) {
-                    val fusedClient = com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(ctx)
-                    fusedClient.lastLocation.addOnSuccessListener { loc ->
-                        loc?.let {
-                            updateUserLocation(
-                                it.latitude,
-                                it.longitude,
-                                if (it.hasAccuracy()) it.accuracy else 35f,
-                                it.time.takeIf { t -> t > 0L } ?: System.currentTimeMillis()
-                            )
-                        }
-                    }
-                    viewModelScope.launch {
-                        val fresh = com.serviseyem.utils.LocationCapture.fresh(ctx, 8_000L, 500f)
-                        fresh?.let {
-                            updateUserLocation(
-                                it.latitude,
-                                it.longitude,
-                                if (it.hasAccuracy()) it.accuracy else 30f,
-                                it.time.takeIf { t -> t > 0L } ?: System.currentTimeMillis()
-                            )
-                        }
-                    }
-                }
-                val lm = ctx.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
-                val loc = lm?.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
-                    ?: lm?.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
+        val ctx = appContext ?: return
+        try {
+            if (!com.serviseyem.utils.LocationCapture.hasLocationPermission(ctx)) return
+
+            val fusedClient = com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(ctx)
+            val lm = ctx.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
+
+            fusedClient.lastLocation.addOnSuccessListener { loc ->
                 loc?.let {
                     updateUserLocation(
                         it.latitude,
                         it.longitude,
-                        if (it.hasAccuracy()) it.accuracy else 45f,
+                        if (it.hasAccuracy() && it.accuracy > 0f) it.accuracy else 35f,
                         it.time.takeIf { t -> t > 0L } ?: System.currentTimeMillis()
                     )
                 }
-            } catch (e: Exception) {
-                android.util.Log.e("MainViewModel", "Error: ", e)
             }
+
+            val lastNative = listOfNotNull(
+                runCatching { lm?.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER) }.getOrNull(),
+                runCatching { lm?.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) }.getOrNull()
+            ).maxByOrNull { it.time }
+            lastNative?.let {
+                updateUserLocation(
+                    it.latitude,
+                    it.longitude,
+                    if (it.hasAccuracy() && it.accuracy > 0f) it.accuracy else 40f,
+                    it.time.takeIf { t -> t > 0L } ?: System.currentTimeMillis()
+                )
+            }
+
+            if (continuousFusedCallback == null) {
+                val req = com.google.android.gms.location.LocationRequest.Builder(
+                    com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY, 4_000L
+                ).setMinUpdateIntervalMillis(2_000L).setMinUpdateDistanceMeters(1f).build()
+                val cb = object : com.google.android.gms.location.LocationCallback() {
+                    override fun onLocationResult(result: com.google.android.gms.location.LocationResult) {
+                        result.lastLocation?.let { loc ->
+                            updateUserLocation(
+                                loc.latitude,
+                                loc.longitude,
+                                if (loc.hasAccuracy() && loc.accuracy > 0f) loc.accuracy else 22f,
+                                loc.time.takeIf { t -> t > 0L } ?: System.currentTimeMillis()
+                            )
+                        }
+                    }
+                }
+                continuousFusedCallback = cb
+                runCatching { fusedClient.requestLocationUpdates(req, cb, android.os.Looper.getMainLooper()) }
+            }
+
+            if (continuousNativeListener == null && lm != null) {
+                val nl = object : android.location.LocationListener {
+                    override fun onLocationChanged(loc: android.location.Location) {
+                        updateUserLocation(
+                            loc.latitude,
+                            loc.longitude,
+                            if (loc.hasAccuracy() && loc.accuracy > 0f) loc.accuracy else 22f,
+                            loc.time.takeIf { t -> t > 0L } ?: System.currentTimeMillis()
+                        )
+                    }
+                    @Deprecated("Deprecated in API 29")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) {}
+                }
+                continuousNativeListener = nl
+                runCatching {
+                    if (lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)) {
+                        lm.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 3_000L, 1f, nl, android.os.Looper.getMainLooper())
+                    }
+                }
+                runCatching {
+                    if (lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER)) {
+                        lm.requestLocationUpdates(android.location.LocationManager.NETWORK_PROVIDER, 5_000L, 3f, nl, android.os.Looper.getMainLooper())
+                    }
+                }
+            }
+
+            viewModelScope.launch {
+                val fresh = com.serviseyem.utils.LocationCapture.fresh(ctx, 8_000L, 500f)
+                fresh?.let {
+                    updateUserLocation(
+                        it.latitude,
+                        it.longitude,
+                        if (it.hasAccuracy() && it.accuracy > 0f) it.accuracy else 25f,
+                        it.time.takeIf { t -> t > 0L } ?: System.currentTimeMillis()
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("MainViewModel", "Error in startLocationUpdates: ", e)
         }
     }
     fun refreshData(showNotification: Boolean = false) {
