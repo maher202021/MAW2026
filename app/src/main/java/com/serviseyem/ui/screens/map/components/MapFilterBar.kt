@@ -59,11 +59,22 @@ fun MapFilterBar(
     var showFiltersSheet by remember { mutableStateOf(false) }
     var isSearchFocused by remember { mutableStateOf(false) }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+
+    LaunchedEffect(Unit) {
+        com.serviseyem.ui.screens.map.utils.OfflineYemenGazetteer.warmUp(context)
+    }
 
     val smartResults = remember(searchQuery, providers, stores, properties) {
         if (searchQuery.isNotBlank()) {
-            CrossFuzzySearchEngine.search(searchQuery, providers, stores, properties)
+            CrossFuzzySearchEngine.searchEverything(
+                query = searchQuery,
+                providers = providers,
+                stores = stores,
+                properties = properties,
+                context = context
+            )
         } else emptyList()
     }
 

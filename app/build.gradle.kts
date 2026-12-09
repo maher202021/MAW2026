@@ -191,8 +191,8 @@ dependencies {
   implementation(libs.kotlinx.coroutines.core)
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
   // implementation(libs.logging.interceptor)
-  implementation("io.github.rallista:valhalla-mobile:0.6.1")
-  implementation(libs.maplibre.android.sdk)
+  // implementation("io.github.rallista:valhalla-mobile:0.6.1")
+  // implementation(libs.maplibre.android.sdk)
   // valhalla-models and valhalla-models-config commented out to reduce APK size
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)

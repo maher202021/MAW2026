@@ -40,11 +40,6 @@ class MyApplication : Application() {
         super.onCreate()
         instance = this
         AppCrashDiagnosticsInitializer.installUncaughtExceptionHandler(filesDir)
-        try {
-            org.maplibre.android.MapLibre.getInstance(this)
-        } catch (e: Throwable) {
-            Log.w("MyApplication", "MapLibre init warning: ${e.message}")
-        }
 
         firebaseAnalytics = AppFirebaseAndSyncInitializer.initializeFirebaseServices(this)
 

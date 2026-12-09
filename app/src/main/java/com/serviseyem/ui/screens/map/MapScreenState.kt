@@ -34,8 +34,10 @@ class MapScreenState(
     var currentMapMode by mutableStateOf(initialMode)
     var isRadarMode by mutableStateOf(isRadarMode)
     var isSatelliteMode by mutableStateOf(true)
-    var currentMapLayer by mutableStateOf("google_satellite")
+    var currentMapLayer by mutableStateOf("esri_clarity")
     var isHeatmapActive by mutableStateOf(isHeatmapActive)
+    var showPoisLayer by mutableStateOf(true)
+    var isLayersSheetOpen by mutableStateOf(false)
     var selectedCategory by mutableStateOf(selectedCategory)
     var selectedCity by mutableStateOf(selectedCity)
     var searchQuery by mutableStateOf(searchQuery)
@@ -43,8 +45,8 @@ class MapScreenState(
 
     var zoomScale by mutableFloatStateOf(1.0f)
     var panOffset by mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
-    var tiltAngle by mutableFloatStateOf(30f)
-    var is3DBuildingsActive by mutableStateOf(true)
+    var tiltAngle by mutableFloatStateOf(0f)
+    var is3DBuildingsActive by mutableStateOf(false)
 
     var selectedEntity by mutableStateOf<Any?>(null)
     var bookingProviderTarget by mutableStateOf<ProviderEntity?>(null)

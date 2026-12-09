@@ -85,7 +85,7 @@ class MapTestRunner(private val context: Context) {
 
             // Step 3: Local map assets verification (map.html, leaflet.js, leaflet.css, yemen_landmarks.json)
             onProgress("📁 خطوة 3/12: التحقق من وجود ملفات الخريطة المحلية والأصول المدمجة...")
-            val requiredAssets = listOf("map.html", "leaflet.js", "leaflet.css", "yemen_landmarks.json")
+            val requiredAssets = listOf("map.html", "nav3d.html", "leaflet.js", "leaflet.css", "yemen_landmarks.json")
             val missingAssets = requiredAssets.filter { assetName ->
                 try {
                     context.assets.open(assetName).use { it.available() >= 0 }

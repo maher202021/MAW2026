@@ -189,7 +189,7 @@ fun MapScreenContent(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = Color(0xFF0B0F19), // Requested background
+        containerColor = if (state.isRadarMode) Color(0xFF0B0F19) else Color(0xFFF1F3F4),
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 Snackbar(
@@ -205,7 +205,7 @@ fun MapScreenContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(com.serviseyem.ui.theme.AppBackground)
+                .background(if (state.isRadarMode) com.serviseyem.ui.theme.AppBackground else Color(0xFFF1F3F4))
                 .padding(paddingValues)
         ) {
             // Main Map View (Radar-First 100% by default; WebView only on explicit user toggle)
@@ -261,17 +261,30 @@ fun MapScreenContent(
                         mapMode = state.currentMapMode,
                         currentMapLayer = state.currentMapLayer,
                         tiltAngle = state.tiltAngle,
-                        onProviderSelected = { 
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            state.selectedEntity = it 
+                        showPois = state.showPoisLayer,
+                        onPoiClicked = { name, type, lat, lng ->
+                            coroutineScope.launch {
+                                val res = snackbarHostState.showSnackbar(
+                                    message = "$name (${type.ifBlank { "معلم" }})",
+                                    actionLabel = "الملاحة إليه",
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    viewModel.openNavigation(lat, lng, name)
+                                }
+                            }
                         },
-                        onStoreSelected = { 
+                        onProviderSelected = {
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            state.selectedEntity = it 
+                            state.selectedEntity = it
                         },
-                        onPropertySelected = { 
+                        onStoreSelected = {
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            state.selectedEntity = it 
+                            state.selectedEntity = it
+                        },
+                        onPropertySelected = {
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            state.selectedEntity = it
                         },
                         onDeselect = { state.selectedEntity = null },
                         onSwitchToRadar = {
@@ -352,6 +365,7 @@ fun MapScreenContent(
                     val script = "if (window.switchLayer) { window.switchLayer('$layerKey'); }"
                     webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
                 },
+                onOpenLayersSheet = { state.isLayersSheetOpen = true },
                 onZoomIn = {
                     state.zoomScale = (state.zoomScale * 1.3f).coerceIn(0.25f, 8.0f)
                     webViewRef?.post { webViewRef?.evaluateJavascript("if (window.zoomIn) { window.zoomIn(); }", null) }
@@ -375,11 +389,13 @@ fun MapScreenContent(
                 currentMode = state.currentMapMode,
                 onModeChange = { mode -> state.currentMapMode = mode },
                 tiltAngle = state.tiltAngle,
-                onToggleTilt = { state.tiltAngle = if (state.tiltAngle > 0) 0f else 32f },
+                onToggleTilt = { state.tiltAngle = if (state.tiltAngle > 0) 0f else 28f },
                 onOpenAleph = {
                     state.alephSelectedEntity = state.selectedEntity
                     state.isAlephDialogOpen = true
                 },
+                showPoisLayer = state.showPoisLayer,
+                onTogglePoisLayer = { state.showPoisLayer = !state.showPoisLayer },
                 themeColors = themeColors,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -401,7 +417,7 @@ fun MapScreenContent(
                     themeColors = themeColors,
                     onDrawRouteOnMap = { lat1, lng1, lat2, lng2, destName ->
                         val escapedName = destName.replace("'", "\\'")
-                        val script = "if (window.drawRoute) { window.drawRoute($lat1, $lng1, $lat2, $lng2, '#00E5FF', '$escapedName'); }"
+                        val script = "if (window.drawRoute) { window.drawRoute($lat1, $lng1, $lat2, $lng2, '#1D4ED8', '$escapedName'); }"
                         webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
                     },
                     onClearRoute = {
@@ -410,8 +426,8 @@ fun MapScreenContent(
                     },
                     onCloseNavigation = {
                         state.currentMapMode = MapMode.VELA_3D
-                        state.currentMapLayer = "google_satellite"
-                        val script = "if (window.clearRoute) { window.clearRoute(); } if (window.switchLayer) { window.switchLayer('google_satellite'); }"
+                        state.currentMapLayer = "esri_clarity"
+                        val script = "if (window.clearRoute) { window.clearRoute(); } if (window.switchLayer) { window.switchLayer('esri_clarity'); }"
                         webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
                     },
                     onPromptDownloadOffline = {
@@ -506,6 +522,36 @@ fun MapScreenContent(
                 )
             }
         }
+    }
+
+    if (state.isLayersSheetOpen) {
+        PrimaryLayersBottomSheet(
+            currentLayer = state.currentMapLayer,
+            isRadarMode = state.isRadarMode,
+            isHeatmapActive = state.isHeatmapActive,
+            showPoisLayer = state.showPoisLayer,
+            onSelectLayer = { layerKey ->
+                state.currentMapLayer = layerKey
+                if (layerKey == "navigation") {
+                    state.currentMapMode = MapMode.NAVIGATION
+                } else if (state.currentMapMode == MapMode.NAVIGATION) {
+                    state.currentMapMode = MapMode.VELA_3D
+                }
+                val script = "if (window.switchLayer) { window.switchLayer('$layerKey'); }"
+                webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+            },
+            onToggleRadar = { enabled ->
+                showMapErrorOverlay = false
+                state.isRadarMode = enabled
+            },
+            onToggleHeatmap = { enabled ->
+                state.isHeatmapActive = enabled
+            },
+            onTogglePois = { enabled ->
+                state.showPoisLayer = enabled
+            },
+            onDismiss = { state.isLayersSheetOpen = false }
+        )
     }
 
     // 👁️ المساعد البصري الذكي Aleph Dialog

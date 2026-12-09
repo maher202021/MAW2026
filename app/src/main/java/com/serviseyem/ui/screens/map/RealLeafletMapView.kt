@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -22,17 +24,22 @@ import com.serviseyem.data.ProviderEntity
 import com.serviseyem.data.StoreEntity
 import com.serviseyem.ui.screens.map.components.OfflineInteractiveMap
 import com.serviseyem.ui.screens.map.utils.MapJsonBuilder
+import com.serviseyem.ui.screens.map.utils.MapViewportPoiLoader
 import com.serviseyem.ui.screens.map.utils.OfflineMapManager
+import com.serviseyem.utils.OfflineTileInterceptor
 import com.serviseyem.utils.VisualThemePalette
 import com.serviseyem.utils.resolveThemePalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /**
- * 🗺️ RealLeafletMapView (100% Free OpenStreetMap + Offline Tile Cache Engine)
- * - تحميل خريطة OpenStreetMap الرسمية المجانية بدون أي مفتاح API
- * - دعم كامل للمس المتعدد والتكبير والتصغير السلس (Pinch / Multi-Touch Zoom)
- * - ربط العلامات الملونة حسب نوع الكيان مع Bottom Sheet تفاعلي
- * - مؤشر نابض أزرق لموقع المستخدم الفعلي
- * - تخزين محلي للبلاطات لتصفح المناطق بدون إنترنت
+ * 🗺️ RealLeafletMapView (100% Free OpenStreetMap + Fast-Path Offline Tile Cache Engine)
+ * - تحميل خريطة OpenStreetMap و Esri Clarity الرسمية المجانية بدون أي مفتاح API
+ * - Anti-Blackout #F1F3F4 لتفادي المربعات السوداء أثناء السحب والتكبير
+ * - اعتراض فوري للبلاطات عبر OfflineTileInterceptor (RAM + Q-Disk + Over-zoom)
+ * - عرض معالم اليمن في نطاق الكاميرا (مساجد، مدارس، مستشفيات، جولات، شوارع)
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -49,8 +56,10 @@ fun RealLeafletMapView(
     onPanOffsetChange: (Offset) -> Unit = {},
     selectedEntity: Any? = null,
     mapMode: MapMode = MapMode.VELA_3D,
-    currentMapLayer: String = "google_satellite",
-    tiltAngle: Float = 30f,
+    currentMapLayer: String = "esri_clarity",
+    tiltAngle: Float = 0f,
+    showPois: Boolean = true,
+    onPoiClicked: (name: String, type: String, lat: Double, lng: Double) -> Unit = { _, _, _, _ -> },
     onProviderSelected: (ProviderEntity) -> Unit,
     onStoreSelected: (StoreEntity) -> Unit,
     onPropertySelected: (PropertyEntity) -> Unit,
@@ -62,6 +71,7 @@ fun RealLeafletMapView(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     var isMapReady by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -82,7 +92,15 @@ fun RealLeafletMapView(
     // إرسال العلامات للخريطة عند اكتمال الجاهزية أو تغير البيانات
     LaunchedEffect(isMapReady, markersJson) {
         if (isMapReady && webViewRef != null) {
-            val script = "if (window.setMarkers) { window.setMarkers('$markersJson'); }"
+            val quoted = JSONObject.quote(markersJson)
+            val script = "if (window.setMarkers) { window.setMarkers($quoted); }"
+            webViewRef?.evaluateJavascript(script, null)
+        }
+    }
+
+    LaunchedEffect(isMapReady, showPois) {
+        if (isMapReady && webViewRef != null) {
+            val script = "if (window.setShowPois) { window.setShowPois($showPois); }"
             webViewRef?.evaluateJavascript(script, null)
         }
     }
@@ -99,12 +117,13 @@ fun RealLeafletMapView(
     LaunchedEffect(isMapReady, selectedCity) {
         if (isMapReady && webViewRef != null) {
             val cityCoords = OfflineMapManager.getCityCoordinates(selectedCity)
-            val script = "if (window.setCity) { window.setCity('${cityCoords.nameAr}', ${cityCoords.latitude}, ${cityCoords.longitude}, ${cityCoords.defaultZoom}); }"
+            val quotedCity = JSONObject.quote(cityCoords.nameAr)
+            val script = "if (window.setCity) { window.setCity($quotedCity, ${cityCoords.latitude}, ${cityCoords.longitude}, ${cityCoords.defaultZoom}); }"
             webViewRef?.evaluateJavascript(script, null)
         }
     }
 
-    // تبديل أوضاع خريطة Vela (3D أو الصور الجوية OAM)
+    // تبديل أوضاع خريطة Vela وطبقات الخريطة
     LaunchedEffect(isMapReady, mapMode, currentMapLayer) {
         if (isMapReady && webViewRef != null) {
             val script = """
@@ -117,13 +136,14 @@ fun RealLeafletMapView(
 
     // إمالة الكاميرا التفاعلية للوضع ثلاثي الأبعاد 3D Tilt
     LaunchedEffect(isMapReady, tiltAngle, mapMode) {
-        if (isMapReady && webViewRef != null && mapMode == MapMode.VELA_3D) {
-            val script = "if (window.setTilt) { window.setTilt($tiltAngle); }"
+        if (isMapReady && webViewRef != null) {
+            val effectiveTilt = if (mapMode == MapMode.VELA_3D) tiltAngle else 0f
+            val script = "if (window.setTilt) { window.setTilt($effectiveTilt); }"
             webViewRef?.evaluateJavascript(script, null)
         }
     }
 
-    // [تعديل] التحكم في التكبير والتصغير التفاعلي وربطه مباشرة مع خريطة OpenStreetMap
+    // التحكم في التكبير والتصغير التفاعلي
     var lastZoomScale by remember { mutableFloatStateOf(zoomScale) }
     LaunchedEffect(zoomScale) {
         if (isMapReady && webViewRef != null) {
@@ -136,7 +156,7 @@ fun RealLeafletMapView(
         }
     }
 
-    // [تعديل] إعادة التمركز إلى موقع المستخدم عند استدعاء زر موقعي (panOffset = Offset.Zero)
+    // إعادة التمركز إلى موقع المستخدم عند طلب زر موقعي
     LaunchedEffect(panOffset) {
         if (isMapReady && webViewRef != null && panOffset == Offset.Zero) {
             webViewRef?.evaluateJavascript("if (window.recenterUser) { window.recenterUser(); }", null)
@@ -146,7 +166,7 @@ fun RealLeafletMapView(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(com.serviseyem.ui.theme.AppBackground)
+            .background(Color(0xFFF1F3F4))
     ) {
         if (!hasLoadError) {
             AndroidView(
@@ -156,14 +176,14 @@ fun RealLeafletMapView(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
-                        setBackgroundColor(android.graphics.Color.parseColor("#F8FAFC"))
+                        setBackgroundColor(android.graphics.Color.parseColor("#F1F3F4"))
 
                         settings.apply {
                             javaScriptEnabled = true
                             domStorageEnabled = true
                             databaseEnabled = true
                             cacheMode = WebSettings.LOAD_DEFAULT
-                            userAgentString = "AlYemenServicesApp/1.0 (Android; OpenStreetMap)"
+                            userAgentString = "AlYemenServicesApp/1.3 (Android; OpenStreetMap)"
                             setSupportZoom(true)
                             builtInZoomControls = false
                             displayZoomControls = false
@@ -174,7 +194,6 @@ fun RealLeafletMapView(
                             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                         }
 
-                        // جسر التواصل بين JavaScript في Leaflet وكود Kotlin الأصلي
                         addJavascriptInterface(object {
                             @JavascriptInterface
                             fun onMapReady() {
@@ -185,6 +204,27 @@ fun RealLeafletMapView(
                             fun onMapClicked() {
                                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                                 onDeselect()
+                            }
+
+                            @JavascriptInterface
+                            fun onViewportChanged(south: Double, north: Double, west: Double, east: Double, zoom: Double) {
+                                coroutineScope.launch {
+                                    val poiJson = withContext(Dispatchers.Default) {
+                                        MapViewportPoiLoader.loadViewportPoisJson(ctx, south, north, west, east, zoom)
+                                    }
+                                    val quoted = JSONObject.quote(poiJson)
+                                    webViewRef?.post {
+                                        webViewRef?.evaluateJavascript("if (window.setViewportPois) { window.setViewportPois($quoted); }", null)
+                                    }
+                                }
+                            }
+
+                            @JavascriptInterface
+                            fun onPoiClicked(name: String, type: String, lat: Double, lng: Double) {
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                post {
+                                    onPoiClicked(name, type, lat, lng)
+                                }
                             }
 
                             @JavascriptInterface
@@ -212,8 +252,16 @@ fun RealLeafletMapView(
                         }, "AndroidBridge")
 
                         webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest?): Boolean {
-                                return true // منع فتح أي روابط خارجية أو مواقع إنترنت داخل WebView الخريطة
+                            override fun shouldInterceptRequest(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): WebResourceResponse? {
+                                return OfflineTileInterceptor.intercept(ctx, request)
+                                    ?: super.shouldInterceptRequest(view, request)
+                            }
+
+                            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                return true
                             }
 
                             override fun onPageFinished(view: WebView?, url: String?) {
@@ -228,7 +276,6 @@ fun RealLeafletMapView(
                                 failingUrl: String?
                             ) {
                                 super.onReceivedError(view, errorCode, description, failingUrl)
-                                // [تعديل] لا ننتقل للبديل إلا إذا كان الملف الأساسي المحلي نفسه فشل لضمان عدم ظهور شاشة سوداء
                                 if (failingUrl?.contains("map.html") == true) {
                                     hasLoadError = true
                                     onMapLoadFailed?.invoke()
@@ -237,7 +284,7 @@ fun RealLeafletMapView(
 
                             override fun onReceivedError(
                                 view: WebView?,
-                                request: android.webkit.WebResourceRequest?,
+                                request: WebResourceRequest?,
                                 error: android.webkit.WebResourceError?
                             ) {
                                 super.onReceivedError(view, request, error)
@@ -259,7 +306,6 @@ fun RealLeafletMapView(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            // الخريطة التفاعلية المحلية البديلة في حالة الطوارئ (100% بدون شاشة سوداء)
             OfflineInteractiveMap(
                 userCoords = userCoords,
                 nearbyProviders = nearbyProviders,
