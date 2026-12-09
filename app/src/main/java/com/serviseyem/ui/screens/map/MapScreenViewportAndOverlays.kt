@@ -13,9 +13,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.GpsNotFixed
 import androidx.compose.material.icons.filled.LocationOff
+import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.SatelliteAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -73,6 +77,7 @@ internal fun MapMainViewport(
     showSatMenu: Boolean = true,
     showMeasureTool: Boolean = true,
     hasRealLocation: Boolean = true,
+    isLiveGpsLocation: Boolean = hasRealLocation,
     hasBottomOverlay: Boolean = false,
     themeColors: VisualThemePalette
 ) {
@@ -174,12 +179,16 @@ internal fun MapMainViewport(
                         listOf(Triple("الوجهة المختارة", pickedPoint.first, pickedPoint.second))
                     longPressDraftPoint != null ->
                         listOf(Triple("نقطة محددة", longPressDraftPoint.first, longPressDraftPoint.second))
+                    state.selectedSearchPlace != null ->
+                        state.selectedSearchPlace?.let { listOf(Triple(it.name, it.lat, it.lng)) } ?: emptyList()
                     else -> emptyList()
                 },
                 routeCoords = state.activeRouteCoords,
+                alternativeRouteCoords = state.alternativeRouteCoords,
                 routeDestinationName = state.activeRouteDestinationName,
                 corridorPois = state.activeCorridorPois,
                 hasRealLocation = hasRealLocation,
+                isLiveGpsLocation = isLiveGpsLocation,
                 hasBottomOverlay = hasBottomOverlay,
                 onControllerReady = { state.mapEngineController = it },
                 onFatal = { _ ->
@@ -289,6 +298,8 @@ internal fun MapMainViewport(
                         listOf(Triple("الوجهة المختارة", pickedPoint.first, pickedPoint.second))
                     longPressDraftPoint != null ->
                         listOf(Triple("نقطة محددة", longPressDraftPoint.first, longPressDraftPoint.second))
+                    state.selectedSearchPlace != null ->
+                        state.selectedSearchPlace?.let { listOf(Triple(it.name, it.lat, it.lng)) } ?: emptyList()
                     else -> emptyList()
                 },
                 hasRealLocation = hasRealLocation,
@@ -577,4 +588,138 @@ internal fun MapEntityBottomSheetHost(
         themeColors = themeColors,
         modifier = modifier
     )
+}
+
+@Composable
+internal fun SelectedSearchPlaceCard(
+    place: com.serviseyem.ui.screens.map.utils.StreetOrLandmark,
+    userLat: Double,
+    userLng: Double,
+    hasYemenLocation: Boolean,
+    onStartTurnByTurn: () -> Unit,
+    onShowRoutePreview: () -> Unit,
+    onFocusPlace: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val distMeters = if (hasYemenLocation) {
+        com.serviseyem.navigation.HaversinePrecisionNavigator.distanceMeters(userLat, userLng, place.lat, place.lng)
+    } else null
+    val subtitleText = buildString {
+        if (place.type.isNotBlank()) append(place.type)
+        val locPart = listOf(place.area, place.city).filter { it.isNotBlank() && it != place.type }.distinct().joinToString(" • ")
+        if (locPart.isNotBlank()) {
+            if (isNotEmpty()) append(" • ")
+            append(locPart)
+        }
+        if (distMeters != null && distMeters < 1_500_000.0) {
+            if (isNotEmpty()) append(" • ")
+            append(com.serviseyem.navigation.HaversinePrecisionNavigator.formatDistanceArabic(distMeters))
+        }
+    }.ifBlank { "${"%.4f".format(java.util.Locale.US, place.lat)}, ${"%.4f".format(java.util.Locale.US, place.lng)}" }
+
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = Color(0xF50F172A),
+        border = BorderStroke(1.2.dp, Color(0xFF00E5FF).copy(alpha = 0.5f)),
+        shadowElevation = 14.dp,
+        modifier = modifier.testTag("selected_search_place_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFF0E455B),
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clickable(onClick = onFocusPlace)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Place,
+                            contentDescription = place.name,
+                            tint = Color(0xFF00E5FF),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = place.name,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = subtitleText,
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp,
+                        maxLines = 2
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("selected_search_place_close")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "إغلاق",
+                        tint = Color(0xFF94A3B8)
+                    )
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Button(
+                    onClick = onStartTurnByTurn,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF0284C7),
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("selected_search_place_nav_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Navigation,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("ابدأ الملاحة", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                }
+                OutlinedButton(
+                    onClick = onShowRoutePreview,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("selected_search_place_route_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Route,
+                        contentDescription = null,
+                        tint = Color(0xFF38BDF8),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text("عرض المسار", color = Color(0xFF38BDF8), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
 }

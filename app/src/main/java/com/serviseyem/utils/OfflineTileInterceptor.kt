@@ -114,6 +114,9 @@ object OfflineTileInterceptor {
         "services.arcgisonline.com",
         "wayback.maptiles.arcgis.com",
         "tiles.maps.eox.at",
+        "a.tile.openstreetmap.fr",
+        "b.tile.openstreetmap.fr",
+        "c.tile.openstreetmap.fr",
         "tile.opentopomap.org",
         "a.tile.opentopomap.org",
         "b.tile.opentopomap.org",
@@ -128,6 +131,13 @@ object OfflineTileInterceptor {
     private var regionIndex: List<RegionInfo>? = null
     private val indexLock = Any()
     private val dbLock = Any()
+
+    private val ramTileCache = object : android.util.LruCache<String, Pair<String, ByteArray>>(16 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Pair<String, ByteArray>): Int = value.second.size.coerceAtLeast(1)
+    }
+
+    @Volatile
+    private var worldPrewarmStarted = false
 
     private val regionDbs = object : LinkedHashMap<String, SQLiteDatabase>(4, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SQLiteDatabase>?): Boolean {
@@ -277,7 +287,11 @@ object OfflineTileInterceptor {
         regionIndex?.let { return it }
         synchronized(indexLock) {
             regionIndex?.let { return it }
-            val loaded = loadIndex(context)
+            var loaded = loadIndex(context)
+            if (loaded.isEmpty()) {
+                runCatching { BundledPacks.installIfNeeded(context) }
+                loaded = loadIndex(context)
+            }
             regionIndex = loaded
             return loaded
         }
@@ -327,6 +341,69 @@ object OfflineTileInterceptor {
         return lat to lon
     }
 
+    private fun tileBounds(z: Int, x: Int, y: Int): DoubleArray {
+        val n = (1 shl z.coerceIn(0, 22)).toDouble()
+        val west = (x / n) * 360.0 - 180.0
+        val east = ((x + 1) / n) * 360.0 - 180.0
+        val north = Math.toDegrees(atan(sinh(PI * (1.0 - 2.0 * y / n))))
+        val south = Math.toDegrees(atan(sinh(PI * (1.0 - 2.0 * (y + 1) / n))))
+        return doubleArrayOf(south, north, west, east)
+    }
+
+    private val solidTilesLock = Any()
+    private val solidTileCache = HashMap<String, ByteArray>(4)
+
+    private fun solidCanvasTile(bucket: String): ByteArray {
+        val key = when (bucket.lowercase()) {
+            "sat", "esri_imagery", "eox", "wayback" -> "sat"
+            "topo" -> "topo"
+            else -> "streets"
+        }
+        solidTileCache[key]?.let { return it }
+        synchronized(solidTilesLock) {
+            solidTileCache[key]?.let { return it }
+            val colorInt = when (key) {
+                "sat" -> android.graphics.Color.parseColor("#1E4D7B")
+                "topo" -> android.graphics.Color.parseColor("#CFE5F2")
+                else -> android.graphics.Color.parseColor("#BBD9EC")
+            }
+            val bmp = Bitmap.createBitmap(256, 256, Bitmap.Config.RGB_565)
+            bmp.eraseColor(colorInt)
+            val out = ByteArrayOutputStream(1024)
+            bmp.compress(Bitmap.CompressFormat.PNG, 90, out)
+            bmp.recycle()
+            val bytes = out.toByteArray()
+            solidTileCache[key] = bytes
+            return bytes
+        }
+    }
+
+    fun prewarmWorldTilesIfNeeded(context: Context) {
+        if (worldPrewarmStarted) return
+        val appCtx = context.applicationContext
+        if (!NetworkUtils.hasInternetTransport(appCtx)) return
+        worldPrewarmStarted = true
+        Thread {
+            runCatching {
+                for (b in listOf("sat", "streets")) {
+                    for (z in 0..2) {
+                        val n = 1 shl z
+                        for (x in 0 until n) {
+                            for (y in 0 until n) {
+                                if (!NetworkUtils.hasInternetTransport(appCtx)) return@Thread
+                                serveTileForLocalServer(appCtx, b, z, x, y, allowNetwork = true)
+                            }
+                        }
+                    }
+                }
+            }
+        }.apply {
+            isDaemon = true
+            name = "WorldTilePrewarm"
+            start()
+        }
+    }
+
     private fun openOrGetDb(path: String): SQLiteDatabase? {
         synchronized(dbLock) {
             val existing = regionDbs[path]
@@ -352,14 +429,18 @@ object OfflineTileInterceptor {
         val maxCoord = 1 shl z
         if (x < 0 || x >= maxCoord || y < 0 || y >= maxCoord) return null
 
-        val (lat, lon) = tileCenter(z, x, y)
+        val bounds = tileBounds(z, x, y)
+        val tileSouth = bounds[0]
+        val tileNorth = bounds[1]
+        val tileWest = bounds[2]
+        val tileEast = bounds[3]
         val tmsY = maxCoord - 1 - y
 
         for (region in index) {
             if (!includeBundledLowZoom && region.id == "yemen_low") continue
             if (z < region.minZ || z > region.maxZ) continue
-            if (lat < region.minLat || lat > region.maxLat) continue
-            if (lon < region.minLon || lon > region.maxLon) continue
+            if (tileNorth < region.minLat || tileSouth > region.maxLat) continue
+            if (tileEast < region.minLon || tileWest > region.maxLon) continue
 
             val db = openOrGetDb(region.filePath) ?: continue
             synchronized(dbLock) {
@@ -383,13 +464,23 @@ object OfflineTileInterceptor {
     }
 
     private fun readCoordCache(context: Context, bucket: String, z: Int, x: Int, y: Int): ByteArray? {
-        val f = File(tileCacheDir(context), "xy_cache/$bucket/$z/$x/$y.tile")
-        if (!f.exists() || f.length() < 64L) return null
-        return runCatching { f.readBytes() }.getOrNull()?.takeIf { it.size >= 64 }
+        val candidates = when (bucket) {
+            "streets" -> listOf("streets", "osm")
+            "osm" -> listOf("osm", "streets")
+            else -> listOf(bucket)
+        }
+        for (b in candidates) {
+            val f = File(tileCacheDir(context), "xy_cache/$b/$z/$x/$y.tile")
+            if (f.exists() && f.length() >= 64L) {
+                val bytes = runCatching { f.readBytes() }.getOrNull()?.takeIf { it.size >= 64 }
+                if (bytes != null) return bytes
+            }
+        }
+        return null
     }
 
     private fun cropAndScaleParentTile(parentBytes: ByteArray, x: Int, y: Int, dz: Int): ByteArray? {
-        if (dz <= 0 || dz > 8) return parentBytes
+        if (dz <= 0 || dz > 12) return parentBytes
         var bmp: Bitmap? = null
         var cropped: Bitmap? = null
         var scaled: Bitmap? = null
@@ -397,7 +488,6 @@ object OfflineTileInterceptor {
             bmp = BitmapFactory.decodeByteArray(parentBytes, 0, parentBytes.size) ?: return null
             val tilesAcross = 1 shl dz
             if (tilesAcross > bmp.width || tilesAcross > bmp.height) {
-                // Zoom delta too extreme for single-pixel clarity; upscale entire small crop safely
                 val factor = bmp.width.coerceAtMost(bmp.height).coerceAtLeast(1)
                 val shift = Integer.numberOfTrailingZeros(Integer.highestOneBit(factor)).coerceAtMost(dz)
                 val grid = 1 shl shift
@@ -435,7 +525,8 @@ object OfflineTileInterceptor {
     }
 
     /**
-     * قراءة البلاطة بالضبط أو تكبير/قصّ أقرب بلاطة أم متاحة في الحزم أو الكاش لمنع الشاشة السوداء عند التكبير أو انقطاع الشبكة.
+     * قراءة البلاطة بالضبط أو تكبير/قصّ أقرب بلاطة أم متاحة في الحزم أو الكاش لمنع الفراغ الأسود،
+     * مع منع تمديد حزمة اليمن الأساسية (z<=9) عند التكبير العالي للشوارع (z>=12) حتى تظهر طبقات المتجهات والشوارع الحادة فوراً.
      */
     fun readWithOverZoom(
         context: Context,
@@ -450,25 +541,26 @@ object OfflineTileInterceptor {
         val maxCoord = 1 shl z
         if (x < 0 || x >= maxCoord || y < 0 || y >= maxCoord) return null
 
-        // 1. مطابقة تامة (حزم المستخدم ثم كاش الإحداثيات ثم الحزمة المدمجة)
+        // 1. مطابقة تامة (حزم المستخدم ثم كاش الإحداثيات ثم الحزمة المدمجة للمستويات المنخفضة)
         readFromRegions(context, z, x, y, includeBundledLowZoom = false)?.let { return it }
         if (allowCoordCacheFallback) {
             readCoordCache(context, layerBucket, z, x, y)?.let { return it }
         }
-        if (includeBundledLowZoom) {
+        if (includeBundledLowZoom && z <= 10) {
             readFromRegions(context, z, x, y, includeBundledLowZoom = true)?.let { return it }
         }
 
-        // 2. البحث في مستويات التكبير الأب (Over-zoom) حتى 8 مستويات لتجنب أي فراغ أسود
-        for (dz in 1..8) {
+        // 2. البحث في مستويات التكبير الأب (Over-zoom حتى 12 مستوى للحزم التفصيلية والكاش، وحتى z<=12 للحزمة المدمجة)
+        for (dz in 1..12) {
             val pz = z - dz
             if (pz < 0) break
             val px = x shr dz
             val py = y shr dz
 
+            val allowLowZoomParent = includeBundledLowZoom && z <= 12 && dz <= 3
             val parentBytes = readFromRegions(context, pz, px, py, includeBundledLowZoom = false)
                 ?: (if (allowCoordCacheFallback) readCoordCache(context, layerBucket, pz, px, py) else null)
-                ?: (if (includeBundledLowZoom) readFromRegions(context, pz, px, py, includeBundledLowZoom = true) else null)
+                ?: (if (allowLowZoomParent) readFromRegions(context, pz, px, py, includeBundledLowZoom = true) else null)
 
             if (parentBytes != null) {
                 cropAndScaleParentTile(parentBytes, x, y, dz)?.let { return it }
@@ -755,37 +847,54 @@ object OfflineTileInterceptor {
             else -> "streets"
         }
         val allowBundledLowZoom = normalizedBucket in setOf("streets", "osm", "topo", "sat")
+        val ramKey = when (normalizedBucket) {
+            "gibs" -> "gibs/$gibsProduct/$z/$x/$y"
+            "eumet" -> "eumet/$eumetLayer/$z/$x/$y"
+            else -> "$normalizedBucket/$z/$x/$y"
+        }
+        ramTileCache.get(ramKey)?.let { return it }
 
         // 1) حزم المستخدم المحلية للبلاطات النقطية (تتخطى طبقات التراكب الشفافة مثل esri_labels/gibs/eumet)
         if (normalizedBucket in setOf("streets", "osm", "topo")) {
             readFromRegions(context, z, x, y, includeBundledLowZoom = false)?.let { bytes ->
                 if (!isLikelyPbfOrGzipVector(bytes)) {
-                    return mimeOf(bytes) to bytes
+                    val res = mimeOf(bytes) to bytes
+                    ramTileCache.put(ramKey, res)
+                    return res
                 }
             }
         }
 
-        // 2) الكاش الموضعي على القرص (xy_cache)
+        // 2) الكاش الموضعي على القرص (xy_cache) — له الأولوية فوق حزمة اليمن الصغرى لإظهار العالم كاملاً عند توفره
         readCoordCache(context, xyBucket, z, x, y)?.let { bytes ->
-            return mimeOf(bytes) to bytes
+            val res = mimeOf(bytes) to bytes
+            ramTileCache.put(ramKey, res)
+            return res
         }
 
         val hasNet = allowNetwork && NetworkUtils.hasInternetTransport(context)
+        if (hasNet && z <= 5) {
+            prewarmWorldTilesIfNeeded(context)
+        }
+        val isBaseStyleBucket = allowBundledLowZoom || normalizedBucket in setOf("esri_streets", "esri_imagery", "eox", "wayback")
         if (!hasNet) {
-            if (allowBundledLowZoom || normalizedBucket == "esri_streets") {
+            if (isBaseStyleBucket) {
                 readWithOverZoom(
                     context = context,
                     z = z,
                     x = x,
                     y = y,
-                    includeBundledLowZoom = true,
-                    layerBucket = if (xyBucket == "streets") "osm" else xyBucket,
+                    includeBundledLowZoom = allowBundledLowZoom || normalizedBucket in setOf("esri_imagery", "eox", "wayback"),
+                    layerBucket = xyBucket,
                     allowCoordCacheFallback = true
                 )?.let { bytes ->
                     if (!isLikelyPbfOrGzipVector(bytes)) {
-                        return mimeOf(bytes) to bytes
+                        val res = mimeOf(bytes) to bytes
+                        ramTileCache.put(ramKey, res)
+                        return res
                     }
                 }
+                return "image/png" to solidCanvasTile(normalizedBucket)
             }
             return null
         }
@@ -798,6 +907,7 @@ object OfflineTileInterceptor {
             )
             "streets", "osm", "esri_streets" -> listOf(
                 "https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/$z/$y/$x",
+                "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/$z/$y/$x",
                 "https://a.tile.openstreetmap.fr/osmfr/$z/$x/$y.png"
             )
             "topo" -> listOf(
@@ -865,8 +975,8 @@ object OfflineTileInterceptor {
             var conn: HttpURLConnection? = null
             try {
                 conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 4_500
-                    readTimeout = 6_000
+                    connectTimeout = if (z <= 5) 750 else 1_100
+                    readTimeout = if (z <= 5) 1_100 else 1_600
                     instanceFollowRedirects = true
                     setRequestProperty("User-Agent", "AlYemenServicesApp/1.2 (Android; MapLibre)")
                 }
@@ -880,9 +990,13 @@ object OfflineTileInterceptor {
                             runCatching { xyCacheFile(context, xyBucket, z, x, y) }.getOrNull()
                         } else null
                         persistTileToDisk(context, cacheFile, xyFile, bytes)
-                        return mimeOf(bytes) to bytes
+                        val res = mimeOf(bytes) to bytes
+                        ramTileCache.put(ramKey, res)
+                        return res
                     } else if (validImage) {
-                        return mimeOf(bytes) to bytes
+                        val res = mimeOf(bytes) to bytes
+                        ramTileCache.put(ramKey, res)
+                        return res
                     }
                 }
             } catch (_: Exception) {
@@ -891,20 +1005,23 @@ object OfflineTileInterceptor {
             }
         }
 
-        if (allowBundledLowZoom || normalizedBucket == "esri_streets") {
+        if (isBaseStyleBucket) {
             readWithOverZoom(
                 context = context,
                 z = z,
                 x = x,
                 y = y,
-                includeBundledLowZoom = true,
-                layerBucket = if (xyBucket == "streets") "osm" else xyBucket,
+                includeBundledLowZoom = allowBundledLowZoom || normalizedBucket in setOf("esri_imagery", "eox", "wayback"),
+                layerBucket = xyBucket,
                 allowCoordCacheFallback = true
             )?.let { bytes ->
                 if (!isLikelyPbfOrGzipVector(bytes)) {
-                    return mimeOf(bytes) to bytes
+                    val res = mimeOf(bytes) to bytes
+                    ramTileCache.put(ramKey, res)
+                    return res
                 }
             }
+            return "image/png" to solidCanvasTile(normalizedBucket)
         }
         return null
     }

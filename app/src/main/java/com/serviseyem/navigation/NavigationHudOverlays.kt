@@ -62,8 +62,12 @@ internal fun NavigationTopHudColumn(
     onLocationStatusAction: () -> Unit = {},
     corridorPois: List<CorridorPoi> = emptyList(),
     onFocusPoi: (CorridorPoi) -> Unit = {},
+    onFocusDestination: () -> Unit = {},
     isHudCompact: Boolean = false,
-    onToggleHudCompact: () -> Unit = {}
+    onToggleHudCompact: () -> Unit = {},
+    nextStepInstruction: String? = null,
+    nextStepDistanceMeters: Double = 0.0,
+    @Suppress("UNUSED_PARAMETER") navMapStyle: String = "osm_streets"
 ) {
     var isSearchExpanded by remember { mutableStateOf(false) }
     val showSearchPanel = isSearchExpanded || searchQuery.isNotEmpty() || searchResults.isNotEmpty() || searchMessage != null
@@ -361,86 +365,101 @@ internal fun NavigationTopHudColumn(
             }
         }
 
-        // Dynamic Turn-by-Turn Banner
+        // Dynamic Turn-by-Turn Banner (#0F172A card, #0E455B/#00E5FF maneuver box, next-step preview)
         Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = Color.Transparent,
-            border = BorderStroke(1.2.dp, Color(0xFF10B981).copy(alpha = 0.7f)),
-            shadowElevation = 10.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(Color(0xFF064E3B).copy(alpha = 0.96f), Color(0xFF0B1220).copy(alpha = 0.96f))
-                    )
-                )
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFF0F172A).copy(alpha = 0.96f),
+            border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.12f)),
+            shadowElevation = 12.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
+            Column(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .background(
-                            Brush.verticalGradient(listOf(Color(0xFF34D399), Color(0xFF10B981), Color(0xFF059669))),
-                            RoundedCornerShape(16.dp)
-                        ),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(
-                        imageVector = when (nextTurnManeuver) {
-                            ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT, ManeuverType.SHARP_RIGHT -> Icons.Default.TurnRight
-                            ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT, ManeuverType.SHARP_LEFT -> Icons.Default.TurnLeft
-                            ManeuverType.U_TURN -> Icons.Default.Refresh
-                            ManeuverType.ROUNDABOUT -> Icons.Default.ChangeCircle
-                            ManeuverType.DESTINATION -> Icons.Default.Flag
-                            else -> Icons.Default.ArrowUpward
-                        },
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .background(Color(0xFF0E455B), RoundedCornerShape(14.dp)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        if (distanceToNextTurnMeters > 0.0) {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = Color(0xFF10B981).copy(alpha = 0.24f),
-                                border = BorderStroke(1.dp, Color(0xFF34D399))
-                            ) {
-                                Text(
-                                    text = "بعد ${HaversinePrecisionNavigator.formatDistanceArabic(distanceToNextTurnMeters)}",
-                                    color = Color(0xFFA7F3D0),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Black,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                        Text(
-                            text = "🏁 $targetName",
-                            color = Color(0xFF38BDF8),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                        Icon(
+                            imageVector = when (nextTurnManeuver) {
+                                ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT, ManeuverType.SHARP_RIGHT -> Icons.Default.TurnRight
+                                ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT, ManeuverType.SHARP_LEFT -> Icons.Default.TurnLeft
+                                ManeuverType.U_TURN -> Icons.Default.Refresh
+                                ManeuverType.ROUNDABOUT -> Icons.Default.ChangeCircle
+                                ManeuverType.DESTINATION -> Icons.Default.Flag
+                                else -> Icons.Default.ArrowUpward
+                            },
+                            contentDescription = null,
+                            tint = Color(0xFF00E5FF),
+                            modifier = Modifier.size(34.dp)
                         )
                     }
+
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (distanceToNextTurnMeters > 0.0) {
+                                Text(
+                                    text = HaversinePrecisionNavigator.formatDistanceArabic(distanceToNextTurnMeters),
+                                    color = Color.White,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                            Text(
+                                text = "🏁 $targetName",
+                                color = Color(0xFF38BDF8),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .clickable { onFocusDestination() }
+                            )
+                        }
+                        Text(
+                            text = currentInstruction,
+                            color = Color.White,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onToggleHudCompact,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isHudCompact) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (isHudCompact) "توسيع التفاصيل" else "طي التفاصيل",
+                            tint = Color(0xFFCBD5E1)
+                        )
+                    }
+                }
+
+                if (!nextStepInstruction.isNullOrBlank()) {
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    val nextDistLabel = if (nextStepDistanceMeters > 0.0) {
+                        "بعد ${HaversinePrecisionNavigator.formatDistanceArabic(nextStepDistanceMeters)} — "
+                    } else ""
                     Text(
-                        text = currentInstruction,
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 2,
+                        text = "ثم: $nextDistLabel$nextStepInstruction",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -511,7 +530,6 @@ internal fun NavigationTopHudColumn(
 
 @Composable
 internal fun NavigationFloatingWidgets(
-    speedKmh: Int,
     is3DMode: Boolean = true,
     navMapStyle: String = "osm_streets",
     isFollowingUser: Boolean = true,
@@ -519,32 +537,29 @@ internal fun NavigationFloatingWidgets(
     onToggle3D: () -> Unit = {},
     onZoomIn: () -> Unit = {},
     onZoomOut: () -> Unit = {},
-    onReportHazardClick: () -> Unit = {},
     onRecenterClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Zoom In Button (+) لتكبير المسار وإظهار المعالم والشوارع
         IconButton(
             onClick = onZoomIn,
             modifier = Modifier
-                .size(44.dp)
+                .size(42.dp)
                 .background(Color(0xFF0F172A).copy(alpha = 0.94f), CircleShape)
                 .clip(CircleShape)
                 .testTag("nav_zoom_in_btn")
         ) {
-            Icon(Icons.Default.Add, contentDescription = "تكبير الخريطة لكشف المعالم والشوارع", tint = Color.White, modifier = Modifier.size(20.dp))
+            Icon(Icons.Default.Add, contentDescription = "تكبير الخريطة", tint = Color.White, modifier = Modifier.size(20.dp))
         }
 
-        // Zoom Out Button (-)
         IconButton(
             onClick = onZoomOut,
             modifier = Modifier
-                .size(44.dp)
+                .size(42.dp)
                 .background(Color(0xFF0F172A).copy(alpha = 0.94f), CircleShape)
                 .clip(CircleShape)
                 .testTag("nav_zoom_out_btn")
@@ -552,7 +567,6 @@ internal fun NavigationFloatingWidgets(
             Icon(Icons.Default.Remove, contentDescription = "تصغير الخريطة", tint = Color.White, modifier = Modifier.size(20.dp))
         }
 
-        // Map Style Switcher (Streets -> Satellite Hybrid -> Night)
         Surface(
             shape = CircleShape,
             color = Color(0xFF0F172A).copy(alpha = 0.94f),
@@ -565,7 +579,7 @@ internal fun NavigationFloatingWidgets(
                 }
             ),
             modifier = Modifier
-                .size(44.dp)
+                .size(42.dp)
                 .clip(CircleShape)
                 .clickable { onCycleMapStyle() }
                 .testTag("nav_style_toggle")
@@ -583,18 +597,17 @@ internal fun NavigationFloatingWidgets(
                         "night" -> Color(0xFF818CF8)
                         else -> Color(0xFF38BDF8)
                     },
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }
 
-        // 3D / 2D Perspective Toggle Button
         Surface(
             shape = CircleShape,
             color = Color(0xFF0F172A).copy(alpha = 0.94f),
             border = BorderStroke(1.5.dp, if (is3DMode) Color(0xFF00E5FF) else Color(0xFF64748B)),
             modifier = Modifier
-                .size(44.dp)
+                .size(42.dp)
                 .clip(CircleShape)
                 .clickable { onToggle3D() }
                 .testTag("nav_3d_toggle")
@@ -604,29 +617,44 @@ internal fun NavigationFloatingWidgets(
                     text = if (is3DMode) "3D" else "2D",
                     color = if (is3DMode) Color(0xFF00E5FF) else Color.White,
                     fontWeight = FontWeight.Black,
-                    fontSize = 12.sp
+                    fontSize = 11.5.sp
                 )
             }
         }
 
-        // Road Hazard Report Button (⚠️ تنبيه طريق)
         IconButton(
-            onClick = onReportHazardClick,
+            onClick = onRecenterClick,
             modifier = Modifier
                 .size(44.dp)
-                .background(Color(0xFF7F1D1D).copy(alpha = 0.94f), CircleShape)
+                .background(
+                    if (isFollowingUser) Color(0xFF0B1220).copy(alpha = 0.94f) else Color(0xFF1D4ED8).copy(alpha = 0.96f),
+                    CircleShape
+                )
                 .clip(CircleShape)
-                .testTag("nav_hazard_button")
+                .testTag("nav_recenter_fab")
         ) {
             Icon(
-                imageVector = Icons.Default.Warning,
-                contentDescription = "إبلاغ عن تنبيه أو عائق في الطريق",
-                tint = Color(0xFFFCD34D),
+                imageVector = Icons.Default.MyLocation,
+                contentDescription = "إعادة التمركز على موقعي",
+                tint = if (isFollowingUser) Color(0xFF00E5FF) else Color.White,
                 modifier = Modifier.size(20.dp)
             )
         }
+    }
+}
 
-        // Speedometer with Dynamic Color Alert
+@Composable
+internal fun NavigationSideTelemetryWidgets(
+    speedKmh: Int,
+    onReportHazardClick: () -> Unit,
+    onFocusDestinationClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         val speedColor = when {
             speedKmh > 90 -> Color(0xFFEF4444)
             speedKmh > 65 -> Color(0xFFF59E0B)
@@ -636,7 +664,7 @@ internal fun NavigationFloatingWidgets(
             shape = CircleShape,
             color = Color(0xFF0F172A).copy(alpha = 0.92f),
             border = BorderStroke(1.5.dp, speedColor),
-            modifier = Modifier.size(50.dp)
+            modifier = Modifier.size(48.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -654,20 +682,34 @@ internal fun NavigationFloatingWidgets(
         }
 
         IconButton(
-            onClick = onRecenterClick,
+            onClick = onReportHazardClick,
             modifier = Modifier
-                .size(48.dp)
-                .background(
-                    if (isFollowingUser) Color(0xFF0B1220).copy(alpha = 0.94f) else Color(0xFF1D4ED8).copy(alpha = 0.96f),
-                    CircleShape
-                )
+                .size(42.dp)
+                .background(Color(0xFF7F1D1D).copy(alpha = 0.94f), CircleShape)
                 .clip(CircleShape)
-                .testTag("nav_recenter_fab")
+                .testTag("nav_hazard_button")
         ) {
             Icon(
-                imageVector = Icons.Default.MyLocation,
-                contentDescription = "إعادة التمركز على موقعي",
-                tint = if (isFollowingUser) Color(0xFF00E5FF) else Color.White
+                imageVector = Icons.Default.Warning,
+                contentDescription = "إبلاغ عن تنبيه أو عائق في الطريق",
+                tint = Color(0xFFFCD34D),
+                modifier = Modifier.size(19.dp)
+            )
+        }
+
+        IconButton(
+            onClick = onFocusDestinationClick,
+            modifier = Modifier
+                .size(42.dp)
+                .background(Color(0xFF0F172A).copy(alpha = 0.94f), CircleShape)
+                .clip(CircleShape)
+                .testTag("nav_focus_dest_button")
+        ) {
+            Icon(
+                imageVector = Icons.Default.Flag,
+                contentDescription = "معاينة الوجهة على الخريطة",
+                tint = Color(0xFF34D399),
+                modifier = Modifier.size(19.dp)
             )
         }
     }
@@ -693,6 +735,7 @@ internal fun NavigationCorridorPoiStrip(
         when (filterTab) {
             "ROUNDS_AREAS" -> base.filter {
                 it.category == CorridorPoiCategory.ROUNDABOUT ||
+                    it.category == CorridorPoiCategory.UNIVERSITY_SCHOOL ||
                     it.category == CorridorPoiCategory.AREA ||
                     it.category == CorridorPoiCategory.LANDMARK
             }
@@ -770,7 +813,7 @@ internal fun NavigationCorridorPoiStrip(
                     ) {
                         listOf(
                             "ALL" to "الكل (${corridorPois.size})",
-                            "ROUNDS_AREAS" to "🔄 جولات ومناطق",
+                            "ROUNDS_AREAS" to "🔄 جولات ومعالم",
                             "SHOPS_SERVICES" to "🛍️ محلات وخدمات"
                         ).forEach { (key, label) ->
                             val active = filterTab == key
@@ -970,16 +1013,30 @@ internal fun NavigationRoadTapCard(
     lng: Double,
     fromUserMeters: Double,
     toDestMeters: Double,
+    routeCoords: List<Pair<Double, Double>> = emptyList(),
+    corridorPois: List<CorridorPoi> = emptyList(),
     onSetDestination: (label: String, lat: Double, lng: Double) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val nearest by produceState<String?>(initialValue = null, key1 = lat, key2 = lng) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            OfflinePlacesDb.nearest(context, lat, lng, 450.0)
-        }
+    val resolved by produceState<ResolvedRoadLandmark?>(
+        initialValue = null,
+        key1 = lat,
+        key2 = lng
+    ) {
+        value = resolveFamousRoadLandmark(
+            context = context,
+            lat = lat,
+            lng = lng,
+            routeCoords = routeCoords,
+            corridorPois = corridorPois
+        )
     }
-    val placeLabel = nearest?.let { "قرب $it" } ?: "نقطة على الطريق"
+    val placeLabel = resolved?.title ?: "جاري تحديد أشهر معلم..."
+    val placeSubtitle = resolved?.subtitle.orEmpty()
+    val effectiveLat = resolved?.lat ?: lat
+    val effectiveLng = resolved?.lng ?: lng
+
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = Color(0xF50B1220),
@@ -993,16 +1050,26 @@ internal fun NavigationRoadTapCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "📍 $placeLabel",
-                    color = Color.White,
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "📍 $placeLabel",
+                        color = Color.White,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (placeSubtitle.isNotBlank()) {
+                        Text(
+                            text = placeSubtitle,
+                            color = Color(0xFFA7F3D0),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color(0xFF94A3B8))
                 }
             }
@@ -1014,11 +1081,11 @@ internal fun NavigationRoadTapCard(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = { onSetDestination(placeLabel, lat, lng) },
+                    onClick = { onSetDestination(placeLabel, effectiveLat, effectiveLng) },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
                     modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text("تغيير الوجهة إليها 🎯", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                    Text("توجيه لهذه النقطة 🎯", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                 }
                 OutlinedButton(
                     onClick = onDismiss,

@@ -171,7 +171,8 @@ fun MoreLayersSheet(
                     title = "هجين فضائي",
                     subtitle = "قمر + أسماء",
                     emoji = "🛰️",
-                    selected = state.currentMapLayer in setOf("esri_world_imagery", "eox_cloudless", "esri_wayback", "satellite", "imagery"),
+                    selected = !state.isNasaGibsActive && !state.eumetEnabled &&
+                        state.currentMapLayer in setOf("esri_world_imagery", "eox_cloudless", "esri_wayback", "satellite", "imagery"),
                     themeColors = themeColors,
                     onClick = { onSwitchBaseLayer("esri_world_imagery") },
                     modifier = Modifier.weight(1f)
@@ -180,7 +181,8 @@ fun MoreLayersSheet(
                     title = "خريطة شوارع",
                     subtitle = "طرق ومعالم",
                     emoji = "🗺️",
-                    selected = state.currentMapLayer in setOf("osm_ar", "osm", "navigation"),
+                    selected = !state.isNasaGibsActive && !state.eumetEnabled &&
+                        state.currentMapLayer in setOf("osm_ar", "osm", "navigation"),
                     themeColors = themeColors,
                     onClick = { onSwitchBaseLayer("osm_ar") },
                     modifier = Modifier.weight(1f)
@@ -189,7 +191,8 @@ fun MoreLayersSheet(
                     title = "تضاريس وجبال",
                     subtitle = "كنتور وارتفاعات",
                     emoji = "⛰️",
-                    selected = state.currentMapLayer == "opentopomap",
+                    selected = !state.isNasaGibsActive && !state.eumetEnabled &&
+                        state.currentMapLayer == "opentopomap",
                     themeColors = themeColors,
                     onClick = { onSwitchBaseLayer("opentopomap") },
                     modifier = Modifier.weight(1f)
@@ -612,6 +615,10 @@ fun MoreLayersSheet(
                         state.eumetEnabled = false
                         state.isNasaGibsActive = false
                         state.isEsriImageryActive = false
+                        state.currentMapLayer = "eox_cloudless"
+                        state.isSatelliteMode = true
+                    } else if (state.currentMapLayer == "eox_cloudless") {
+                        state.currentMapLayer = "esri_world_imagery"
                     }
                 }
                 HorizontalDivider(color = themeColors.border.copy(alpha = 0.45f))
@@ -630,6 +637,8 @@ fun MoreLayersSheet(
                         state.eumetEnabled = false
                         state.isNasaGibsActive = false
                         state.isEoxCloudlessActive = false
+                        state.currentMapLayer = "esri_world_imagery"
+                        state.isSatelliteMode = true
                     }
                 }
             }

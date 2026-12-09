@@ -25,6 +25,8 @@
     @com.squareup.moshi.Json <fields>;
 }
 -keep class io.github.rallista.valhalla.** { *; }
+-keep class org.maplibre.** { *; }
+-keepclassmembers class org.maplibre.** { *; }
 -keep class kotlinx.coroutines.** { *; }
 -dontwarn com.google.firebase.**
 -dontnote com.google.firebase.**

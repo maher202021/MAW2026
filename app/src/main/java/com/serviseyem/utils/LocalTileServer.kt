@@ -36,10 +36,16 @@ object LocalTileServer {
             if (running.get() && port > 0 && serverSocket?.isClosed == false) {
                 return port
             }
+            val ctxForPack = appContext
+            if (ctxForPack != null) {
+                Thread {
+                    runCatching { BundledPacks.installIfNeeded(ctxForPack) }
+                }.apply { isDaemon = true; name = "LocalTileServer-PackInit"; start() }
+            }
             val socket = ServerSocket(0, 64, InetAddress.getByName("127.0.0.1"))
             serverSocket = socket
             port = socket.localPort
-            val pool = Executors.newFixedThreadPool(8)
+            val pool = Executors.newFixedThreadPool(32)
             executor = pool
             running.set(true)
 
@@ -88,7 +94,7 @@ object LocalTileServer {
 
     private fun handleClient(client: Socket) {
         try {
-            client.soTimeout = 8_000
+            client.soTimeout = 7_500
             val reader = BufferedReader(InputStreamReader(client.getInputStream()))
             val requestLine = reader.readLine() ?: return
             while (true) {
@@ -162,7 +168,11 @@ object LocalTileServer {
             )
 
             if (result == null) {
-                writeStatus(client, 204, "No Content")
+                if (bucket in setOf("esri_labels", "esri_roads", "gibs", "eumet")) {
+                    writeStatus(client, 204, "No Content")
+                } else {
+                    writeStatus(client, 404, "Not Found")
+                }
                 return
             }
             val (mime, bytes) = result
@@ -187,8 +197,8 @@ object LocalTileServer {
         var conn: java.net.HttpURLConnection? = null
         return try {
             conn = (java.net.URL(remoteUrl).openConnection() as java.net.HttpURLConnection).apply {
-                connectTimeout = 4_000
-                readTimeout = 5_000
+                connectTimeout = 1_500
+                readTimeout = 2_000
                 instanceFollowRedirects = true
             }
             if (conn.responseCode in 200..299) {

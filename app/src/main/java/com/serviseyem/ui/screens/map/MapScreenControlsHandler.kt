@@ -209,6 +209,10 @@ internal fun MapControlsDock(
                 state.eumetEnabled = false
                 state.isNasaGibsActive = false
                 state.isEsriImageryActive = false
+                state.currentMapLayer = "eox_cloudless"
+                state.isSatelliteMode = true
+            } else if (state.currentMapLayer == "eox_cloudless") {
+                state.currentMapLayer = "esri_world_imagery"
             }
             val script = "if (window.toggleEoxCloudlessLayer) { window.toggleEoxCloudlessLayer($active); } if (window.toggleNasaGibsLayer) { window.toggleNasaGibsLayer(false); } if (window.toggleEsriWorldImageryLayer) { window.toggleEsriWorldImageryLayer(false); }"
             webViewRef?.post { webViewRef.evaluateJavascript(script, null) }
@@ -228,6 +232,8 @@ internal fun MapControlsDock(
                 state.eumetEnabled = false
                 state.isNasaGibsActive = false
                 state.isEoxCloudlessActive = false
+                state.currentMapLayer = "esri_world_imagery"
+                state.isSatelliteMode = true
             }
             val script = "if (window.toggleEsriWorldImageryLayer) { window.toggleEsriWorldImageryLayer($active); } if (window.toggleNasaGibsLayer) { window.toggleNasaGibsLayer(false); } if (window.toggleEoxCloudlessLayer) { window.toggleEoxCloudlessLayer(false); }"
             webViewRef?.post { webViewRef.evaluateJavascript(script, null) }
@@ -316,9 +322,15 @@ internal object MapToolActions {
             }
         } else {
             state.currentMapLayer = layerKey
+            state.isNasaGibsActive = false
+            state.eumetEnabled = false
+            state.isEoxCloudlessActive = (layerKey == "eox_cloudless")
+            state.isEsriImageryActive = (layerKey in setOf("esri_world_imagery", "satellite", "imagery"))
+            state.isSatelliteMode = layerKey in setOf("esri_world_imagery", "eox_cloudless", "esri_wayback", "satellite", "imagery")
             if (state.currentMapMode == MapMode.NAVIGATION) {
                 state.currentMapMode = if (state.tiltAngle > 0f) MapMode.VELA_3D else MapMode.STANDARD_2D
                 state.activeRouteCoords = emptyList()
+                state.alternativeRouteCoords = emptyList()
                 state.activeRouteDestinationName = ""
                 state.activeCorridorPois = emptyList()
                 webViewRef?.post { webViewRef.evaluateJavascript("if (window.clearRoute) { window.clearRoute(); }", null) }

@@ -53,8 +53,8 @@ fun RealtimeNavigationProgressComponent(
 
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF0B1220).copy(alpha = 0.96f),
-        border = BorderStroke(1.2.dp, Color(0xFF3A6BFF).copy(alpha = 0.45f)),
+        color = Color(0xFF0F172A).copy(alpha = 0.96f),
+        border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.12f)),
         shadowElevation = 16.dp,
         modifier = modifier.fillMaxWidth()
     ) {
@@ -64,7 +64,40 @@ fun RealtimeNavigationProgressComponent(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // 1. Compact Connection Mode + Destination + Mute
+            // 1. Trip Metrics Row (Distance, Duration, Green Arrival Time)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(remainingDistanceText, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                    Text("المسافة", color = Color(0xFF94A3B8), fontSize = 10.5.sp)
+                }
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(estimatedDurationText, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                    Text("المدة", color = Color(0xFF94A3B8), fontSize = 10.5.sp)
+                }
+
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(estimatedArrivalTimeText, color = Color(0xFF10B981), fontSize = 17.sp, fontWeight = FontWeight.Black)
+                    Text("الوصول", color = Color(0xFF94A3B8), fontSize = 10.5.sp)
+                }
+            }
+
+            // 2. Slim Cyan Real-Time Progress Bar
+            LinearProgressIndicator(
+                progress = { animatedProgress },
+                color = Color(0xFF00E5FF),
+                trackColor = Color.White.copy(alpha = 0.12f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp))
+            )
+
+            // 3. Connection Badge + Destination + Mute
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -97,8 +130,8 @@ fun RealtimeNavigationProgressComponent(
 
                 Text(
                     text = destinationName,
-                    color = Color(0xFFCBD5E1),
-                    fontSize = 11.5.sp,
+                    color = Color.White,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -109,7 +142,7 @@ fun RealtimeNavigationProgressComponent(
 
                 Text(
                     text = "${(animatedProgress * 100).toInt()}%",
-                    color = if (isOfflineMode) Color(0xFF10B981) else Color(0xFF00E5FF),
+                    color = Color(0xFF00E5FF),
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Black,
                     modifier = Modifier.padding(end = 6.dp)
@@ -131,40 +164,7 @@ fun RealtimeNavigationProgressComponent(
                 }
             }
 
-            // 2. Slim Real-Time Progress Bar
-            LinearProgressIndicator(
-                progress = { animatedProgress },
-                color = if (isOfflineMode) Color(0xFF10B981) else Color(0xFF00E5FF),
-                trackColor = Color.White.copy(alpha = 0.1f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
-            )
-
-            // 3. Trip Metrics Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text("المتبقي", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                    Text(remainingDistanceText, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
-                }
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("الوصول", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                    Text(estimatedArrivalTimeText, color = Color(0xFF00E5FF), fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
-                }
-
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("الوقت المقدر", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                    Text(estimatedDurationText, color = Color(0xFF10B981), fontSize = 16.sp, fontWeight = FontWeight.Black)
-                }
-            }
-
-            // 4. Actions: Recenter & End Navigation
+            // 4. Actions: Recenter & Red Pill End Navigation
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -172,7 +172,7 @@ fun RealtimeNavigationProgressComponent(
                 OutlinedButton(
                     onClick = onRecenterClick,
                     shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, Color(0xFF5B86FF).copy(alpha = 0.45f)),
+                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.45f)),
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 48.dp)
@@ -188,11 +188,7 @@ fun RealtimeNavigationProgressComponent(
                         .weight(1.2f)
                         .defaultMinSize(minHeight = 48.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            brush = Brush.verticalGradient(
-                                listOf(Color(0xFFF87171), Color(0xFFEF4444), Color(0xFFB91C1C))
-                            )
-                        )
+                        .background(Color(0xFFEF4444))
                         .clickable(onClick = onEndNavigationClick)
                         .testTag("nav_bottom_end"),
                     contentAlignment = Alignment.Center
@@ -200,7 +196,7 @@ fun RealtimeNavigationProgressComponent(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("إنهاء", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text("إنهاء", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
                     }
                 }
             }

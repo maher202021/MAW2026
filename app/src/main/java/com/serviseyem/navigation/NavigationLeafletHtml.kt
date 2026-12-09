@@ -10,7 +10,7 @@ internal fun buildNavigationLeafletHtml(
     destName: String,
     preferOsmOffline: Boolean = false
 ): String {
-    val primaryTileUrl = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+    val primaryTileUrl = "https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
     val subdomainsValue = "abc"
     val safeDestJson = JSONObject.quote(destName)
     val keepBufferValue = if (preferOsmOffline) 6 else 4
@@ -24,7 +24,7 @@ internal fun buildNavigationLeafletHtml(
         <script src="https://openstreetmap.org/__assets__/leaflet.js"></script>
         <script src="https://openstreetmap.org/__assets__/yemen_vector_basemap.js"></script>
         <style>
-            html, body, #map { width: 100%; height: 100%; margin: 0; padding: 0; background: #101C2D; overflow: hidden; }
+            html, body, #map { width: 100%; height: 100%; margin: 0; padding: 0; background: #1E4D7B; overflow: hidden; }
             #map, .leaflet-tile-pane, .leaflet-tile {
                 will-change: transform;
                 backface-visibility: hidden;
@@ -274,6 +274,8 @@ internal fun buildNavigationLeafletHtml(
             var map = L.map('map', {
                 center: initCenter,
                 zoom: initStartValid ? 15 : 14,
+                minZoom: 0,
+                maxZoom: 22,
                 zoomControl: false,
                 zoomSnap: 1,
                 zoomDelta: 1,
@@ -285,7 +287,8 @@ internal fun buildNavigationLeafletHtml(
 
             var TRANSPARENT_TILE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
             var osmLayer = L.tileLayer('$primaryTileUrl', {
-                maxZoom: 19,
+                maxNativeZoom: 19,
+                maxZoom: 22,
                 subdomains: '$subdomainsValue',
                 updateWhenIdle: true,
                 updateWhenZooming: false,
@@ -296,15 +299,15 @@ internal fun buildNavigationLeafletHtml(
             });
             var satLayer = L.tileLayer(
                 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-                { maxZoom: 19, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 4, errorTileUrl: TRANSPARENT_TILE }
+                { maxNativeZoom: 19, maxZoom: 22, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 4, errorTileUrl: TRANSPARENT_TILE }
             );
             var satRoadsLabels = L.tileLayer(
                 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
-                { maxZoom: 19, opacity: 0.92, zIndex: 450, errorTileUrl: TRANSPARENT_TILE }
+                { maxNativeZoom: 19, maxZoom: 22, opacity: 0.92, zIndex: 450, errorTileUrl: TRANSPARENT_TILE }
             );
             var satPlacesLabels = L.tileLayer(
                 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-                { maxZoom: 19, opacity: 0.96, zIndex: 451, errorTileUrl: TRANSPARENT_TILE }
+                { maxNativeZoom: 19, maxZoom: 22, opacity: 0.96, zIndex: 451, errorTileUrl: TRANSPARENT_TILE }
             );
             var baseLayer = osmLayer.addTo(map);
             var currentNavStyle = 'osm_streets';

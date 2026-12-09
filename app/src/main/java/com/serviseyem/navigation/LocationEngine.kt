@@ -68,7 +68,7 @@ class LocationEngine(private val context: Context) : SensorEventListener {
     private val _isGpsLostFlow = MutableStateFlow(false)
     val isGpsLostFlow: StateFlow<Boolean> = _isGpsLostFlow.asStateFlow()
 
-    private val maxAcceptableAccuracy = 500f
+    private val maxAcceptableAccuracy = 2500f
     private val weakAccuracyThreshold = 100f
     private val maxSpeedMetersPerSec = 70f
     private val speedDeadbandKmh = 1.5f
@@ -152,7 +152,8 @@ class LocationEngine(private val context: Context) : SensorEventListener {
             if (lastRawLocation == null) {
                 val gpsCached = runCatching { locationManager?.getLastKnownLocation(LocationManager.GPS_PROVIDER) }.getOrNull()
                 val netCached = runCatching { locationManager?.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }.getOrNull()
-                listOfNotNull(gpsCached, netCached).maxByOrNull { it.time }?.let { processNewLocation(it) }
+                val passiveCached = runCatching { locationManager?.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER) }.getOrNull()
+                listOfNotNull(gpsCached, netCached, passiveCached).maxByOrNull { it.time }?.let { processNewLocation(it) }
             }
 
             if (lastRawLocation == null) {

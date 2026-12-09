@@ -209,26 +209,44 @@ object CrossFuzzySearchEngine {
             }
         }
 
-        // 2. البحث في المديريات والمناطق والأحياء
+        // 2. البحث في المديريات والمناطق والأحياء بإحداثياتها الحقيقية
+        val areaStrippedQuery = cleanQuery
+            .removePrefix("منطقه ")
+            .removePrefix("حي ")
+            .removePrefix("مديريه ")
+            .trim()
+            .ifBlank { cleanQuery }
         CityAliases.ALIASES.forEach { (cityName, aliases) ->
             aliases.forEach { alias ->
-                val score = calculateMatchScore(cleanQuery, normalizeText(alias))
-                if (score > 35) {
+                val normAlias = normalizeText(alias)
+                val score = maxOf(
+                    calculateMatchScore(cleanQuery, normAlias),
+                    calculateMatchScore(areaStrippedQuery, normAlias)
+                )
+                if (score > 35 && normAlias != normalizeText(cityName)) {
+                    val districtCoords = CityAliases.DISTRICT_COORDINATES[alias]
                     val matchingCity = OfflineMapManager.MAJOR_YEMENI_CITIES.find { it.nameAr == cityName }
-                    val lat = matchingCity?.latitude ?: 15.3694
-                    val lng = matchingCity?.longitude ?: 44.1910
+                    val lat = districtCoords?.first ?: matchingCity?.latitude ?: 15.3694
+                    val lng = districtCoords?.second ?: matchingCity?.longitude ?: 44.1910
                     val dist = if (hasGps) computeHaversineKm(userLat, userLng, lat, lng) else null
                     val distText = dist?.let { " • يبعد ${formatDistance(it)}" } ?: ""
                     results.add(
                         SearchResult(
-                            id = "area_$alias",
+                            id = "area_${cityName}_$alias",
                             title = alias,
                             subtitle = "منطقة / حي في $cityName 📍$distText",
                             type = SearchType.AREA,
                             latitude = lat,
                             longitude = lng,
-                            originalItem = alias,
-                            score = score + 25,
+                            originalItem = StreetOrLandmark(
+                                name = alias,
+                                type = "منطقة / حي",
+                                city = cityName,
+                                area = cityName,
+                                lat = lat,
+                                lng = lng
+                            ),
+                            score = score + 28,
                             distanceKm = dist
                         )
                     )
@@ -286,6 +304,45 @@ object CrossFuzzySearchEngine {
                         distanceKm = dist
                     )
                 )
+            }
+        }
+
+        // 3.5. البحث الفوري في قاعدة الأماكن الأوفلاين SQLite (مساجد، مدارس، جولات، أحياء، مناطق اليمن)
+        if (context != null && rawQuery.length >= 2) {
+            try {
+                OfflinePlacesDb.search(context, rawQuery, userLat, userLng, limit = 25).forEach { dbItem ->
+                    val dist = if (hasGps) computeHaversineKm(userLat, userLng, dbItem.latitude, dbItem.longitude) else null
+                    val distText = dist?.let { " • يبعد ${formatDistance(it)}" } ?: ""
+                    val sType = when {
+                        dbItem.displayName.contains("مدينة") || dbItem.displayName.contains("بلدة") -> SearchType.CITY
+                        dbItem.displayName.contains("حي") || dbItem.displayName.contains("منطقة") -> SearchType.AREA
+                        dbItem.displayName.contains("شارع") -> SearchType.STREET
+                        else -> SearchType.LANDMARK
+                    }
+                    val fScore = fuzzyTokenMatchScore(rawQuery, dbItem.shortName).coerceAtLeast(68)
+                    val lmObj = StreetOrLandmark(
+                        name = dbItem.shortName,
+                        type = dbItem.displayName,
+                        city = "اليمن",
+                        area = dbItem.displayName,
+                        lat = dbItem.latitude,
+                        lng = dbItem.longitude
+                    )
+                    results.add(
+                        SearchResult(
+                            id = "db_${dbItem.shortName}_${dbItem.latitude}",
+                            title = dbItem.shortName,
+                            subtitle = "${dbItem.icon} ${dbItem.displayName}$distText",
+                            type = sType,
+                            latitude = dbItem.latitude,
+                            longitude = dbItem.longitude,
+                            originalItem = lmObj,
+                            score = fScore + 25,
+                            distanceKm = dist
+                        )
+                    )
+                }
+            } catch (_: Exception) {
             }
         }
 
@@ -482,8 +539,42 @@ object CrossFuzzySearchEngine {
         return fuzzyTokenMatchScore(query, target)
     }
 
+    private fun normalizeConfusable(text: String): String {
+        if (text.isBlank()) return ""
+        val base = ArabicNormalizer.normalizeSquashed(text)
+        val sb = StringBuilder(base.length)
+        var prev = '\u0000'
+        for (ch in base) {
+            val mapped = when (ch) {
+                'ط' -> 'ت'
+                'ض' -> 'د'
+                'ص' -> 'س'
+                'ذ', 'ظ' -> 'ز'
+                'غ' -> 'ق'
+                else -> ch
+            }
+            if (mapped != prev) {
+                sb.append(mapped)
+                prev = mapped
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun isOrderedSubsequence(query: String, target: String): Boolean {
+        if (query.length < 4 || target.length < query.length) return false
+        var qi = 0
+        for (ch in target) {
+            if (ch == query[qi]) {
+                qi++
+                if (qi == query.length) return true
+            }
+        }
+        return false
+    }
+
     /**
-     * مطابقة ذكية متسامحة مع الأخطاء الإملائية (حرف أو حرفين) وتدعم الإكمال التلقائي من حرفين فأكثر
+     * مطابقة ذكية متسامحة مع الأخطاء الإملائية (حرف إلى 3 حروف + تشابه الحروف العربية) وتدعم الإكمال التلقائي من 5 أحرف فأكثر
      */
     fun fuzzyTokenMatchScore(rawQuery: String, rawTarget: String): Int {
         val q = normalizeText(rawQuery)
@@ -499,15 +590,24 @@ object CrossFuzzySearchEngine {
         if (tSq.startsWith(qSq)) return 88
         if (qSq.length >= 3 && tSq.contains(qSq)) return 78
 
+        val qConf = normalizeConfusable(q)
+        val tConf = normalizeConfusable(t)
+        if (qConf.length >= 3) {
+            if (tConf == qConf) return 91
+            if (tConf.startsWith(qConf)) return 86
+            if (tConf.contains(qConf)) return 79
+            if (qConf.length >= 5 && isOrderedSubsequence(qConf, tConf)) return 74
+        }
+
         val qTokens = ArabicNormalizer.normalizeLoose(rawQuery)
             .split(' ', '-', '•', '/', '_', ',')
-            .map { it.trim() }
+            .map { it.trim().let { tk -> if (tk.startsWith("ال") && tk.length > 4) tk.drop(2) else tk } }
             .filter { it.length >= 2 }
         if (qTokens.isEmpty()) return 0
 
         val tTokens = ArabicNormalizer.normalizeLoose(rawTarget)
             .split(' ', '-', '•', '/', '_', ',')
-            .map { it.trim() }
+            .map { it.trim().let { tk -> if (tk.startsWith("ال") && tk.length > 4) tk.drop(2) else tk } }
             .filter { it.length >= 2 }
         if (tTokens.isEmpty()) return 0
 
@@ -515,6 +615,7 @@ object CrossFuzzySearchEngine {
         for (idx in qTokens.indices) {
             val qt = qTokens[idx]
             val qtSq = ArabicNormalizer.normalizeSquashed(qt)
+            val qtConf = normalizeConfusable(qt)
             var best = 0
             for (tt in tTokens) {
                 if (tt == qt) {
@@ -532,28 +633,52 @@ object CrossFuzzySearchEngine {
                 if (ttSq == qtSq || (qtSq.length >= 2 && ttSq.startsWith(qtSq))) {
                     if (84 > best) best = 84
                 }
+                val ttConf = normalizeConfusable(tt)
+                if (qtConf.length >= 3 && (ttConf == qtConf || ttConf.startsWith(qtConf))) {
+                    if (83 > best) best = 83
+                }
                 if (qt.length >= 3) {
-                    val maxDist = if (qt.length <= 4) 1 else 2
+                    val maxDist = if (qt.length <= 4) 1 else (qt.length / 4).coerceIn(2, 3)
                     if (abs(qt.length - tt.length) <= maxDist) {
                         val d = levenshtein(qt, tt)
                         if (d <= maxDist) {
-                            val s = maxOf(66, 92 - d * 13)
+                            val s = maxOf(66, 92 - d * 11)
                             if (s > best) best = s
                         }
                     }
-                    if (tt.length >= qt.length && qt.length >= 3) {
+                    if (tt.length >= qt.length) {
                         val pref = tt.substring(0, qt.length)
                         val dPref = levenshtein(qt, pref)
-                        if (dPref <= 1) {
-                            val s = 76
+                        if (dPref <= (if (qt.length >= 5) 2 else 1)) {
+                            val s = 80 - dPref * 5
                             if (s > best) best = s
                         }
                     }
                     if (abs(qtSq.length - ttSq.length) <= maxDist) {
                         val dSq = levenshtein(qtSq, ttSq)
                         if (dSq <= maxDist) {
-                            val s = maxOf(64, 88 - dSq * 13)
+                            val s = maxOf(64, 88 - dSq * 11)
                             if (s > best) best = s
+                        }
+                    }
+                    if (qtConf.length >= 4 && abs(qtConf.length - ttConf.length) <= maxDist) {
+                        val dConf = levenshtein(qtConf, ttConf)
+                        if (dConf <= maxDist) {
+                            val s = maxOf(66, 87 - dConf * 10)
+                            if (s > best) best = s
+                        }
+                    }
+                    if (qtConf.length >= 5 && ttConf.length > qtConf.length) {
+                        val w = qtConf.length
+                        var step = 0
+                        while (step + w <= ttConf.length) {
+                            val slice = ttConf.substring(step, step + w)
+                            val dWin = levenshtein(qtConf, slice)
+                            if (dWin <= 2) {
+                                val s = 78 - dWin * 6
+                                if (s > best) best = s
+                            }
+                            step++
                         }
                     }
                 }
@@ -568,14 +693,14 @@ object CrossFuzzySearchEngine {
             1 -> tokenScores[0]
             2 -> if (matchedCount == 2) {
                 (tokenScores[0] + tokenScores[1]) / 2
-            } else if (tokenScores.max() >= 88 && qTokens.any { it.length >= 4 }) {
-                54
+            } else if (tokenScores.max() >= 84 && qTokens.any { it.length >= 4 }) {
+                60
             } else {
                 0
             }
             else -> {
                 val ratio = (matchedCount * 100) / qTokens.size
-                if (ratio >= 60) {
+                if (ratio >= 55) {
                     tokenScores.filter { it >= 62 }.average().toInt()
                 } else {
                     0

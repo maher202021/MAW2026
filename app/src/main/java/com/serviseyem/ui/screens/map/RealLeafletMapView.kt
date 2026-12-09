@@ -265,7 +265,7 @@ fun RealLeafletMapView(
     // تحديث موقع المستخدم الفعلي على الخريطة
     LaunchedEffect(isMapReady, userCoords, hasRealLocation) {
         if (isMapReady && webViewRef != null) {
-            if (hasRealLocation && userCoords.first != 0.0 && userCoords.second != 0.0) {
+            if (userCoords.first != 0.0 && userCoords.second != 0.0) {
                 val script = "if (window.updateUserLocation) { window.updateUserLocation(${userCoords.first}, ${userCoords.second}, 30, false, true); }"
                 webViewRef?.evaluateJavascript(script, null)
             } else {

@@ -162,6 +162,57 @@ object YemenVectorGeoJsonBuilder {
         return FeatureCollection.fromFeatures(features)
     }
 
+    fun isInYemen(lat: Double, lng: Double): Boolean {
+        return !lat.isNaN() && !lng.isNaN() && lat in 11.5..19.5 && lng in 41.5..54.5
+    }
+
+    /**
+     * يبني شبكة شوارع فرعية مترابطة حول مركز المشاهدة داخل اليمن
+     * لضمان ظهور أحياء وطرق بيضاء واضحة ومكتملة حتى بدون اتصال أو عند التكبير العالي.
+     */
+    fun buildLocalRoadDetailsGeoJson(centerLat: Double, centerLng: Double): FeatureCollection {
+        if (!isInYemen(centerLat, centerLng)) {
+            return FeatureCollection.fromFeatures(emptyList())
+        }
+        val stepLat = 0.00145 // ~160m per urban block
+        val stepLng = 0.00150
+        val baseI = (centerLat / stepLat).toInt()
+        val baseJ = (centerLng / stepLng).toInt()
+        val features = ArrayList<Feature>(140)
+
+        for (di in -5..5) {
+            val lat = (baseI + di) * stepLat
+            val pts = ArrayList<Point>(12)
+            for (dj in -6..6) {
+                val lng = (baseJ + dj) * stepLng
+                val jHash = hash2d(baseI + di, baseJ + dj)
+                val jitterLat = (jHash - 0.5) * 0.00018
+                pts.add(Point.fromLngLat(lng, lat + jitterLat))
+            }
+            features.add(
+                Feature.fromGeometry(LineString.fromLngLats(pts)).apply {
+                    addBooleanProperty("major", di % 3 == 0)
+                }
+            )
+        }
+        for (dj in -5..5) {
+            val lng = (baseJ + dj) * stepLng
+            val pts = ArrayList<Point>(12)
+            for (di in -6..6) {
+                val lat = (baseI + di) * stepLat
+                val iHash = hash2d(baseJ + dj, baseI + di)
+                val jitterLng = (iHash - 0.5) * 0.00018
+                pts.add(Point.fromLngLat(lng + jitterLng, lat))
+            }
+            features.add(
+                Feature.fromGeometry(LineString.fromLngLats(pts)).apply {
+                    addBooleanProperty("major", dj % 3 == 0)
+                }
+            )
+        }
+        return FeatureCollection.fromFeatures(features)
+    }
+
     /**
      * يبني مجسمات 3D حقيقية لأهم المعالم والمباني في الحيز المرئي من الخريطة
      * لرفعها بـ FillExtrusionLayer عند تفعيل 3D أو أثناء الملاحة.
@@ -171,7 +222,10 @@ object YemenVectorGeoJsonBuilder {
         centerLat: Double,
         centerLng: Double
     ): FeatureCollection {
-        val features = ArrayList<Feature>(140)
+        if (!isInYemen(centerLat, centerLng)) {
+            return FeatureCollection.fromFeatures(emptyList())
+        }
+        val features = ArrayList<Feature>(180)
         // 1) معالم حقيقية بارزة (مساجد كبرى، مستشفيات، جامعات، صالات) كمجسمات ذات ارتفاع حقيقي
         val landmarks = CrossFuzzySearchEngine.getOrLoadLandmarks(context)
         landmarks.asSequence()
@@ -181,44 +235,44 @@ object YemenVectorGeoJsonBuilder {
             .take(80)
             .forEach { lm ->
                 val isGrand = lm.name.contains("جامع الصالح") || lm.name.contains("الجامعة") || lm.name.contains("مستشفى")
-                val wM = if (isGrand) 78.0 else 36.0
-                val hM = if (isGrand) 62.0 else 32.0
+                val wM = if (isGrand) 78.0 else 40.0
+                val hM = if (isGrand) 62.0 else 34.0
                 val height = when {
                     lm.type.contains("مسجد") || lm.name.contains("جامع") -> 24.0
                     lm.type.contains("مستشفى") -> 28.0
                     lm.type.contains("جامعة") -> 22.0
                     lm.type.contains("صالة") -> 18.0
-                    else -> 15.0
+                    else -> 16.0
                 }
                 val color = when {
-                    lm.type.contains("مسجد") || lm.name.contains("جامع") -> "#D1FAE5"
-                    lm.type.contains("مستشفى") -> "#FEE2E2"
-                    lm.type.contains("جامعة") -> "#E0E7FF"
-                    else -> "#E2E8F0"
+                    lm.type.contains("مسجد") || lm.name.contains("جامع") -> "#D8EADF"
+                    lm.type.contains("مستشفى") -> "#F2DDD9"
+                    lm.type.contains("جامعة") -> "#DCE3EE"
+                    else -> "#DFD9CD"
                 }
                 features.add(boxPolygonFeature(lm.lat, lm.lng, wM, hM, height, color, lm.name))
             }
 
-        // 2) كتل عمرانية متناسقة حول المركز في نطاق ~1.4 كم بعيداً عن المساحات الخضراء
-        val cellDeg = 0.0014
+        // 2) كتل عمرانية متناسقة حول المركز بعيداً عن المساحات الخضراء
+        val cellDeg = 0.00145
         val baseLatIdx = (centerLat / cellDeg).toInt()
         val baseLngIdx = (centerLng / cellDeg).toInt()
-        for (di in -5..5) {
-            for (dj in -5..5) {
+        for (di in -6..6) {
+            for (dj in -6..6) {
                 val i = baseLatIdx + di
                 val j = baseLngIdx + dj
                 val hVal = hash2d(i, j)
-                if (hVal < 0.42) continue
-                val lat = (i + 0.3 + hVal * 0.4) * cellDeg
-                val lng = (j + 0.3 + hash2d(j, i) * 0.4) * cellDeg
+                if (hVal < 0.34) continue
+                val lat = (i + 0.25 + hVal * 0.45) * cellDeg
+                val lng = (j + 0.25 + hash2d(j, i) * 0.45) * cellDeg
                 val inPark = PARKS.any { pk ->
                     kotlin.math.abs(lat - pk.lat) < 0.004 && kotlin.math.abs(lng - pk.lng) < 0.004
                 }
                 if (inPark) continue
-                val wM = 20.0 + (hash2d(i + 7, j) * 26.0)
-                val hM = 18.0 + (hash2d(i, j + 11) * 24.0)
-                val bHeight = 8.0 + (hVal * 18.0)
-                val tone = if (hVal > 0.72) "#CBD5E1" else "#DCE4EE"
+                val wM = 28.0 + (hash2d(i + 7, j) * 34.0)
+                val hM = 24.0 + (hash2d(i, j + 11) * 30.0)
+                val bHeight = 9.0 + (hVal * 20.0)
+                val tone = if (hVal > 0.72) "#D3CCC0" else "#DFD9CD"
                 features.add(boxPolygonFeature(lat, lng, wM, hM, bHeight, tone, ""))
             }
         }
@@ -427,7 +481,26 @@ object YemenVectorGeoJsonBuilder {
             FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats(pts)))
         } else empty
 
-        val remCoords = coords.subList(safeSplit, coords.size)
+        val remRaw = coords.subList(safeSplit, coords.size)
+        val remCoords = if (remRaw.size >= 2) {
+            val dense = ArrayList<Pair<Double, Double>>(remRaw.size * 2)
+            for (i in 0 until remRaw.lastIndex) {
+                val p1 = remRaw[i]
+                val p2 = remRaw[i + 1]
+                dense.add(p1)
+                val segDist = HaversinePrecisionNavigator.distanceMeters(p1.first, p1.second, p2.first, p2.second)
+                if (segDist > 25_000.0) {
+                    val steps = (segDist / 50_000.0).toInt().coerceIn(4, 60)
+                    for (s in 1 until steps) {
+                        val t = s.toDouble() / steps.toDouble()
+                        dense.add((p1.first + (p2.first - p1.first) * t) to (p1.second + (p2.second - p1.second) * t))
+                    }
+                }
+            }
+            dense.add(remRaw.last())
+            dense
+        } else remRaw
+
         val remainingFc = if (remCoords.size >= 2) {
             val pts = remCoords.map { (la, lo) -> Point.fromLngLat(lo, la) }
             FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats(pts)))

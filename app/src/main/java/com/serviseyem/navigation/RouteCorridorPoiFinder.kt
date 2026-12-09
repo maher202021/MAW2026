@@ -28,12 +28,13 @@ enum class CorridorPoiCategory(
     val priorityWeight: Int
 ) {
     ROUNDABOUT("جولة / دوار", "🔄", "#F59E0B", 5),
+    UNIVERSITY_SCHOOL("جامعة / مدرسة", "🎓", "#A855F7", 5),
     AREA("منطقة / حي", "📍", "#38BDF8", 4),
     STORE("محل / متجر", "🛍️", "#10B981", 4),
     PROVIDER("مزود خدمة", "👷", "#6366F1", 3),
     FUEL("محطة وقود", "⛽", "#F97316", 4),
     MEDICAL("صحة / صيدلية", "🏥", "#EF4444", 3),
-    MOSQUE("مسجد / جامع", "🕌", "#22C55E", 2),
+    MOSQUE("مسجد / جامع", "🕌", "#22C55E", 3),
     RESTAURANT("مطعم / كافيه", "🍽️", "#EC4899", 2),
     LANDMARK("معلم / عقار", "🏛️", "#A855F7", 3)
 }
@@ -84,6 +85,9 @@ object RouteCorridorPoiFinder {
         return when {
             t.contains("roundabout") || t.contains("rotary") || t.contains("جول") || t.contains("دوار") || t.contains("تقاطع") ->
                 CorridorPoiCategory.ROUNDABOUT
+            t.contains("university") || t.contains("college") || t.contains("school") || t.contains("institute") ||
+                t.contains("جامعة") || t.contains("كلية") || t.contains("مدرسة") || t.contains("معهد") ->
+                CorridorPoiCategory.UNIVERSITY_SCHOOL
             t.contains("suburb") || t.contains("neighbourhood") || t.contains("quarter") || t.contains("city") ||
                 t.contains("town") || t.contains("village") || t.contains("hamlet") ||
                 t.contains("حي") || t.contains("منطقة") || t.contains("قرية") || t.contains("مديرية") || t.contains("ضاحية") ->
@@ -518,6 +522,9 @@ object RouteCorridorPoiFinder {
 
                 val category = when {
                     junction == "roundabout" || rawName.contains("جولة") || rawName.contains("دوار") -> CorridorPoiCategory.ROUNDABOUT
+                    amenity in setOf("university", "college", "school") ||
+                        rawName.contains("جامعة") || rawName.contains("كلية") || rawName.contains("مدرسة") || rawName.contains("معهد") ->
+                        CorridorPoiCategory.UNIVERSITY_SCHOOL
                     place.isNotBlank() -> CorridorPoiCategory.AREA
                     amenity == "fuel" -> CorridorPoiCategory.FUEL
                     amenity in setOf("hospital", "clinic", "pharmacy") -> CorridorPoiCategory.MEDICAL
@@ -529,6 +536,7 @@ object RouteCorridorPoiFinder {
 
                 val sub = when (category) {
                     CorridorPoiCategory.ROUNDABOUT -> "جولة / تقاطع على المسار"
+                    CorridorPoiCategory.UNIVERSITY_SCHOOL -> "جامعة / كلية / مدرسة"
                     CorridorPoiCategory.AREA -> "منطقة / حي سكني"
                     CorridorPoiCategory.STORE -> "محل / متجر قريب"
                     CorridorPoiCategory.FUEL -> "محطة وقود"

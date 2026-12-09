@@ -76,10 +76,11 @@ fun MapFilterBar(
 
     var smartResults by remember { mutableStateOf<List<CrossFuzzySearchEngine.SearchResult>>(emptyList()) }
     var isSearchingOnline by remember { mutableStateOf(false) }
+    var suppressDropdownForQuery by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(searchQuery, providers, stores, properties, userLat, userLng) {
+    LaunchedEffect(searchQuery, providers, stores, properties, userLat, userLng, suppressDropdownForQuery) {
         val q = searchQuery.trim()
-        if (q.isBlank()) {
+        if (q.isBlank() || (suppressDropdownForQuery != null && q == suppressDropdownForQuery)) {
             smartResults = emptyList()
             isSearchingOnline = false
             return@LaunchedEffect
@@ -238,7 +239,12 @@ fun MapFilterBar(
 
                     TextField(
                         value = searchQuery,
-                        onValueChange = onSearchQueryChange,
+                        onValueChange = { next ->
+                            if (next.trim() != suppressDropdownForQuery) {
+                                suppressDropdownForQuery = null
+                            }
+                            onSearchQueryChange(next)
+                        },
                         placeholder = {
                             Text(
                                 text = "ابحث عن شارع، محل، جامع، بريد، صالة، مالك...",
@@ -273,7 +279,10 @@ fun MapFilterBar(
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(
-                                    onClick = { onSearchQueryChange("") },
+                                    onClick = {
+                                        suppressDropdownForQuery = null
+                                        onSearchQueryChange("")
+                                    },
                                     modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
@@ -338,8 +347,10 @@ fun MapFilterBar(
 
 
         // 🧠 Smart Autocomplete Results (Floating Layer)
+        val showDropdown = (suppressDropdownForQuery == null || searchQuery.trim() != suppressDropdownForQuery) &&
+            (smartResults.isNotEmpty() || (searchQuery.length >= 2 && isSearchFocused))
         AnimatedVisibility(
-            visible = (smartResults.isNotEmpty() || (searchQuery.length >= 2 && isSearchFocused)),
+            visible = showDropdown,
             enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
             exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
         ) {
@@ -357,6 +368,17 @@ fun MapFilterBar(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(vertical = 10.dp)
                 ) {
+                    if (searchQuery.trim().length >= 5 && smartResults.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = "✨ إكمال تلقائي ذكي (يتسامح مع الأخطاء الإملائية) — اضغط للانتقال للموقع",
+                                color = Color(0xFF38BDF8),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                     if (smartResults.isEmpty() && searchQuery.length >= 2) {
                         item {
                             Box(
@@ -405,8 +427,11 @@ fun MapFilterBar(
                                 .fillMaxWidth()
                                 .clickable { 
                                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                    onResultSelected(res)
+                                    suppressDropdownForQuery = res.title.trim()
+                                    smartResults = emptyList()
                                     isSearchFocused = false
+                                    keyboardController?.hide()
+                                    onResultSelected(res)
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp)
                         ) {

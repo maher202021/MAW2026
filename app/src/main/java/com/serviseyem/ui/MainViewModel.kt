@@ -441,16 +441,44 @@ class MainViewModel @Inject constructor(
     ) {
         if (lat == 0.0 && lng == 0.0) return
         if (lat.isNaN() || lng.isNaN()) return
+        val safeAcc = if (accuracyMeters.isFinite() && accuracyMeters > 0f) accuracyMeters else 50f
+        val safeTs = if (timestampMs > 0L) timestampMs else System.currentTimeMillis()
         _userLatitude.value = lat
         _userLongitude.value = lng
-        _userAccuracyMeters.value = if (accuracyMeters.isFinite() && accuracyMeters > 0f) accuracyMeters else 50f
-        _lastLocationTimestampMs.value = if (timestampMs > 0L) timestampMs else System.currentTimeMillis()
+        _userAccuracyMeters.value = safeAcc
+        _lastLocationTimestampMs.value = safeTs
+        if (lat in 11.5..19.5 && lng in 41.5..54.5) {
+            appContext?.let { ctx ->
+                runCatching {
+                    ctx.getSharedPreferences("yemen_last_known_loc", android.content.Context.MODE_PRIVATE)
+                        .edit()
+                        .putFloat("lat", lat.toFloat())
+                        .putFloat("lng", lng.toFloat())
+                        .putFloat("acc", safeAcc)
+                        .putLong("ts", safeTs)
+                        .apply()
+                }
+            }
+        }
     }
     @android.annotation.SuppressLint("MissingPermission")
     fun startLocationUpdates() {
         _isGpsTrackingActive.value = true
         val ctx = appContext ?: return
         try {
+            if (_userLatitude.value == 0.0 && _userLongitude.value == 0.0) {
+                runCatching {
+                    val sp = ctx.getSharedPreferences("yemen_last_known_loc", android.content.Context.MODE_PRIVATE)
+                    val savedLat = sp.getFloat("lat", 0f).toDouble()
+                    val savedLng = sp.getFloat("lng", 0f).toDouble()
+                    if (savedLat in 11.5..19.5 && savedLng in 41.5..54.5) {
+                        _userLatitude.value = savedLat
+                        _userLongitude.value = savedLng
+                        _userAccuracyMeters.value = sp.getFloat("acc", 65f)
+                        _lastLocationTimestampMs.value = sp.getLong("ts", 0L)
+                    }
+                }
+            }
             if (!com.serviseyem.utils.LocationCapture.hasLocationPermission(ctx)) return
 
             val fusedClient = com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(ctx)
@@ -469,7 +497,8 @@ class MainViewModel @Inject constructor(
 
             val lastNative = listOfNotNull(
                 runCatching { lm?.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER) }.getOrNull(),
-                runCatching { lm?.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) }.getOrNull()
+                runCatching { lm?.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) }.getOrNull(),
+                runCatching { lm?.getLastKnownLocation(android.location.LocationManager.PASSIVE_PROVIDER) }.getOrNull()
             ).maxByOrNull { it.time }
             lastNative?.let {
                 updateUserLocation(
@@ -529,7 +558,7 @@ class MainViewModel @Inject constructor(
             }
 
             viewModelScope.launch {
-                val fresh = com.serviseyem.utils.LocationCapture.fresh(ctx, 8_000L, 500f)
+                val fresh = com.serviseyem.utils.LocationCapture.fresh(ctx, 8_000L, 2500f)
                 fresh?.let {
                     updateUserLocation(
                         it.latitude,

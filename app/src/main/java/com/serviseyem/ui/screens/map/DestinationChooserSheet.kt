@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serviseyem.data.ProviderEntity
 import com.serviseyem.data.StoreEntity
+import com.serviseyem.navigation.HaversinePrecisionNavigator
+import com.serviseyem.navigation.SavedRoutesManager
 import com.serviseyem.ui.screens.map.utils.OfflineMapManager
 import com.serviseyem.ui.screens.map.visualaddress.LandmarkAddressPicker
 import com.serviseyem.utils.*
@@ -54,7 +58,7 @@ fun DestinationChooserSheet(
     var outcome by remember { mutableStateOf<PlaceSearchOutcome?>(null) }
     var busy by remember { mutableStateOf(false) }
     var coordText by remember { mutableStateOf("") }
-    val tabs = listOf("بحث", "الخريطة", "المدن", "عناويني", "الأخيرة", "إحداثيات")
+    val tabs = listOf("بحث", "الخريطة", "المدن", "عناويني", "المحفوظة", "الأخيرة", "إحداثيات")
 
     var isPlacesInstalled by remember { mutableStateOf(false) }
     var majorDbPlaces by remember { mutableStateOf<List<Triple<String, Double, Double>>>(emptyList()) }
@@ -306,6 +310,64 @@ fun DestinationChooserSheet(
                 }
 
                 4 -> {
+                    var savedRoutes by remember { mutableStateOf(SavedRoutesManager.listSavedRoutes(context)) }
+                    if (savedRoutes.isEmpty()) {
+                        Text(
+                            text = "لا توجد مسارات محفوظة بعد. احفظ خط السير من شاشة الملاحة لاستخدامه بلا إنترنت.",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 13.sp
+                        )
+                    } else {
+                        LazyColumn {
+                            items(savedRoutes, key = { it.id }) { rec ->
+                                val distLabel = HaversinePrecisionNavigator.formatDistanceArabic(rec.totalDistanceMeters)
+                                val etaLabel = HaversinePrecisionNavigator.formatDurationArabic(rec.estimatedDurationSeconds)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 52.dp)
+                                        .clickable { pick(rec.title, rec.targetLat, rec.targetLng) }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${rec.travelMode.emoji} ${rec.title}",
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${rec.preference.emoji} ${rec.preference.labelAr} • $distLabel • $etaLabel",
+                                            color = Color(0xFF38BDF8),
+                                            fontSize = 11.5.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            savedRoutes = SavedRoutesManager.deleteSavedRoute(context, rec.id)
+                                        },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = "حذف المسار المحفوظ",
+                                            tint = Color(0xFFEF4444)
+                                        )
+                                    }
+                                }
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+                            }
+                        }
+                    }
+                }
+
+                5 -> {
                     val list = remember { recents.all() }
                     if (list.isEmpty()) {
                         Text("لا وجهات سابقة.", color = Color(0xFF94A3B8), fontSize = 13.sp)

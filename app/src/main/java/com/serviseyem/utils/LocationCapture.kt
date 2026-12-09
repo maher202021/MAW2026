@@ -42,7 +42,7 @@ object LocationCapture {
     suspend fun fresh(
         context: Context,
         timeoutMs: Long = 8_000L,
-        maxAccuracyM: Float = 500f
+        maxAccuracyM: Float = 2500f
     ): Location? {
         val appCtx = context.applicationContext
         if (!hasLocationPermission(appCtx)) return null

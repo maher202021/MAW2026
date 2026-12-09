@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.serviseyem.data.ProviderEntity
 import com.serviseyem.data.StoreEntity
+import com.serviseyem.ui.screens.map.engine.YemenVectorGeoJsonBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -128,9 +129,37 @@ class RealValhallaNavigator(private val context: Context) {
         startLon: Double,
         endLat: Double,
         endLon: Double,
-        destinationName: String = "الوجهة"
-    ): NavigationRouteResult = withContext(Dispatchers.IO) {
+        destinationName: String = "الوجهة",
+        travelMode: TravelMode = TravelMode.CAR
+    ): NavigationRouteResult {
+        return when (val outcome = calculateAlternativeRoutes(startLat, startLon, endLat, endLon, destinationName, travelMode)) {
+            is AlternativeRoutesOutcome.Success -> outcome.alternatives.first().result
+            is AlternativeRoutesOutcome.Error -> NavigationRouteResult.Error(
+                message = outcome.message,
+                isOutOfRegion = outcome.isOutOfRegion,
+                directDistanceMeters = outcome.directDistanceMeters
+            )
+        }
+    }
+
+    suspend fun calculateAlternativeRoutes(
+        startLat: Double,
+        startLon: Double,
+        endLat: Double,
+        endLon: Double,
+        destinationName: String = "الوجهة",
+        travelMode: TravelMode = TravelMode.CAR
+    ): AlternativeRoutesOutcome = withContext(Dispatchers.IO) {
         mutex.withLock {
+            val directDist = HaversinePrecisionNavigator.distanceMeters(startLat, startLon, endLat, endLon)
+            if (!YemenVectorGeoJsonBuilder.isInYemen(startLat, startLon) || directDist > 1_200_000.0) {
+                return@withContext AlternativeRoutesOutcome.Error(
+                    message = "موقع GPS الحالي خارج نطاق اليمن (يبعد ${HaversinePrecisionNavigator.formatDistanceArabic(directDist)} عن الوجهة).",
+                    isOutOfRegion = true,
+                    directDistanceMeters = directDist
+                )
+            }
+
             if (!isEngineInitialized || valhallaBridge == null) {
                 initializeEngine()
             }
@@ -138,23 +167,58 @@ class RealValhallaNavigator(private val context: Context) {
             val bridge = valhallaBridge
             if (isEngineInitialized && bridge != null) {
                 try {
-                    return@withContext ValhallaRoutingEngine.calculateValhallaOfflineRoute(
-                        bridge, startLat, startLon, endLat, endLon, destinationName
+                    val alts = ValhallaRoutingEngine.calculateValhallaOfflineAlternatives(
+                        bridge, startLat, startLon, endLat, endLon, destinationName, travelMode
                     )
+                    if (alts.isNotEmpty()) {
+                        return@withContext AlternativeRoutesOutcome.Success(alts)
+                    }
                 } catch (e: Exception) {
                     Log.e(TAG, "Valhalla native route error, trying OSRM fallback: ${e.message}")
                 }
             }
 
             if (com.serviseyem.utils.NetworkUtils.hasInternetTransport(context)) {
-                val osrmResult = ValhallaRoutingEngine.calculateOsrmOnlineRoute(
-                    startLat, startLon, endLat, endLon, destinationName
+                val osrmAlts = ValhallaRoutingEngine.calculateOsrmOnlineAlternatives(
+                    startLat, startLon, endLat, endLon, destinationName, travelMode
                 )
-                if (osrmResult != null) return@withContext osrmResult
+                if (osrmAlts.isNotEmpty()) {
+                    return@withContext AlternativeRoutesOutcome.Success(osrmAlts)
+                }
             }
 
-            ValhallaRoutingEngine.calculateBasicDirectRoute(
-                startLat, startLon, endLat, endLon, destinationName
+            // الرجوع الذكي للمسار المحفوظ مسبقاً بلا إنترنت إن وُجد لنفس الوجهة والمنطقة
+            val saved = SavedRoutesManager.findMatchingSavedRoute(context, endLat, endLon, travelMode)
+                ?: SavedRoutesManager.findMatchingSavedRoute(context, endLat, endLon, null)
+            if (saved != null && saved.points.size >= 2) {
+                val startGap = HaversinePrecisionNavigator.distanceMeters(startLat, startLon, saved.startLat, saved.startLng)
+                if (startGap < 3500.0) {
+                    val savedRes = NavigationRouteResult.Success(
+                        points = saved.points,
+                        instructions = saved.instructions,
+                        totalDistanceMeters = saved.totalDistanceMeters,
+                        estimatedDurationSeconds = saved.estimatedDurationSeconds,
+                        isOfflineEngine = true,
+                        modeLabel = "مسار محفوظ بدون إنترنت (${saved.travelMode.labelAr})"
+                    )
+                    return@withContext AlternativeRoutesOutcome.Success(
+                        listOf(
+                            RouteAlternative(
+                                id = saved.id,
+                                preference = saved.preference,
+                                labelAr = "${saved.preference.labelAr} (محفوظ)",
+                                summaryTag = "مسار محفوظ يعمل بلا إنترنت",
+                                result = savedRes
+                            )
+                        )
+                    )
+                }
+            }
+
+            AlternativeRoutesOutcome.Success(
+                ValhallaRoutingEngine.calculateBasicDirectAlternatives(
+                    startLat, startLon, endLat, endLon, destinationName, travelMode
+                )
             )
         }
     }

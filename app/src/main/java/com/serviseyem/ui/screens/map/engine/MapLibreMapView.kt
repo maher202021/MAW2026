@@ -38,6 +38,7 @@ import com.serviseyem.utils.OfflineTileInterceptor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -47,6 +48,7 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.BackgroundLayer
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.FillExtrusionLayer
 import org.maplibre.android.style.layers.FillLayer
@@ -60,7 +62,10 @@ import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.RasterSource
 import org.maplibre.android.style.sources.TileSet
+import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
 
 /**
  * محرك الخريطة الرئيسي المبني على MapLibre Native (ثابت وسريع ويدعم 2D/3D والتجمع العنقودي والأوفلاين):
@@ -108,9 +113,11 @@ fun MapLibreMapView(
     onMapTap: () -> Unit = {},
     waypointMarkers: List<Triple<String, Double, Double>> = emptyList(),
     routeCoords: List<Pair<Double, Double>> = emptyList(),
+    alternativeRouteCoords: List<List<Pair<Double, Double>>> = emptyList(),
     routeDestinationName: String = "",
     corridorPois: List<CorridorPoi> = emptyList(),
     hasRealLocation: Boolean = true,
+    isLiveGpsLocation: Boolean = hasRealLocation,
     hasBottomOverlay: Boolean = false,
     onControllerReady: (MapEngineController) -> Unit = {},
     onFatal: (String) -> Unit = {},
@@ -134,6 +141,25 @@ fun MapLibreMapView(
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
     var mapRef by remember { mutableStateOf<MapLibreMap?>(null) }
     var styleReady by remember { mutableStateOf(false) }
+
+    val focusCenter = remember(userCoords, hasRealLocation, selectedCity, waypointMarkers, routeCoords) {
+        val wp = waypointMarkers.firstOrNull()
+        when {
+            wp != null && YemenVectorGeoJsonBuilder.isInYemen(wp.second, wp.third) -> wp.second to wp.third
+            routeCoords.isNotEmpty() && YemenVectorGeoJsonBuilder.isInYemen(routeCoords.last().first, routeCoords.last().second) ->
+                routeCoords.last()
+            selectedCity.isNotBlank() && selectedCity != "الكل" -> {
+                val c = OfflineMapManager.getCityCoordinates(selectedCity)
+                c.latitude to c.longitude
+            }
+            hasRealLocation && YemenVectorGeoJsonBuilder.isInYemen(userCoords.first, userCoords.second) -> userCoords
+            else -> 15.3694 to 44.1910
+        }
+    }
+    var cameraCenterYemen by remember { mutableStateOf(focusCenter) }
+    LaunchedEffect(focusCenter) {
+        cameraCenterYemen = focusCenter
+    }
 
     val activeBucket = remember(currentMapLayer, isEoxCloudlessActive, isEsriImageryActive) {
         when {
@@ -162,7 +188,7 @@ fun MapLibreMapView(
                 override fun flyTo(lat: Double, lng: Double, zoom: Double, tilt: Double?) {
                     val pos = CameraPosition.Builder()
                         .target(LatLng(lat, lng))
-                        .zoom(zoom.coerceIn(3.0, maxZoom.toDouble()))
+                        .zoom(zoom.coerceIn(0.0, maxZoom.coerceAtLeast(22).toDouble()))
                         .apply { if (tilt != null) tilt(tilt) }
                         .build()
                     m.animateCamera(CameraUpdateFactory.newCameraPosition(pos), 650)
@@ -171,7 +197,7 @@ fun MapLibreMapView(
                 override fun recenter(lat: Double, lng: Double, zoom: Double, bearing: Double, tilt: Double) {
                     val pos = CameraPosition.Builder()
                         .target(LatLng(lat, lng))
-                        .zoom(zoom.coerceIn(3.0, maxZoom.toDouble()))
+                        .zoom(zoom.coerceIn(0.0, maxZoom.coerceAtLeast(22).toDouble()))
                         .bearing(bearing)
                         .tilt(tilt)
                         .build()
@@ -194,18 +220,27 @@ fun MapLibreMapView(
         )
     }
 
+    var appliedBaseBucket by remember { mutableStateOf("sat") }
+    var appliedAllowNet by remember { mutableStateOf(true) }
+    var appliedLabelsKey by remember { mutableStateOf("") }
+    var appliedGibsKey by remember { mutableStateOf("") }
+    var appliedEumetKey by remember { mutableStateOf("") }
+
     DisposableEffect(lifecycleOwner, mapViewRef) {
         val mv = mapViewRef
+        var didDestroy = false
         val observer = LifecycleEventObserver { _, event ->
-            if (mv == null) return@LifecycleEventObserver
+            if (mv == null || didDestroy) return@LifecycleEventObserver
             runCatching {
                 when (event) {
-                    Lifecycle.Event.ON_CREATE -> mv.onCreate(null)
                     Lifecycle.Event.ON_START -> mv.onStart()
                     Lifecycle.Event.ON_RESUME -> mv.onResume()
                     Lifecycle.Event.ON_PAUSE -> mv.onPause()
                     Lifecycle.Event.ON_STOP -> mv.onStop()
-                    Lifecycle.Event.ON_DESTROY -> mv.onDestroy()
+                    Lifecycle.Event.ON_DESTROY -> {
+                        didDestroy = true
+                        mv.onDestroy()
+                    }
                     else -> {}
                 }
             }
@@ -213,10 +248,13 @@ fun MapLibreMapView(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            runCatching {
-                mv?.onPause()
-                mv?.onStop()
-                mv?.onDestroy()
+            if (!didDestroy) {
+                didDestroy = true
+                runCatching {
+                    mv?.onPause()
+                    mv?.onStop()
+                    mv?.onDestroy()
+                }
             }
         }
     }
@@ -240,73 +278,139 @@ fun MapLibreMapView(
         val baseUrl = LocalTileServer.tileUrlTemplate(context, activeBucket, allowNetwork = allowNet)
         val labelsUrl = LocalTileServer.tileUrlTemplate(context, "esri_labels", allowNetwork = allowNet)
 
-        // تحديث مصدر طبقة الأساس عند التغيير
+        val isStreetsBucket = activeBucket == "streets" || activeBucket == "topo"
+        val bgHex = when {
+            isNightModeActive -> "#0F172A"
+            activeBucket == "topo" -> "#CFE5F2"
+            activeBucket == "streets" -> "#BBD9EC"
+            else -> "#1E4D7B"
+        }
         runCatching {
-            style.removeLayer("base-raster-layer")
-            style.removeSource("base-raster-src")
-            val ts = TileSet("2.2.0", baseUrl).apply {
-                setMinZoom(0f)
-                setMaxZoom(if (activeBucket == "topo") 17f else 19f)
-            }
-            style.addSource(RasterSource("base-raster-src", ts, 256))
-            val rasterLayer = RasterLayer("base-raster-layer", "base-raster-src").withProperties(
-                PropertyFactory.rasterBrightnessMax(if (isNightModeActive) 0.45f else 1.0f),
-                PropertyFactory.rasterSaturation(if (isNightModeActive) -0.35f else 0.08f)
+            mapViewRef?.setBackgroundColor(android.graphics.Color.parseColor(bgHex))
+            style.getLayerAs<BackgroundLayer>("bg-base")?.setProperties(
+                PropertyFactory.backgroundColor(bgHex)
             )
-            style.addLayerAbove(rasterLayer, "bg-base")
+            style.getLayerAs<FillLayer>("parks-layer")?.setProperties(
+                PropertyFactory.fillOpacity(if (isStreetsBucket) 0.78f else 0.24f)
+            )
+            style.getLayerAs<LineLayer>("local-roads-casing")?.setProperties(
+                PropertyFactory.lineOpacity(if (isStreetsBucket) 0.86f else 0.42f)
+            )
+            style.getLayerAs<LineLayer>("local-roads-core")?.setProperties(
+                PropertyFactory.lineOpacity(if (isStreetsBucket) 0.96f else 0.62f)
+            )
+            style.getLayerAs<LineLayer>("roads-casing")?.setProperties(
+                PropertyFactory.lineOpacity(if (isStreetsBucket) 0.92f else 0.55f)
+            )
+            style.getLayerAs<LineLayer>("roads-layer")?.setProperties(
+                PropertyFactory.lineOpacity(if (isStreetsBucket) 0.98f else 0.80f)
+            )
         }
 
-        // طبقة التسميات المرجعية (فوق الصور الجوية)
-        runCatching {
-            style.removeLayer("labels-raster-layer")
-            style.removeSource("labels-raster-src")
-            val showRefLabels = isLabelsOverlayActive && activeBucket in setOf("sat", "eox", "wayback")
-            if (showRefLabels) {
-                val lts = TileSet("2.2.0", labelsUrl).apply { setMinZoom(0f); setMaxZoom(18f) }
-                style.addSource(RasterSource("labels-raster-src", lts, 256))
-                style.addLayerAbove(
-                    RasterLayer("labels-raster-layer", "labels-raster-src").withProperties(
-                        PropertyFactory.rasterOpacity(0.92f)
-                    ),
-                    "base-raster-layer"
+        val baseChanged = activeBucket != appliedBaseBucket || allowNet != appliedAllowNet
+        if (baseChanged) {
+            appliedBaseBucket = activeBucket
+            appliedAllowNet = allowNet
+            runCatching {
+                style.removeLayer("base-raster-layer")
+                style.removeSource("base-raster-src")
+                val ts = TileSet("2.2.0", baseUrl).apply {
+                    setMinZoom(0f)
+                    setMaxZoom(if (activeBucket == "topo") 17f else 18f)
+                }
+                style.addSource(RasterSource("base-raster-src", ts, 256))
+                val rasterLayer = RasterLayer("base-raster-layer", "base-raster-src").withProperties(
+                    PropertyFactory.rasterFadeDuration(0f),
+                    PropertyFactory.rasterBrightnessMax(if (isNightModeActive) 0.45f else 1.0f),
+                    PropertyFactory.rasterSaturation(if (isNightModeActive) -0.35f else 0.08f)
+                )
+                style.addLayerAbove(rasterLayer, "bg-base")
+            }
+        } else {
+            runCatching {
+                style.getLayerAs<RasterLayer>("base-raster-layer")?.setProperties(
+                    PropertyFactory.rasterFadeDuration(0f),
+                    PropertyFactory.rasterBrightnessMax(if (isNightModeActive) 0.45f else 1.0f),
+                    PropertyFactory.rasterSaturation(if (isNightModeActive) -0.35f else 0.08f)
                 )
             }
         }
+
+        val showRefLabels = isLabelsOverlayActive && activeBucket in setOf("sat", "eox", "wayback")
+        val showGibs = isNasaGibsActive && !isDataSaverActive
+        val showEumet = eumetEnabled && eumetLayer.isNotBlank() && !isDataSaverActive
+        val labelsKey = "${showRefLabels}_$allowNet"
+        val gibsKey = "${showGibs}_$gibsProduct"
+        val eumetKey = "${showEumet}_$eumetLayer"
 
         // طبقة NASA GIBS
-        runCatching {
-            style.removeLayer("gibs-raster-layer")
-            style.removeSource("gibs-raster-src")
-            if (isNasaGibsActive && !isDataSaverActive) {
-                val gUrl = LocalTileServer.tileUrlTemplate(context, "gibs", allowNetwork = true, gibsProduct = gibsProduct)
-                val gts = TileSet("2.2.0", gUrl).apply {
-                    setMinZoom(0f)
-                    setMaxZoom(if (gibsProduct == "landtemp") 7f else 9f)
+        if (baseChanged || gibsKey != appliedGibsKey) {
+            appliedGibsKey = gibsKey
+            runCatching {
+                style.removeLayer("gibs-raster-layer")
+                style.removeSource("gibs-raster-src")
+                if (showGibs) {
+                    val gUrl = LocalTileServer.tileUrlTemplate(context, "gibs", allowNetwork = true, gibsProduct = gibsProduct)
+                    val gts = TileSet("2.2.0", gUrl).apply {
+                        setMinZoom(0f)
+                        setMaxZoom(if (gibsProduct == "landtemp") 7f else 9f)
+                    }
+                    style.addSource(RasterSource("gibs-raster-src", gts, 256))
+                    style.addLayerAbove(
+                        RasterLayer("gibs-raster-layer", "gibs-raster-src").withProperties(
+                            PropertyFactory.rasterFadeDuration(0f),
+                            PropertyFactory.rasterOpacity(0.86f)
+                        ),
+                        "base-raster-layer"
+                    )
                 }
-                style.addSource(RasterSource("gibs-raster-src", gts, 256))
-                style.addLayerAbove(
-                    RasterLayer("gibs-raster-layer", "gibs-raster-src").withProperties(
-                        PropertyFactory.rasterOpacity(0.86f)
-                    ),
-                    "base-raster-layer"
-                )
             }
         }
 
         // طبقة EUMETSAT Meteosat
-        runCatching {
-            style.removeLayer("eumet-raster-layer")
-            style.removeSource("eumet-raster-src")
-            if (eumetEnabled && eumetLayer.isNotBlank() && !isDataSaverActive) {
-                val eUrl = LocalTileServer.tileUrlTemplate(context, "eumet", allowNetwork = true, eumetLayer = eumetLayer)
-                val ets = TileSet("2.2.0", eUrl).apply { setMinZoom(0f); setMaxZoom(11f) }
-                style.addSource(RasterSource("eumet-raster-src", ets, 256))
-                style.addLayerAbove(
-                    RasterLayer("eumet-raster-layer", "eumet-raster-src").withProperties(
-                        PropertyFactory.rasterOpacity(0.74f)
-                    ),
-                    "base-raster-layer"
-                )
+        if (baseChanged || eumetKey != appliedEumetKey) {
+            appliedEumetKey = eumetKey
+            runCatching {
+                style.removeLayer("eumet-raster-layer")
+                style.removeSource("eumet-raster-src")
+                if (showEumet) {
+                    val eUrl = LocalTileServer.tileUrlTemplate(context, "eumet", allowNetwork = true, eumetLayer = eumetLayer)
+                    val ets = TileSet("2.2.0", eUrl).apply { setMinZoom(0f); setMaxZoom(11f) }
+                    style.addSource(RasterSource("eumet-raster-src", ets, 256))
+                    val anchor = if (style.getLayer("gibs-raster-layer") != null) "gibs-raster-layer" else "base-raster-layer"
+                    style.addLayerAbove(
+                        RasterLayer("eumet-raster-layer", "eumet-raster-src").withProperties(
+                            PropertyFactory.rasterFadeDuration(0f),
+                            PropertyFactory.rasterOpacity(0.74f)
+                        ),
+                        anchor
+                    )
+                }
+            }
+        }
+
+        // طبقة التسميات المرجعية (تبقى دائماً فوق الصور الجوية والطقس)
+        if (baseChanged || labelsKey != appliedLabelsKey || gibsKey != appliedGibsKey || eumetKey != appliedEumetKey) {
+            appliedLabelsKey = labelsKey
+            runCatching {
+                style.removeLayer("labels-raster-layer")
+                style.removeSource("labels-raster-src")
+                if (showRefLabels) {
+                    val lts = TileSet("2.2.0", labelsUrl).apply { setMinZoom(0f); setMaxZoom(18f) }
+                    style.addSource(RasterSource("labels-raster-src", lts, 256))
+                    val anchor = when {
+                        style.getLayer("eumet-raster-layer") != null -> "eumet-raster-layer"
+                        style.getLayer("gibs-raster-layer") != null -> "gibs-raster-layer"
+                        else -> "base-raster-layer"
+                    }
+                    style.addLayerAbove(
+                        RasterLayer("labels-raster-layer", "labels-raster-src").withProperties(
+                            PropertyFactory.rasterFadeDuration(0f),
+                            PropertyFactory.rasterOpacity(0.92f)
+                        ),
+                        anchor
+                    )
+                }
             }
         }
     }
@@ -348,10 +452,15 @@ fun MapLibreMapView(
     LaunchedEffect(styleReady, recenterTrigger) {
         if (recenterTrigger <= 0) return@LaunchedEffect
         val m = mapRef ?: return@LaunchedEffect
+        val target = if (hasRealLocation && YemenVectorGeoJsonBuilder.isInYemen(userCoords.first, userCoords.second)) {
+            userCoords
+        } else {
+            focusCenter
+        }
         m.animateCamera(
             CameraUpdateFactory.newCameraPosition(
                 CameraPosition.Builder()
-                    .target(LatLng(userCoords.first, userCoords.second))
+                    .target(LatLng(target.first, target.second))
                     .zoom(16.2)
                     .build()
             ),
@@ -359,46 +468,82 @@ fun MapLibreMapView(
         )
     }
 
-    // تحديث موقع المستخدم على الخريطة
-    LaunchedEffect(styleReady, userCoords, hasRealLocation) {
-        val style = mapRef?.style ?: return@LaunchedEffect
+    var didAutoCenterYemenGps by remember { mutableStateOf(false) }
+
+    // تحديث نقطة موقع المستخدم (خضراء لـ GPS الحي / زرقاء للموقع النشط) وإظهارها دائماً داخل اليمن
+    LaunchedEffect(styleReady, userCoords, hasRealLocation, isLiveGpsLocation) {
+        val m = mapRef
+        val style = m?.style ?: return@LaunchedEffect
         if (!style.isFullyLoaded) return@LaunchedEffect
-        val fc = YemenVectorGeoJsonBuilder.buildUserPointGeoJson(userCoords.first, userCoords.second)
+        val inYemen = YemenVectorGeoJsonBuilder.isInYemen(userCoords.first, userCoords.second)
+        val dotLat = if (inYemen) userCoords.first else focusCenter.first
+        val dotLng = if (inYemen) userCoords.second else focusCenter.second
+        val fc = YemenVectorGeoJsonBuilder.buildUserPointGeoJson(dotLat, dotLng)
         style.getSourceAs<GeoJsonSource>("user-src")?.setGeoJson(fc)
-        style.getLayer("user-halo-layer")?.setProperties(
-            PropertyFactory.visibility(if (hasRealLocation) Property.VISIBLE else Property.NONE)
+        val showUser = hasRealLocation || inYemen
+        val dotHex = if (isLiveGpsLocation) "#10B981" else "#2563EB"
+        val haloHex = if (isLiveGpsLocation) "#10B981" else "#3B82F6"
+        val iconId = if (isLiveGpsLocation) MapLibreIconAtlas.ICON_USER_PUCK_GREEN else MapLibreIconAtlas.ICON_USER_PUCK
+        style.getLayerAs<CircleLayer>("user-halo-layer")?.setProperties(
+            PropertyFactory.circleColor(haloHex),
+            PropertyFactory.visibility(if (showUser) Property.VISIBLE else Property.NONE)
         )
-        style.getLayer("user-puck-layer")?.setProperties(
-            PropertyFactory.visibility(if (hasRealLocation) Property.VISIBLE else Property.NONE)
+        style.getLayerAs<CircleLayer>("user-dot-core-layer")?.setProperties(
+            PropertyFactory.circleColor(dotHex),
+            PropertyFactory.visibility(if (showUser) Property.VISIBLE else Property.NONE)
         )
+        style.getLayerAs<SymbolLayer>("user-puck-layer")?.setProperties(
+            PropertyFactory.iconImage(iconId),
+            PropertyFactory.visibility(if (showUser) Property.VISIBLE else Property.NONE)
+        )
+        if (isLiveGpsLocation && inYemen && !didAutoCenterYemenGps && selectedCity == "الكل" && waypointMarkers.isEmpty()) {
+            didAutoCenterYemenGps = true
+            m.animateCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder()
+                        .target(LatLng(dotLat, dotLng))
+                        .zoom(15.2)
+                        .build()
+                ),
+                550
+            )
+        }
     }
 
     // تحديث المعالم + الشوارع + المباني 3D في الخلفية بدون حجب واجهة المستخدم
-    LaunchedEffect(styleReady, userCoords.first, userCoords.second, isNightModeActive, isLabelsOverlayActive) {
+    LaunchedEffect(styleReady, cameraCenterYemen.first, cameraCenterYemen.second, isNightModeActive, isLabelsOverlayActive) {
         val style = mapRef?.style ?: return@LaunchedEffect
         if (!style.isFullyLoaded) return@LaunchedEffect
 
         val halo = if (isNightModeActive) "#0F172A" else "#FFFFFF"
         val textHex = if (isNightModeActive) "#F8FAFC" else "#0F172A"
 
-        val (landmarksWithBadges, lmBitmaps, buildingsFc, roadMidsPair) = withContext(Dispatchers.Default) {
-            val rawLm = YemenVectorGeoJsonBuilder.buildLandmarksGeoJson(context, userCoords.first, userCoords.second, 0.30)
+        val bundle = withContext(Dispatchers.Default) {
+            val rawLm = YemenVectorGeoJsonBuilder.buildLandmarksGeoJson(
+                context, cameraCenterYemen.first, cameraCenterYemen.second, 0.30
+            )
             val lmBadged = MapLibreStyleHelper.attachLabelBadges(context, rawLm, textHex, halo, 11f, maxBadges = 120)
-            val blds = YemenVectorGeoJsonBuilder.buildBuildings3DGeoJson(context, userCoords.first, userCoords.second)
+            val blds = YemenVectorGeoJsonBuilder.buildBuildings3DGeoJson(
+                context, cameraCenterYemen.first, cameraCenterYemen.second
+            )
+            val localRoads = YemenVectorGeoJsonBuilder.buildLocalRoadDetailsGeoJson(
+                cameraCenterYemen.first, cameraCenterYemen.second
+            )
             val rMids = MapLibreStyleHelper.buildRoadMidpointsGeoJson(
                 context,
                 YemenVectorGeoJsonBuilder.buildRoadsGeoJson(),
-                darkMode = true
+                darkMode = isNightModeActive
             )
-            QuadData(lmBadged.first, lmBadged.second, blds, rMids)
+            MapVectorBundle(lmBadged.first, lmBadged.second, blds, localRoads, rMids)
         }
 
         if (!style.isFullyLoaded) return@LaunchedEffect
-        MapLibreStyleHelper.registerBitmaps(style, lmBitmaps)
-        MapLibreStyleHelper.registerBitmaps(style, roadMidsPair.second)
-        style.getSourceAs<GeoJsonSource>("landmarks-src")?.setGeoJson(landmarksWithBadges)
-        style.getSourceAs<GeoJsonSource>("buildings-3d-src")?.setGeoJson(buildingsFc)
-        style.getSourceAs<GeoJsonSource>("road-labels-src")?.setGeoJson(roadMidsPair.first)
+        MapLibreStyleHelper.registerBitmaps(style, bundle.lmBitmaps)
+        MapLibreStyleHelper.registerBitmaps(style, bundle.roadMids.second)
+        style.getSourceAs<GeoJsonSource>("landmarks-src")?.setGeoJson(bundle.landmarks)
+        style.getSourceAs<GeoJsonSource>("buildings-3d-src")?.setGeoJson(bundle.buildings)
+        style.getSourceAs<GeoJsonSource>("local-roads-src")?.setGeoJson(bundle.localRoads)
+        style.getSourceAs<GeoJsonSource>("road-labels-src")?.setGeoJson(bundle.roadMids.first)
         style.getLayer("landmarks-labels-layer")?.setProperties(
             PropertyFactory.visibility(if (isLabelsOverlayActive) Property.VISIBLE else Property.NONE)
         )
@@ -423,25 +568,44 @@ fun MapLibreMapView(
         style.getSourceAs<GeoJsonSource>("entities-src")?.setGeoJson(entitiesFc)
     }
 
-    // تحديث المسار + المعالم على المسار + الدبابيس المحددة
-    LaunchedEffect(styleReady, routeCoords, routeDestinationName, corridorPois, waypointMarkers) {
+    // تحديث المسار + المسارات البديلة + المعالم على المسار + الدبابيس المحددة
+    LaunchedEffect(styleReady, routeCoords, alternativeRouteCoords, routeDestinationName, corridorPois, waypointMarkers) {
         val style = mapRef?.style ?: return@LaunchedEffect
         if (!style.isFullyLoaded) return@LaunchedEffect
         val bundle = withContext(Dispatchers.Default) {
             YemenVectorGeoJsonBuilder.buildRouteGeoJson(routeCoords, 0, routeDestinationName)
         }
+        val altFc = withContext(Dispatchers.Default) {
+            val features = alternativeRouteCoords.mapIndexedNotNull { idx, pts ->
+                if (pts.size < 2) null
+                else Feature.fromGeometry(
+                    LineString.fromLngLats(pts.map { (la, lo) -> Point.fromLngLat(lo, la) })
+                ).apply { addNumberProperty("routeIndex", idx) }
+            }
+            FeatureCollection.fromFeatures(features)
+        }
         val cPois = withContext(Dispatchers.Default) {
             YemenVectorGeoJsonBuilder.buildCorridorPoisGeoJson(corridorPois)
         }
-        val wps = withContext(Dispatchers.Default) {
-            YemenVectorGeoJsonBuilder.buildWaypointsGeoJson(waypointMarkers)
+        val (wpsFc, wpBadges) = withContext(Dispatchers.Default) {
+            val rawWps = YemenVectorGeoJsonBuilder.buildWaypointsGeoJson(waypointMarkers)
+            MapLibreStyleHelper.attachLabelBadges(
+                context = context,
+                fc = rawWps,
+                fontSizeSp = 12f,
+                maxBadges = 16,
+                pillStyle = true,
+                pillBorderHex = "#00E5FF"
+            )
         }
         if (!style.isFullyLoaded) return@LaunchedEffect
+        MapLibreStyleHelper.registerBitmaps(style, wpBadges)
+        style.getSourceAs<GeoJsonSource>("alt-routes-src")?.setGeoJson(altFc)
         style.getSourceAs<GeoJsonSource>("route-remaining-src")?.setGeoJson(bundle.remaining)
         style.getSourceAs<GeoJsonSource>("route-chevrons-src")?.setGeoJson(bundle.chevrons)
         style.getSourceAs<GeoJsonSource>("route-dest-src")?.setGeoJson(bundle.destination)
         style.getSourceAs<GeoJsonSource>("corridor-pois-src")?.setGeoJson(cPois)
-        style.getSourceAs<GeoJsonSource>("waypoints-src")?.setGeoJson(wps)
+        style.getSourceAs<GeoJsonSource>("waypoints-src")?.setGeoJson(wpsFc)
     }
 
     // تحديث الطبقات التحليلية (خريطة حرارية، مناطق ضعيفة، موثوقية، سلامة الطريق)
@@ -514,9 +678,11 @@ fun MapLibreMapView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 runCatching {
+                    MapLibre.getInstance(ctx)
                     OfflineTileInterceptor.migrateCacheIfNeeded(ctx)
                     LocalTileServer.ensureStarted(ctx)
                     val opts = MapLibreMapOptions.createFromAttributes(ctx)
+                        .textureMode(true)
                         .attributionEnabled(false)
                         .logoEnabled(false)
                         .compassEnabled(false)
@@ -534,21 +700,39 @@ fun MapLibreMapView(
                                 isTiltGesturesEnabled = true
                                 isRotateGesturesEnabled = true
                             }
-                            map.setMaxZoomPreference(maxZoom.toDouble())
-                            map.setMinZoomPreference(4.0)
+                            map.setMaxZoomPreference(maxZoom.coerceAtLeast(22).toDouble())
+                            map.setMinZoomPreference(0.0)
 
                             val initPos = CameraPosition.Builder()
-                                .target(LatLng(userCoords.first, userCoords.second))
-                                .zoom(14.5)
+                                .target(LatLng(focusCenter.first, focusCenter.second))
+                                .zoom(14.8)
                                 .tilt(if (mapMode == MapMode.VELA_3D || tiltAngle > 0f) 46.0 else 0.0)
                                 .build()
                             map.cameraPosition = initPos
 
-                            val baseJson = MapLibreStyleHelper.buildBaseStyleJson(ctx, "#101827")
+                            val initBg = when {
+                                isNightModeActive -> "#0F172A"
+                                activeBucket == "topo" -> "#CFE5F2"
+                                activeBucket == "streets" -> "#BBD9EC"
+                                else -> "#1E4D7B"
+                            }
+                            setBackgroundColor(android.graphics.Color.parseColor(initBg))
+                            val baseJson = MapLibreStyleHelper.buildBaseStyleJson(ctx, initBg)
                             map.setStyle(Style.Builder().fromJson(baseJson)) { style ->
                                 MapLibreIconAtlas.registerAll(ctx, style)
-                                initAllMapLayers(style, ctx, isNightModeActive)
+                                initAllMapLayers(style, ctx, isNightModeActive, activeBucket)
                                 styleReady = true
+                            }
+
+                            map.addOnCameraIdleListener {
+                                val tgt = map.cameraPosition.target ?: return@addOnCameraIdleListener
+                                if (YemenVectorGeoJsonBuilder.isInYemen(tgt.latitude, tgt.longitude)) {
+                                    val moved = kotlin.math.abs(tgt.latitude - cameraCenterYemen.first) > 0.02 ||
+                                        kotlin.math.abs(tgt.longitude - cameraCenterYemen.second) > 0.02
+                                    if (moved) {
+                                        cameraCenterYemen = tgt.latitude to tgt.longitude
+                                    }
+                                }
                             }
 
                             map.addOnMapClickListener { latLng ->
@@ -625,15 +809,40 @@ fun MapLibreMapView(
     }
 }
 
-private data class QuadData<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+private data class MapVectorBundle(
+    val landmarks: FeatureCollection,
+    val lmBitmaps: Map<String, android.graphics.Bitmap>,
+    val buildings: FeatureCollection,
+    val localRoads: FeatureCollection,
+    val roadMids: Pair<FeatureCollection, Map<String, android.graphics.Bitmap>>
+)
 
-private fun initAllMapLayers(style: Style, context: android.content.Context, darkMode: Boolean) {
+private fun initAllMapLayers(
+    style: Style,
+    context: android.content.Context,
+    darkMode: Boolean,
+    initialBucket: String
+) {
     val emptyFc = FeatureCollection.fromFeatures(emptyList())
+    val isStreetsInit = initialBucket == "streets" || initialBucket == "topo"
 
     // 1) طبقة الأساس Raster
-    val initUrl = LocalTileServer.tileUrlTemplate(context, "sat", allowNetwork = true)
-    style.addSource(RasterSource("base-raster-src", TileSet("2.2.0", initUrl).apply { minZoom = 0f; maxZoom = 19f }, 256))
-    style.addLayer(RasterLayer("base-raster-layer", "base-raster-src"))
+    val initUrl = LocalTileServer.tileUrlTemplate(context, initialBucket, allowNetwork = true)
+    style.addSource(
+        RasterSource(
+            "base-raster-src",
+            TileSet("2.2.0", initUrl).apply {
+                minZoom = 0f
+                maxZoom = if (initialBucket == "topo") 17f else 18f
+            },
+            256
+        )
+    )
+    style.addLayer(
+        RasterLayer("base-raster-layer", "base-raster-src").withProperties(
+            PropertyFactory.rasterFadeDuration(0f)
+        )
+    )
 
     // 2) الحدائق والمسطحات المائية (تبرز في نمط الشوارع وتندمج بنعومة في الستلايت)
     style.addSource(GeoJsonSource("parks-src", YemenVectorGeoJsonBuilder.buildParksGeoJson()))
@@ -642,35 +851,88 @@ private fun initAllMapLayers(style: Style, context: android.content.Context, dar
             PropertyFactory.fillColor(
                 Expression.match(
                     Expression.get("kind"),
-                    Expression.literal("#10B981"),
-                    Expression.stop("water", Expression.literal("#38BDF8"))
+                    Expression.literal("#DCE8D5"),
+                    Expression.stop("water", Expression.literal("#AADAFF"))
                 )
             ),
-            PropertyFactory.fillOpacity(0.16f)
+            PropertyFactory.fillOpacity(if (isStreetsInit) 0.78f else 0.24f)
         )
     )
 
-    // 3) خطوط الشوارع اليمنية الرئيسية والفرعية
+    // 3) شبكة الشوارع الفرعية والرئيسية (Casing + Core واضحة كلياً أوفلاين وأونلاين)
+    style.addSource(GeoJsonSource("local-roads-src", emptyFc))
+    style.addLayer(
+        LineLayer("local-roads-casing", "local-roads-src").withProperties(
+            PropertyFactory.lineColor(if (darkMode) "#334155" else "#D4CFC3"),
+            PropertyFactory.lineWidth(
+                Expression.interpolate(
+                    Expression.linear(),
+                    Expression.zoom(),
+                    Expression.stop(11, 0.8f),
+                    Expression.stop(14, 4.2f),
+                    Expression.stop(17, 9.0f)
+                )
+            ),
+            PropertyFactory.lineOpacity(if (isStreetsInit) 0.86f else 0.42f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+        )
+    )
+    style.addLayer(
+        LineLayer("local-roads-core", "local-roads-src").withProperties(
+            PropertyFactory.lineColor(if (darkMode) "#1E293B" else "#FFFFFF"),
+            PropertyFactory.lineWidth(
+                Expression.interpolate(
+                    Expression.linear(),
+                    Expression.zoom(),
+                    Expression.stop(11, 0.5f),
+                    Expression.stop(14, 2.6f),
+                    Expression.stop(17, 6.2f)
+                )
+            ),
+            PropertyFactory.lineOpacity(if (isStreetsInit) 0.96f else 0.62f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+        )
+    )
+
     style.addSource(GeoJsonSource("roads-src", YemenVectorGeoJsonBuilder.buildRoadsGeoJson()))
+    style.addLayer(
+        LineLayer("roads-casing", "roads-src").withProperties(
+            PropertyFactory.lineColor(if (darkMode) "#334155" else "#D4CFC3"),
+            PropertyFactory.lineWidth(
+                Expression.interpolate(
+                    Expression.linear(),
+                    Expression.zoom(),
+                    Expression.stop(10, 2.6f),
+                    Expression.stop(14, 6.2f),
+                    Expression.stop(17, 10.5f)
+                )
+            ),
+            PropertyFactory.lineOpacity(if (isStreetsInit) 0.92f else 0.55f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+        )
+    )
     style.addLayer(
         LineLayer("roads-layer", "roads-src").withProperties(
             PropertyFactory.lineColor(
                 Expression.switchCase(
                     Expression.get("hw"),
-                    Expression.literal("#FBBF24"),
-                    Expression.literal("#E2E8F0")
+                    Expression.literal(if (darkMode) "#475569" else "#FEF3C7"),
+                    Expression.literal(if (darkMode) "#334155" else "#FFFFFF")
                 )
             ),
             PropertyFactory.lineWidth(
                 Expression.interpolate(
                     Expression.linear(),
                     Expression.zoom(),
-                    Expression.stop(10, 1.4f),
-                    Expression.stop(14, 3.2f),
-                    Expression.stop(17, 5.8f)
+                    Expression.stop(10, 1.8f),
+                    Expression.stop(14, 4.4f),
+                    Expression.stop(17, 7.8f)
                 )
             ),
-            PropertyFactory.lineOpacity(0.55f),
+            PropertyFactory.lineOpacity(if (isStreetsInit) 0.98f else 0.80f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
         )
@@ -712,7 +974,18 @@ private fun initAllMapLayers(style: Style, context: android.content.Context, dar
         )
     )
 
-    // 6) المسار النشط + أسهم الاتجاه + نقطة الوجهة
+    // 6) المسارات البديلة + المسار النشط + أسهم الاتجاه + نقطة الوجهة
+    style.addSource(GeoJsonSource("alt-routes-src", emptyFc))
+    style.addLayer(
+        LineLayer("alt-routes-layer", "alt-routes-src").withProperties(
+            PropertyFactory.lineColor("#64748B"),
+            PropertyFactory.lineWidth(6.5f),
+            PropertyFactory.lineOpacity(0.68f),
+            PropertyFactory.lineDasharray(arrayOf(2.0f, 1.5f)),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+        )
+    )
     style.addSource(GeoJsonSource("route-remaining-src", emptyFc))
     style.addLayer(
         LineLayer("route-casing-layer", "route-remaining-src").withProperties(
@@ -875,7 +1148,18 @@ private fun initAllMapLayers(style: Style, context: android.content.Context, dar
             PropertyFactory.iconImage(MapLibreIconAtlas.ICON_DEST_FLAG),
             PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
             PropertyFactory.iconAllowOverlap(true),
-            PropertyFactory.iconSize(1.05f)
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconSize(1.12f)
+        )
+    )
+    style.addLayer(
+        SymbolLayer("waypoints-labels-layer", "waypoints-src").withProperties(
+            PropertyFactory.iconImage(Expression.get("labelImg")),
+            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+            PropertyFactory.iconOffset(arrayOf(0f, -44f)),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconSize(0.92f)
         )
     )
 
@@ -883,8 +1167,19 @@ private fun initAllMapLayers(style: Style, context: android.content.Context, dar
     style.addLayer(
         CircleLayer("user-halo-layer", "user-src").withProperties(
             PropertyFactory.circleColor("#3B82F6"),
-            PropertyFactory.circleRadius(20f),
+            PropertyFactory.circleRadius(24f),
             PropertyFactory.circleOpacity(0.24f),
+            PropertyFactory.circleStrokeColor("#60A5FA"),
+            PropertyFactory.circleStrokeWidth(1.2f),
+            PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP)
+        )
+    )
+    style.addLayer(
+        CircleLayer("user-dot-core-layer", "user-src").withProperties(
+            PropertyFactory.circleColor("#2563EB"),
+            PropertyFactory.circleRadius(8.5f),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleStrokeWidth(2.8f),
             PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP)
         )
     )
@@ -893,7 +1188,7 @@ private fun initAllMapLayers(style: Style, context: android.content.Context, dar
             PropertyFactory.iconImage(MapLibreIconAtlas.ICON_USER_PUCK),
             PropertyFactory.iconAllowOverlap(true),
             PropertyFactory.iconIgnorePlacement(true),
-            PropertyFactory.iconSize(0.95f)
+            PropertyFactory.iconSize(1.0f)
         )
     )
 

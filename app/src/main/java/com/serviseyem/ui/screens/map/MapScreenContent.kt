@@ -134,7 +134,8 @@ fun MapScreenContent(
             longPressDraftPoint != null -> {
                 longPressDraftPoint = null
             }
-            state.selectedEntity != null -> state.resetSelection()
+            state.selectedEntity != null -> state.selectedEntity = null
+            state.selectedSearchPlace != null -> state.selectedSearchPlace = null
             state.currentMapMode == MapMode.AR_VPS -> {
                 state.currentMapMode = MapMode.VELA_3D
             }
@@ -142,6 +143,7 @@ fun MapScreenContent(
                 state.currentMapMode = if (state.tiltAngle > 0f) MapMode.VELA_3D else MapMode.STANDARD_2D
                 state.pendingNavDestination = null
                 state.activeRouteCoords = emptyList()
+                state.alternativeRouteCoords = emptyList()
                 state.activeRouteDestinationName = ""
                 state.activeCorridorPois = emptyList()
                 webViewRef?.post {
@@ -228,6 +230,7 @@ fun MapScreenContent(
     val userAccuracyMeters by viewModel.userAccuracyMeters.collectAsState()
     val lastLocationTimestampMs by viewModel.lastLocationTimestampMs.collectAsState()
     val hasRealLocation = userLatState != 0.0 && !userLatState.isNaN() && userLngState != 0.0 && !userLngState.isNaN()
+    val hasYemenLocation = hasRealLocation && userLatState in 11.5..19.5 && userLngState in 41.5..54.5
     // [نظام خرائط وملاحة عالمي - ملكنا]
     val locationStatus = remember(userLatState, userLngState, userAccuracyMeters, lastLocationTimestampMs) {
         LocationHealth.evaluate(
@@ -242,8 +245,8 @@ fun MapScreenContent(
     val fallbackCityCoords = remember(state.selectedCity) {
         OfflineMapManager.getCityCoordinates(state.selectedCity)
     }
-    val safeUserLat = if (hasRealLocation) userLatState else fallbackCityCoords.latitude
-    val safeUserLng = if (hasRealLocation) userLngState else fallbackCityCoords.longitude
+    val safeUserLat = if (hasYemenLocation) userLatState else fallbackCityCoords.latitude
+    val safeUserLng = if (hasYemenLocation) userLngState else fallbackCityCoords.longitude
 
     LaunchedEffect(pickingDestination) {
         if (pickingDestination) {
@@ -262,6 +265,7 @@ fun MapScreenContent(
 
     fun startDestinationNavigation(destName: String, la: Double, lo: Double) {
         RecentDestinations(context).add(destName, la, lo)
+        state.selectedSearchPlace = null
         state.pendingNavDestination = StreetOrLandmark(
             name = destName,
             type = "وجهة مختارة",
@@ -375,6 +379,11 @@ fun MapScreenContent(
     LaunchedEffect(Unit) { gpsFusionFilter.start() }
     val mapNavigator = remember(context) { com.serviseyem.navigation.RealValhallaNavigator(context) }
     var activeNavMetrics by remember { mutableStateOf<Pair<Double, Int>?>(null) }
+    var routeAlternatives by remember { mutableStateOf<List<com.serviseyem.navigation.RouteAlternative>>(emptyList()) }
+    var selectedAltIndex by remember { mutableIntStateOf(0) }
+    var currentTravelMode by remember { mutableStateOf(com.serviseyem.navigation.TravelMode.CAR) }
+    var routeDestCoords by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var showShareRouteDialog by remember { mutableStateOf(false) }
     var routeCalcJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     LaunchedEffect(offlinePackVersion) {
         mapNavigator.refreshEngine()
@@ -426,7 +435,7 @@ fun MapScreenContent(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = Color(0xFF0B0F19),
+        containerColor = Color(0xFF1E2D3D),
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 Snackbar(
@@ -442,13 +451,14 @@ fun MapScreenContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(com.serviseyem.ui.theme.AppBackground)
+                .background(Color(0xFF1E2D3D))
                 .padding(paddingValues)
         ) {
             val disabledLayers = remember(settingsState.disabledMapLayers) {
                 settingsState.disabledMapLayers.split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()
             }
             val hasBottomOverlay = state.selectedEntity != null ||
+                state.selectedSearchPlace != null ||
                 state.currentMapMode == MapMode.NAVIGATION ||
                 pickingDestination ||
                 longPressDraftPoint != null
@@ -482,7 +492,8 @@ fun MapScreenContent(
                 maxZoom = settingsState.mapMaxZoom.coerceIn(10, 22),
                 showSatMenu = settingsState.showSatMenuOnMap,
                 showMeasureTool = settingsState.showMeasureToolOnMap && ("MEASURE_RULER" !in disabledLayers),
-                hasRealLocation = hasRealLocation,
+                hasRealLocation = true,
+                isLiveGpsLocation = hasYemenLocation,
                 hasBottomOverlay = hasBottomOverlay,
                 themeColors = themeColors
             )
@@ -513,33 +524,59 @@ fun MapScreenContent(
                     searchQuery = state.searchQuery,
                     onSearchQueryChange = { state.searchQuery = it },
                     onResultSelected = { result ->
-                        state.mapEngineController?.flyTo(result.latitude, result.longitude, 17.0)
+                        state.isRadarMode = false
+                        if (state.currentMapMode == MapMode.NAVIGATION || state.currentMapMode == MapMode.AR_VPS) {
+                            state.currentMapMode = if (state.tiltAngle > 0f) MapMode.VELA_3D else MapMode.STANDARD_2D
+                        }
+                        val targetZoom = when (result.type) {
+                            com.serviseyem.utils.CrossFuzzySearchEngine.SearchType.CITY -> 13.8
+                            com.serviseyem.utils.CrossFuzzySearchEngine.SearchType.AREA -> 15.0
+                            else -> 17.0
+                        }
+                        state.mapEngineController?.flyTo(result.latitude, result.longitude, targetZoom)
                         webViewRef?.post {
                             webViewRef?.evaluateJavascript(
-                                "if (window.flyToLocation) { window.flyToLocation(${result.latitude}, ${result.longitude}, 17); }",
+                                "if (window.flyToLocation) { window.flyToLocation(${result.latitude}, ${result.longitude}, ${targetZoom.toInt()}); }",
                                 null
                             )
                         }
                         when (val item = result.originalItem) {
                             is ProviderEntity -> {
+                                state.selectedSearchPlace = null
                                 state.searchQuery = result.title
                                 state.selectedEntity = item
                             }
                             is StoreEntity -> {
+                                state.selectedSearchPlace = null
                                 state.searchQuery = result.title
                                 state.selectedEntity = item
                             }
                             is PropertyEntity -> {
+                                state.selectedSearchPlace = null
                                 state.searchQuery = result.title
                                 state.selectedEntity = item
                             }
-                            is StreetOrLandmark -> {
-                                state.searchQuery = ""
+                            else -> {
+                                val place = (item as? StreetOrLandmark) ?: StreetOrLandmark(
+                                    name = result.title,
+                                    type = when (result.type) {
+                                        com.serviseyem.utils.CrossFuzzySearchEngine.SearchType.CITY -> "مدينة / محافظة"
+                                        com.serviseyem.utils.CrossFuzzySearchEngine.SearchType.AREA -> "منطقة / حي"
+                                        else -> "معلم / موقع"
+                                    },
+                                    city = state.selectedCity,
+                                    area = result.subtitle,
+                                    lat = result.latitude,
+                                    lng = result.longitude
+                                )
+                                state.selectedEntity = null
+                                state.selectedSearchPlace = place
+                                state.searchQuery = result.title
                                 val markerArr = org.json.JSONArray().put(
                                     org.json.JSONObject()
-                                        .put("name", item.name)
-                                        .put("lat", result.latitude)
-                                        .put("lng", result.longitude)
+                                        .put("name", place.name)
+                                        .put("lat", place.lat)
+                                        .put("lng", place.lng)
                                 )
                                 webViewRef?.post {
                                     webViewRef?.evaluateJavascript(
@@ -547,21 +584,6 @@ fun MapScreenContent(
                                         null
                                     )
                                 }
-                                state.pendingNavDestination = item
-                                state.currentMapMode = MapMode.NAVIGATION
-                            }
-                            else -> {
-                                state.searchQuery = ""
-                                val landmark = StreetOrLandmark(
-                                    name = result.title,
-                                    type = result.subtitle,
-                                    city = state.selectedCity,
-                                    area = result.subtitle,
-                                    lat = result.latitude,
-                                    lng = result.longitude
-                                )
-                                state.pendingNavDestination = landmark
-                                state.currentMapMode = MapMode.NAVIGATION
                             }
                         }
                     },
@@ -665,6 +687,58 @@ fun MapScreenContent(
             }
 
             if (state.currentMapMode == MapMode.NAVIGATION && !pickingDestination) {
+                fun applyMapAlternative(
+                    alts: List<com.serviseyem.navigation.RouteAlternative>,
+                    idx: Int,
+                    lat1: Double,
+                    lng1: Double,
+                    lat2: Double,
+                    lng2: Double,
+                    destName: String
+                ) {
+                    val chosen = alts.getOrNull(idx) ?: return
+                    val routeRes = chosen.result
+                    activeNavMetrics = (routeRes.totalDistanceMeters / 1000.0) to routeRes.estimatedDurationSeconds
+                    val coordsPair = routeRes.points.map { it.lat to it.lon }
+                    state.activeRouteCoords = coordsPair
+                    state.alternativeRouteCoords = alts.mapIndexedNotNull { i, a ->
+                        if (i == idx) null else a.result.points.map { it.lat to it.lon }
+                    }
+                    state.activeRouteDestinationName = destName
+                    state.mapEngineController?.fitBounds(coordsPair, 110)
+
+                    val quotedName = org.json.JSONObject.quote(destName)
+                    val coordsJson = org.json.JSONArray().apply {
+                        routeRes.points.forEach { pt ->
+                            put(org.json.JSONArray().put(pt.lat).put(pt.lon))
+                        }
+                    }.toString()
+                    val isDashed = routeRes.points.size <= 2
+                    val drawScript = "if (window.renderRouteCoords) { window.renderRouteCoords($coordsJson, $lat2, $lng2, '#00E5FF', $quotedName, $isDashed); } else if (window.drawRoute) { window.drawRoute($lat1, $lng1, $lat2, $lng2, '#00E5FF', $quotedName); }"
+                    webViewRef?.post { webViewRef?.evaluateJavascript(drawScript, null) }
+
+                    routeCalcJob = coroutineScope.launch {
+                        val pois = com.serviseyem.navigation.RouteCorridorPoiFinder.findCorridorPois(
+                            context = context,
+                            routePoints = routeRes.points,
+                            instructions = routeRes.instructions,
+                            providers = providers,
+                            stores = stores,
+                            properties = properties,
+                            savedAddresses = savedAddresses,
+                            includeOnlineOverpass = false
+                        )
+                        state.activeCorridorPois = pois
+                        val poisJson = com.serviseyem.navigation.RouteCorridorPoiFinder.toJsonArray(pois)
+                        webViewRef?.post {
+                            webViewRef?.evaluateJavascript(
+                                "if (window.setRouteCorridorPois) { window.setRouteCorridorPois($poisJson); }",
+                                null
+                            )
+                        }
+                    }
+                }
+
                 SmartNavigationPanel(
                     userLat = safeUserLat,
                     userLng = safeUserLng,
@@ -672,61 +746,33 @@ fun MapScreenContent(
                     initialDestination = state.pendingNavDestination,
                     onDrawRouteOnMap = { lat1, lng1, lat2, lng2, destName ->
                         routeCalcJob?.cancel()
+                        routeDestCoords = lat2 to lng2
                         routeCalcJob = coroutineScope.launch {
-                            val quotedName = org.json.JSONObject.quote(destName)
-                            val routeRes = mapNavigator.calculateRoute(lat1, lng1, lat2, lng2, destName)
-                            val points = if (routeRes is com.serviseyem.navigation.NavigationRouteResult.Success) {
-                                activeNavMetrics = (routeRes.totalDistanceMeters / 1000.0) to routeRes.estimatedDurationSeconds
-                                routeRes.points
-                            } else {
-                                activeNavMetrics = null
-                                listOf(
-                                    com.serviseyem.navigation.RoutePoint(lat1, lng1),
-                                    com.serviseyem.navigation.RoutePoint(lat2, lng2)
-                                )
-                            }
-                            val instructions = if (routeRes is com.serviseyem.navigation.NavigationRouteResult.Success) {
-                                routeRes.instructions
-                            } else emptyList()
-
-                            val coordsPair = points.map { it.lat to it.lon }
-                            state.activeRouteCoords = coordsPair
-                            state.activeRouteDestinationName = destName
-                            state.mapEngineController?.fitBounds(coordsPair, 110)
-
-                            val coordsJson = org.json.JSONArray().apply {
-                                points.forEach { pt ->
-                                    put(org.json.JSONArray().put(pt.lat).put(pt.lon))
+                            when (val outcome = mapNavigator.calculateAlternativeRoutes(lat1, lng1, lat2, lng2, destName, currentTravelMode)) {
+                                is com.serviseyem.navigation.AlternativeRoutesOutcome.Success -> {
+                                    routeAlternatives = outcome.alternatives
+                                    val clamped = selectedAltIndex.coerceIn(0, outcome.alternatives.lastIndex)
+                                    selectedAltIndex = clamped
+                                    applyMapAlternative(outcome.alternatives, clamped, lat1, lng1, lat2, lng2, destName)
                                 }
-                            }.toString()
-                            val isDashed = points.size <= 2
-                            val drawScript = "if (window.renderRouteCoords) { window.renderRouteCoords($coordsJson, $lat2, $lng2, '#00E5FF', $quotedName, $isDashed); } else if (window.drawRoute) { window.drawRoute($lat1, $lng1, $lat2, $lng2, '#00E5FF', $quotedName); }"
-                            webViewRef?.post { webViewRef?.evaluateJavascript(drawScript, null) }
-
-                            val pois = com.serviseyem.navigation.RouteCorridorPoiFinder.findCorridorPois(
-                                context = context,
-                                routePoints = points,
-                                instructions = instructions,
-                                providers = providers,
-                                stores = stores,
-                                properties = properties,
-                                savedAddresses = savedAddresses,
-                                includeOnlineOverpass = false
-                            )
-                            state.activeCorridorPois = pois
-                            val poisJson = com.serviseyem.navigation.RouteCorridorPoiFinder.toJsonArray(pois)
-                            webViewRef?.post {
-                                webViewRef?.evaluateJavascript(
-                                    "if (window.setRouteCorridorPois) { window.setRouteCorridorPois($poisJson); }",
-                                    null
-                                )
+                                is com.serviseyem.navigation.AlternativeRoutesOutcome.Error -> {
+                                    routeAlternatives = emptyList()
+                                    activeNavMetrics = null
+                                    val coordsPair = listOf(lat1 to lng1, lat2 to lng2)
+                                    state.activeRouteCoords = coordsPair
+                                    state.alternativeRouteCoords = emptyList()
+                                    state.activeRouteDestinationName = destName
+                                    state.mapEngineController?.fitBounds(coordsPair, 110)
+                                }
                             }
                         }
                     },
                     onClearRoute = {
                         routeCalcJob?.cancel()
                         activeNavMetrics = null
+                        routeAlternatives = emptyList()
                         state.activeRouteCoords = emptyList()
+                        state.alternativeRouteCoords = emptyList()
                         state.activeRouteDestinationName = ""
                         state.activeCorridorPois = emptyList()
                         webViewRef?.post { webViewRef?.evaluateJavascript("if (window.clearRoute) { window.clearRoute(); }", null) }
@@ -734,9 +780,11 @@ fun MapScreenContent(
                     onCloseNavigation = {
                         routeCalcJob?.cancel()
                         activeNavMetrics = null
+                        routeAlternatives = emptyList()
                         state.currentMapMode = if (state.tiltAngle > 0f) MapMode.VELA_3D else MapMode.STANDARD_2D
                         state.pendingNavDestination = null
                         state.activeRouteCoords = emptyList()
+                        state.alternativeRouteCoords = emptyList()
                         state.activeRouteDestinationName = ""
                         state.activeCorridorPois = emptyList()
                         webViewRef?.post {
@@ -750,9 +798,79 @@ fun MapScreenContent(
                     offlineStateKey = offlinePackVersion,
                     computedDistanceKm = activeNavMetrics?.first,
                     computedDurationSeconds = activeNavMetrics?.second,
+                    travelMode = currentTravelMode,
+                    onSelectTravelMode = { newMode ->
+                        currentTravelMode = newMode
+                    },
+                    alternatives = routeAlternatives,
+                    selectedAltIndex = selectedAltIndex,
+                    onSelectAlternative = { idx ->
+                        val destPt = routeDestCoords ?: state.activeRouteCoords.lastOrNull()
+                        if (destPt != null && idx in routeAlternatives.indices) {
+                            selectedAltIndex = idx
+                            applyMapAlternative(
+                                routeAlternatives,
+                                idx,
+                                safeUserLat,
+                                safeUserLng,
+                                destPt.first,
+                                destPt.second,
+                                state.activeRouteDestinationName.ifBlank { "الوجهة" }
+                            )
+                        }
+                    },
+                    corridorPois = state.activeCorridorPois,
+                    onSaveRouteOffline = {
+                        val chosen = routeAlternatives.getOrNull(selectedAltIndex)
+                        val destPt = routeDestCoords ?: state.activeRouteCoords.lastOrNull()
+                        if (chosen != null && destPt != null) {
+                            com.serviseyem.navigation.SavedRoutesManager.saveRoute(
+                                context = context,
+                                title = state.activeRouteDestinationName.ifBlank { "مسار محفوظ" },
+                                startLat = safeUserLat,
+                                startLng = safeUserLng,
+                                targetLat = destPt.first,
+                                targetLng = destPt.second,
+                                travelMode = currentTravelMode,
+                                preference = chosen.preference,
+                                route = chosen.result
+                            )
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar("💾 تم حفظ خط السير للعمل بدون إنترنت")
+                            }
+                        }
+                    },
+                    onShareRoute = {
+                        if (routeAlternatives.isNotEmpty() || state.activeRouteCoords.size >= 2) {
+                            showShareRouteDialog = true
+                        }
+                    },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
+                )
+            }
+
+            if (showShareRouteDialog) {
+                val chosen = routeAlternatives.getOrNull(selectedAltIndex)
+                val destPt = routeDestCoords ?: state.activeRouteCoords.lastOrNull() ?: (safeUserLat to safeUserLng)
+                val shareBody = com.serviseyem.navigation.SavedRoutesManager.buildShareText(
+                    destinationTitle = state.activeRouteDestinationName.ifBlank { "الوجهة" },
+                    startLat = safeUserLat,
+                    startLng = safeUserLng,
+                    targetLat = destPt.first,
+                    targetLng = destPt.second,
+                    distanceMeters = chosen?.result?.totalDistanceMeters ?: ((activeNavMetrics?.first ?: 1.0) * 1000.0),
+                    durationSeconds = chosen?.result?.estimatedDurationSeconds ?: (activeNavMetrics?.second ?: 600),
+                    travelMode = currentTravelMode,
+                    preference = chosen?.preference ?: com.serviseyem.navigation.RoutePreference.EASIEST,
+                    prominentLandmarks = state.activeCorridorPois.take(5).map { it.name }
+                )
+                com.serviseyem.navigation.RouteShareChooserDialog(
+                    context = context,
+                    shareText = shareBody,
+                    destinationTitle = state.activeRouteDestinationName.ifBlank { "الوجهة" },
+                    onDismiss = { showShareRouteDialog = false }
                 )
             }
 
@@ -772,6 +890,42 @@ fun MapScreenContent(
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
                         .imePadding()
+                )
+            } ?: state.selectedSearchPlace?.takeIf {
+                !pickingDestination && longPressDraftPoint == null && state.currentMapMode != MapMode.NAVIGATION
+            }?.let { place ->
+                SelectedSearchPlaceCard(
+                    place = place,
+                    userLat = safeUserLat,
+                    userLng = safeUserLng,
+                    hasYemenLocation = hasYemenLocation,
+                    onStartTurnByTurn = {
+                        state.selectedSearchPlace = null
+                        viewModel.openNavigation(place.lat, place.lng, place.name)
+                    },
+                    onShowRoutePreview = {
+                        startDestinationNavigation(place.name, place.lat, place.lng)
+                    },
+                    onFocusPlace = {
+                        state.mapEngineController?.flyTo(place.lat, place.lng, 17.0)
+                        webViewRef?.post {
+                            webViewRef?.evaluateJavascript(
+                                "if (window.flyToLocation) { window.flyToLocation(${place.lat}, ${place.lng}, 17); }",
+                                null
+                            )
+                        }
+                    },
+                    onDismiss = {
+                        state.selectedSearchPlace = null
+                        webViewRef?.post {
+                            webViewRef?.evaluateJavascript("if (window.setWaypointMarkers) { window.setWaypointMarkers([]); }", null)
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(16.dp)
+                        .fillMaxWidth()
                 )
             }
         }

@@ -48,6 +48,10 @@ class NavigationVoice(private val context: Context) : UtteranceProgressListener(
     private var lastAnnouncedKey = ""
     private var lastAnnouncedDistanceBucket = -1
 
+    @Volatile
+    private var lastSpokenAtMs = 0L
+    private val minTurnAnnounceIntervalMs = 4_000L
+
     init {
         initTts()
     }
@@ -157,9 +161,12 @@ class NavigationVoice(private val context: Context) : UtteranceProgressListener(
 
         if (bucket == 0) return
         if (instructionKey == lastAnnouncedKey && bucket == lastAnnouncedDistanceBucket) return
+        val now = System.currentTimeMillis()
+        if (now - lastSpokenAtMs < minTurnAnnounceIntervalMs) return
 
         lastAnnouncedKey = instructionKey
         lastAnnouncedDistanceBucket = bucket
+        lastSpokenAtMs = now
 
         val speechText = when (bucket) {
             3 -> "الحين، ${toYemeniDialect(instructionText)}"

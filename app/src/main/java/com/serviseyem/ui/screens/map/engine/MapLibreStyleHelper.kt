@@ -94,34 +94,51 @@ object MapLibreStyleHelper {
         textColorHex: String = "#0F172A",
         haloColorHex: String = "#FFFFFF",
         fontSizeSp: Float = 11f,
-        maxBadges: Int = 110
+        maxBadges: Int = 110,
+        pillStyle: Boolean = false,
+        pillBorderHex: String = "#38BDF8"
     ): Pair<FeatureCollection, Map<String, Bitmap>> {
         val features = fc.features().orEmpty()
         val bitmaps = LinkedHashMap<String, Bitmap>(features.size.coerceAtMost(maxBadges))
         val out = ArrayList<Feature>(features.size)
-        val suffix = if (haloColorHex.equals("#FFFFFF", ignoreCase = true)) "L" else "D"
+        val suffix = when {
+            pillStyle -> "P"
+            haloColorHex.equals("#FFFFFF", ignoreCase = true) -> "L"
+            else -> "D"
+        }
 
         features.forEachIndexed { idx, feat ->
             val name = feat.getStringProperty("name")?.trim().orEmpty()
             if (name.isNotBlank() && bitmaps.size < maxBadges) {
                 val badgeId = "lbl_${suffix}_${name.hashCode() and 0x7FFFFFFF}"
                 if (!bitmaps.containsKey(badgeId)) {
-                    val itemColor = when {
-                        suffix == "D" -> "#F8FAFC"
-                        feat.getStringProperty("icon") == MapLibreIconAtlas.ICON_MEDICAL -> "#B91C1C"
-                        feat.getStringProperty("icon") == MapLibreIconAtlas.ICON_MOSQUE -> "#047857"
-                        feat.getStringProperty("icon") == MapLibreIconAtlas.ICON_STORE -> "#0369A1"
-                        feat.getStringProperty("icon") == MapLibreIconAtlas.ICON_PROVIDER -> "#1D4ED8"
-                        feat.getStringProperty("icon") == MapLibreIconAtlas.ICON_ROUNDABOUT -> "#B45309"
-                        else -> textColorHex
+                    if (pillStyle) {
+                        bitmaps[badgeId] = MapLibreIconAtlas.drawPillBadge(
+                            context = context,
+                            label = name,
+                            bgColorHex = "#0F172A",
+                            textColorHex = "#F8FAFC",
+                            borderColorHex = pillBorderHex,
+                            fontSizeSp = fontSizeSp
+                        )
+                    } else {
+                        val itemColor = when {
+                            suffix == "D" -> "#F8FAFC"
+                            feat.getStringProperty("icon") == MapLibreIconAtlas.ICON_MEDICAL -> "#B91C1C"
+                            feat.getStringProperty("icon") == MapLibreIconAtlas.ICON_MOSQUE -> "#047857"
+                            feat.getStringProperty("icon") == MapLibreIconAtlas.ICON_STORE -> "#0369A1"
+                            feat.getStringProperty("icon") == MapLibreIconAtlas.ICON_PROVIDER -> "#1D4ED8"
+                            feat.getStringProperty("icon") == MapLibreIconAtlas.ICON_ROUNDABOUT -> "#B45309"
+                            else -> textColorHex
+                        }
+                        bitmaps[badgeId] = MapLibreIconAtlas.drawLabelBadge(
+                            context = context,
+                            label = name,
+                            textColorHex = itemColor,
+                            haloColorHex = haloColorHex,
+                            fontSizeSp = fontSizeSp
+                        )
                     }
-                    bitmaps[badgeId] = MapLibreIconAtlas.drawLabelBadge(
-                        context = context,
-                        label = name,
-                        textColorHex = itemColor,
-                        haloColorHex = haloColorHex,
-                        fontSizeSp = fontSizeSp
-                    )
                 }
                 feat.addStringProperty("labelImg", badgeId)
             }

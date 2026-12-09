@@ -12,17 +12,25 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.serviseyem.ui.MainViewModel
 import com.serviseyem.ui.screens.map.components.OfflineInteractiveMap
+import com.serviseyem.ui.screens.map.engine.YemenVectorGeoJsonBuilder
 import com.serviseyem.utils.LandmarkAddressStore
 import com.serviseyem.utils.LocationHealth
 import com.serviseyem.utils.LocationStatus
@@ -146,6 +154,29 @@ fun NavigationScreen(
         lat != 0.0 && lng != 0.0 && !lat.isNaN() && !lng.isNaN() && lat in -90.0..90.0 && lng in -180.0..180.0
 
     val hasValidStartGps = isValidGps(locationFix.latitude, locationFix.longitude)
+    var useSimulatedYemenOrigin by remember { mutableStateOf(false) }
+    var userOverrodeOutOfRegionGps by remember { mutableStateOf(false) }
+    LaunchedEffect(
+        hasValidStartGps,
+        locationFix.latitude,
+        locationFix.longitude,
+        targetLat,
+        targetLng,
+        userOverrodeOutOfRegionGps
+    ) {
+        if (hasValidStartGps &&
+            !userOverrodeOutOfRegionGps &&
+            !YemenVectorGeoJsonBuilder.isInYemen(locationFix.latitude, locationFix.longitude) &&
+            YemenVectorGeoJsonBuilder.isInYemen(targetLat, targetLng)
+        ) {
+            useSimulatedYemenOrigin = true
+        }
+    }
+    val simStartLat = (targetLat - 0.014).coerceIn(11.6, 19.4)
+    val simStartLng = (targetLng - 0.011).coerceIn(41.6, 54.4)
+    val effectiveStartLat = if (useSimulatedYemenOrigin) simStartLat else locationFix.latitude
+    val effectiveStartLng = if (useSimulatedYemenOrigin) simStartLng else locationFix.longitude
+    val hasEffectiveStart = useSimulatedYemenOrigin || hasValidStartGps
     val vmLat by (viewModel?.userLatitude?.collectAsState() ?: remember { mutableDoubleStateOf(0.0) })
     val vmLng by (viewModel?.userLongitude?.collectAsState() ?: remember { mutableDoubleStateOf(0.0) })
     val vmAcc by (viewModel?.userAccuracyMeters?.collectAsState() ?: remember { mutableFloatStateOf(30f) })
@@ -186,8 +217,28 @@ fun NavigationScreen(
         }
     }
 
+    // Multi-route, travel modes, preview tracker & share states
+    var travelMode by remember { mutableStateOf(TravelMode.CAR) }
+    var routeAlternatives by remember { mutableStateOf<List<RouteAlternative>>(emptyList()) }
+    var selectedAltIndex by remember { mutableIntStateOf(0) }
+    val alternativeRouteCoords = remember(routeAlternatives, selectedAltIndex) {
+        routeAlternatives.mapIndexedNotNull { idx, alt ->
+            if (idx == selectedAltIndex) null else alt.result.points.map { it.lat to it.lon }
+        }
+    }
+    var isPreviewTracking by remember { mutableStateOf(false) }
+    var previewFraction by remember { mutableFloatStateOf(0f) }
+    var isPreviewPlaying by remember { mutableStateOf(false) }
+    var previewSpeed by remember { mutableIntStateOf(1) }
+    var showShareDialog by remember { mutableStateOf(false) }
+
     BackHandler(enabled = true) {
         when {
+            showShareDialog -> showShareDialog = false
+            isPreviewTracking -> {
+                isPreviewPlaying = false
+                isPreviewTracking = false
+            }
             showReportHazardDialog -> showReportHazardDialog = false
             showDestChooser -> showDestChooser = false
             showValhallaDialog -> showValhallaDialog = false
@@ -255,9 +306,123 @@ fun NavigationScreen(
         }
     }
 
+    fun applySelectedRoute(
+        result: NavigationRouteResult.Success,
+        originLat: Double,
+        originLng: Double,
+        announce: Boolean
+    ) {
+        routeResult = result
+        totalTripDistanceMeters = result.totalDistanceMeters.coerceAtLeast(1.0)
+        tripProgressFraction = 0.02f
+        activeRouteCoords = result.points.map { it.lat to it.lon }
+        activeRouteProgressIdx = 0
+        remainingDistanceText = HaversinePrecisionNavigator.formatDistanceArabic(result.totalDistanceMeters)
+        estimatedTimeText = HaversinePrecisionNavigator.formatDurationArabic(result.estimatedDurationSeconds)
+
+        val arrivalTimeMillis = System.currentTimeMillis() + (result.estimatedDurationSeconds * 1000L)
+        val sdf = java.text.SimpleDateFormat("hh:mm a", Locale("ar"))
+        estimatedArrivalClock = sdf.format(java.util.Date(arrivalTimeMillis))
+
+        if (result.instructions.isNotEmpty()) {
+            activeInstructionIndex = 0
+            val first = result.instructions.first()
+            currentInstruction = first.text
+            nextTurnManeuver = first.maneuverType
+            distanceToNextTurnMeters = first.segmentDistance
+
+            if (announce) {
+                navigationVoice.speak(
+                    "بدء الملاحة إلى $targetName. ${first.text}",
+                    queueMode = android.speech.tts.TextToSpeech.QUEUE_FLUSH
+                )
+            }
+        } else {
+            distanceToNextTurnMeters = 0.0
+        }
+
+        NavigationForegroundService.updateNotification(
+            context,
+            currentInstruction,
+            remainingDistanceText,
+            estimatedArrivalClock
+        )
+
+        val coordsJson = JSONArray().apply {
+            result.points.forEach { pt ->
+                put(JSONArray().apply {
+                    put(pt.lat)
+                    put(pt.lon)
+                })
+            }
+        }.toString()
+
+        val maneuversJson = JSONArray().apply {
+            result.instructions
+                .asSequence()
+                .mapNotNull { step ->
+                    val pt = when {
+                        isValidGps(step.maneuverLat, step.maneuverLon) ->
+                            RoutePoint(step.maneuverLat, step.maneuverLon)
+                        step.shapeIndex in result.points.indices ->
+                            result.points[step.shapeIndex]
+                        else -> null
+                    } ?: return@mapNotNull null
+                    if (step.maneuverType == ManeuverType.START && step.streetName.isBlank()) {
+                        return@mapNotNull null
+                    }
+                    Triple(step, pt.lat, pt.lon)
+                }
+                .take(24)
+                .forEach { (step, la, lo) ->
+                    put(org.json.JSONObject().apply {
+                        put("lat", la)
+                        put("lng", lo)
+                        put("type", step.maneuverType.name)
+                        put("street", step.streetName)
+                        put("text", step.text)
+                    })
+                }
+        }.toString()
+
+        val argsObj = org.json.JSONObject().apply {
+            put("sLat", originLat)
+            put("sLng", originLng)
+            put("eLat", targetLat)
+            put("eLng", targetLng)
+            put("coords", JSONArray(coordsJson))
+            put("title", targetName)
+        }.toString()
+        val script = "if (window.renderNavigationRouteSafe) { window.renderNavigationRouteSafe($argsObj); } else if (window.renderNavigationRoute) { window.renderNavigationRoute($originLat, $originLng, $targetLat, $targetLng, $coordsJson, ${org.json.JSONObject.quote(targetName)}); } if (window.renderNavigationManeuvers) { window.renderNavigationManeuvers($maneuversJson); }"
+        webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+
+        userAlongMeters = 0.0
+        selectedCorridorPoiId = null
+        corridorLookupJob?.cancel()
+        corridorLookupJob = coroutineScope.launch {
+            val found = RouteCorridorPoiFinder.findCorridorPois(
+                context = context,
+                routePoints = result.points,
+                instructions = result.instructions,
+                providers = providersList,
+                stores = storesList,
+                properties = propertiesList,
+                savedAddresses = savedAddresses
+            )
+            corridorPois = found
+            val poisJson = RouteCorridorPoiFinder.toJsonArray(found)
+            webViewRef?.post {
+                webViewRef?.evaluateJavascript(
+                    "if (window.renderCorridorPois) { window.renderCorridorPois($poisJson); }",
+                    null
+                )
+            }
+        }
+    }
+
     fun recalculateRoute(announce: Boolean = false) {
         hasAnnouncedArrival = false
-        if (!isValidGps(locationFix.latitude, locationFix.longitude)) {
+        if (!hasEffectiveStart || !isValidGps(effectiveStartLat, effectiveStartLng)) {
             remainingDistanceText = "في انتظار GPS"
             estimatedTimeText = "--"
             currentInstruction = "جاري تحديد موقعك عبر GPS للانطلاق نحو $targetName"
@@ -271,142 +436,89 @@ fun NavigationScreen(
             isRerouting = false
             return
         }
+        val originLat = effectiveStartLat
+        val originLng = effectiveStartLng
         coroutineScope.launch {
-            val result = realNavigator.calculateRoute(
-                locationFix.latitude,
-                locationFix.longitude,
+            when (val outcome = realNavigator.calculateAlternativeRoutes(
+                originLat,
+                originLng,
                 targetLat,
                 targetLng,
-                targetName
-            )
-
-            routeResult = result
-
-            if (result is NavigationRouteResult.Success) {
-                totalTripDistanceMeters = result.totalDistanceMeters.coerceAtLeast(1.0)
-                tripProgressFraction = 0.02f
-                activeRouteCoords = result.points.map { it.lat to it.lon }
-                activeRouteProgressIdx = 0
-                remainingDistanceText = HaversinePrecisionNavigator.formatDistanceArabic(result.totalDistanceMeters)
-                estimatedTimeText = HaversinePrecisionNavigator.formatDurationArabic(result.estimatedDurationSeconds)
-
-                val arrivalTimeMillis = System.currentTimeMillis() + (result.estimatedDurationSeconds * 1000L)
-                val sdf = java.text.SimpleDateFormat("hh:mm a", Locale("ar"))
-                estimatedArrivalClock = sdf.format(java.util.Date(arrivalTimeMillis))
-
-                if (result.instructions.isNotEmpty()) {
-                    activeInstructionIndex = 0
-                    val first = result.instructions.first()
-                    currentInstruction = first.text
-                    nextTurnManeuver = first.maneuverType
-                    distanceToNextTurnMeters = first.segmentDistance
-
-                    if (announce) {
-                        navigationVoice.speak("بدء الملاحة إلى $targetName. ${first.text}", queueMode = android.speech.tts.TextToSpeech.QUEUE_FLUSH)
-                    }
-                } else {
-                    distanceToNextTurnMeters = 0.0
+                targetName,
+                travelMode
+            )) {
+                is AlternativeRoutesOutcome.Success -> {
+                    val alts = outcome.alternatives
+                    routeAlternatives = alts
+                    val clampedIdx = selectedAltIndex.coerceIn(0, alts.lastIndex)
+                    selectedAltIndex = clampedIdx
+                    applySelectedRoute(alts[clampedIdx].result, originLat, originLng, announce)
                 }
-
-                NavigationForegroundService.updateNotification(
-                    context,
-                    currentInstruction,
-                    remainingDistanceText,
-                    estimatedArrivalClock
-                )
-
-                val coordsJson = JSONArray().apply {
-                    result.points.forEach { pt ->
-                        put(JSONArray().apply {
-                            put(pt.lat)
-                            put(pt.lon)
-                        })
-                    }
-                }.toString()
-
-                val maneuversJson = JSONArray().apply {
-                    result.instructions
-                        .asSequence()
-                        .mapNotNull { step ->
-                            val pt = when {
-                                isValidGps(step.maneuverLat, step.maneuverLon) ->
-                                    RoutePoint(step.maneuverLat, step.maneuverLon)
-                                step.shapeIndex in result.points.indices ->
-                                    result.points[step.shapeIndex]
-                                else -> null
-                            } ?: return@mapNotNull null
-                            if (step.maneuverType == ManeuverType.START && step.streetName.isBlank()) {
-                                return@mapNotNull null
-                            }
-                            Triple(step, pt.lat, pt.lon)
-                        }
-                        .take(24)
-                        .forEach { (step, la, lo) ->
-                            put(org.json.JSONObject().apply {
-                                put("lat", la)
-                                put("lng", lo)
-                                put("type", step.maneuverType.name)
-                                put("street", step.streetName)
-                                put("text", step.text)
-                            })
-                        }
-                }.toString()
-
-                val argsObj = org.json.JSONObject().apply {
-                    put("sLat", locationFix.latitude)
-                    put("sLng", locationFix.longitude)
-                    put("eLat", targetLat)
-                    put("eLng", targetLng)
-                    put("coords", JSONArray(coordsJson))
-                    put("title", targetName)
-                }.toString()
-                val script = "if (window.renderNavigationRouteSafe) { window.renderNavigationRouteSafe($argsObj); } else if (window.renderNavigationRoute) { window.renderNavigationRoute(${locationFix.latitude}, ${locationFix.longitude}, $targetLat, $targetLng, $coordsJson, ${org.json.JSONObject.quote(targetName)}); } if (window.renderNavigationManeuvers) { window.renderNavigationManeuvers($maneuversJson); }"
-                webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
-
-                userAlongMeters = 0.0
-                selectedCorridorPoiId = null
-                corridorLookupJob?.cancel()
-                corridorLookupJob = coroutineScope.launch {
-                    val found = RouteCorridorPoiFinder.findCorridorPois(
-                        context = context,
-                        routePoints = result.points,
-                        instructions = result.instructions,
-                        providers = providersList,
-                        stores = storesList,
-                        properties = propertiesList,
-                        savedAddresses = savedAddresses
+                is AlternativeRoutesOutcome.Error -> {
+                    routeAlternatives = emptyList()
+                    routeResult = NavigationRouteResult.Error(
+                        message = outcome.message,
+                        isOutOfRegion = outcome.isOutOfRegion,
+                        directDistanceMeters = outcome.directDistanceMeters
                     )
-                    corridorPois = found
-                    val poisJson = RouteCorridorPoiFinder.toJsonArray(found)
-                    webViewRef?.post {
-                        webViewRef?.evaluateJavascript(
-                            "if (window.renderCorridorPois) { window.renderCorridorPois($poisJson); }",
-                            null
-                        )
-                    }
+                    activeRouteCoords = emptyList()
+                    activeRouteProgressIdx = 0
+                    tripProgressFraction = 0.0f
+                    remainingDistanceText = if (outcome.isOutOfRegion) "خارج النطاق" else "تعذر الحساب"
+                    estimatedTimeText = "--"
+                    estimatedArrivalClock = "--:--"
+                    currentInstruction = outcome.message
+                    nextTurnManeuver = ManeuverType.START
+                    distanceToNextTurnMeters = 0.0
                 }
             }
             isRerouting = false
         }
     }
 
-    LaunchedEffect(targetLat, targetLng, hasValhallaFiles, hasValidStartGps) {
-        recalculateRoute(announce = hasValidStartGps)
+    LaunchedEffect(targetLat, targetLng, travelMode, hasValhallaFiles, hasEffectiveStart, useSimulatedYemenOrigin) {
+        previewFraction = 0f
+        isPreviewPlaying = false
+        recalculateRoute(announce = hasEffectiveStart && !isPreviewTracking)
     }
 
-    LaunchedEffect(locationFix.latitude, locationFix.longitude) {
-        if (!isValidGps(locationFix.latitude, locationFix.longitude)) return@LaunchedEffect
+    LaunchedEffect(isPreviewTracking, isPreviewPlaying, previewSpeed, activeRouteCoords) {
+        if (!isPreviewTracking || !isPreviewPlaying || activeRouteCoords.size < 2) return@LaunchedEffect
+        val stepFraction = 0.0032f * previewSpeed.coerceIn(1, 2)
+        while (isPreviewPlaying && isPreviewTracking) {
+            delay(65L)
+            val next = (previewFraction + stepFraction).coerceAtMost(1f)
+            previewFraction = next
+            val sample = samplePointAlongRoute(activeRouteCoords, next)
+            navEngineController?.recenter(
+                lat = sample.lat,
+                lng = sample.lng,
+                zoom = 16.5,
+                bearing = sample.bearingDeg.toDouble(),
+                tilt = if (is3DModeActive) 45.0 else 0.0
+            )
+            if (next >= 1f) {
+                isPreviewPlaying = false
+                break
+            }
+        }
+    }
+
+    LaunchedEffect(locationFix.latitude, locationFix.longitude, useSimulatedYemenOrigin) {
+        val trackLat = if (useSimulatedYemenOrigin) simStartLat else locationFix.latitude
+        val trackLng = if (useSimulatedYemenOrigin) simStartLng else locationFix.longitude
+        if (!isValidGps(trackLat, trackLng)) return@LaunchedEffect
         val res = routeResult
         var distToNextTurn = 999.0
-        if (res is NavigationRouteResult.Success) {
+        if (res is NavigationRouteResult.Success && YemenVectorGeoJsonBuilder.isInYemen(trackLat, trackLng)) {
             // 1) تحديث المسافة المتبقية والتقدم والوقت المتوقع للوصول لحظياً عبر الإسقاط الهندسي على المسار
             val directRemaining = HaversinePrecisionNavigator.distanceMeters(
-                locationFix.latitude, locationFix.longitude,
+                trackLat, trackLng,
                 targetLat, targetLng
             )
             val projection = if (res.points.size >= 2) {
                 HaversinePrecisionNavigator.projectOntoRoute(
-                    locationFix.latitude, locationFix.longitude,
+                    trackLat, trackLng,
                     res.points
                 )
             } else null
@@ -439,8 +551,8 @@ fun NavigationScreen(
             // 2) اكتشاف الانحراف وإعادة التوجيه إذا كان المسار شارعياً (أكثر من نقطتين)
             if (res.points.size > 2) {
                 val offRoute = realNavigator.isOffRoute(
-                    locationFix.latitude,
-                    locationFix.longitude,
+                    trackLat,
+                    trackLng,
                     locationFix.accuracyMeters,
                     res.points
                 )
@@ -466,7 +578,7 @@ fun NavigationScreen(
                     val step = res.instructions[idx]
                     if (step.maneuverLat != 0.0 && step.maneuverLon != 0.0) {
                         val d = HaversinePrecisionNavigator.distanceMeters(
-                            locationFix.latitude, locationFix.longitude,
+                            trackLat, trackLng,
                             step.maneuverLat, step.maneuverLon
                         )
                         if (d < 22.0) {
@@ -486,7 +598,7 @@ fun NavigationScreen(
 
                 distToNextTurn = if (currentStep.maneuverLat != 0.0 && currentStep.maneuverLon != 0.0) {
                     HaversinePrecisionNavigator.distanceMeters(
-                        locationFix.latitude, locationFix.longitude,
+                        trackLat, trackLng,
                         currentStep.maneuverLat, currentStep.maneuverLon
                     )
                 } else {
@@ -494,12 +606,14 @@ fun NavigationScreen(
                 }
                 distanceToNextTurnMeters = distToNextTurn
 
-                navigationVoice.processTurnAnnouncement(
-                    instructionKey = "${activeInstructionIndex}_${currentStep.maneuverType}",
-                    instructionText = currentStep.text,
-                    distanceToTurnMeters = distToNextTurn,
-                    currentSpeedKmh = locationFix.speedKmh
-                )
+                if (!res.isApproximate && res.points.size > 2) {
+                    navigationVoice.processTurnAnnouncement(
+                        instructionKey = "${activeInstructionIndex}_${currentStep.maneuverType}",
+                        instructionText = currentStep.text,
+                        distanceToTurnMeters = distToNextTurn,
+                        currentSpeedKmh = locationFix.speedKmh
+                    )
+                }
             }
 
             NavigationForegroundService.updateNotification(
@@ -525,13 +639,13 @@ fun NavigationScreen(
         } else {
             compassHeading
         }
-        val script = "if (window.updateUserPosition) { window.updateUserPosition(${locationFix.latitude}, ${locationFix.longitude}, $effectiveHeading); } if (window.applySmartZoom) { window.applySmartZoom($smartZoom); }"
+        val script = "if (window.updateUserPosition) { window.updateUserPosition($trackLat, $trackLng, $effectiveHeading); } if (window.applySmartZoom) { window.applySmartZoom($smartZoom); }"
         webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
     }
 
     LaunchedEffect(compassHeading) {
-        if (isValidGps(locationFix.latitude, locationFix.longitude) && locationFix.speedKmh <= 4f) {
-            val script = "if (window.updateUserPosition) { window.updateUserPosition(${locationFix.latitude}, ${locationFix.longitude}, $compassHeading); }"
+        if (hasEffectiveStart && isValidGps(effectiveStartLat, effectiveStartLng) && locationFix.speedKmh <= 4f) {
+            val script = "if (window.updateUserPosition) { window.updateUserPosition($effectiveStartLat, $effectiveStartLng, $compassHeading); }"
             webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
         }
     }
@@ -594,8 +708,8 @@ fun NavigationScreen(
         if (hasWebError) {
             OfflineInteractiveMap(
                 userCoords = Pair(
-                    if (hasValidStartGps) locationFix.latitude else targetLat,
-                    if (hasValidStartGps) locationFix.longitude else targetLng
+                    if (hasEffectiveStart) effectiveStartLat else targetLat,
+                    if (hasEffectiveStart) effectiveStartLng else targetLng
                 ),
                 nearbyProviders = providersList,
                 nearbyStores = storesList,
@@ -623,24 +737,29 @@ fun NavigationScreen(
             } else {
                 compassHeading
             }
+            val previewSample = if (isPreviewTracking && activeRouteCoords.size >= 2) {
+                samplePointAlongRoute(activeRouteCoords, previewFraction)
+            } else null
             MapLibreNavigationView(
-                userLat = locationFix.latitude,
-                userLng = locationFix.longitude,
-                hasValidUserGps = hasValidStartGps,
-                headingDeg = effectiveHeading,
+                userLat = previewSample?.lat ?: effectiveStartLat,
+                userLng = previewSample?.lng ?: effectiveStartLng,
+                hasValidUserGps = (previewSample != null) || hasEffectiveStart,
+                headingDeg = previewSample?.bearingDeg ?: effectiveHeading,
                 speedKmh = locationFix.speedKmh,
                 targetLat = targetLat,
                 targetLng = targetLng,
                 targetName = targetName,
                 routeCoords = activeRouteCoords,
-                routeProgressIndex = activeRouteProgressIdx,
+                alternativeRouteCoords = alternativeRouteCoords,
+                routeProgressIndex = previewSample?.pointIndex ?: activeRouteProgressIdx,
                 distanceToNextTurnMeters = distanceToNextTurnMeters,
                 corridorPois = corridorPois,
                 hazards = activeHazards,
                 navMapStyle = navMapStyle,
                 is3DMode = is3DModeActive,
-                isFollowingUser = isFollowingUser,
+                isFollowingUser = if (isPreviewTracking) false else isFollowingUser,
                 pickMode = pickingOnNavMap,
+                isHudCompact = isHudCompact,
                 onFollowingChanged = { following -> isFollowingUser = following },
                 onMapPicked = { la, lo ->
                     if (pickingOnNavMap) pickedNavPoint = la to lo
@@ -648,12 +767,35 @@ fun NavigationScreen(
                 onRoadTapped = { la, lo ->
                     tappedRoadPoint = la to lo
                 },
+                onAlternativeRouteTapped = { tappedAltIdx ->
+                    val origIndices = routeAlternatives.indices.filter { it != selectedAltIndex }
+                    val pickedOrigIdx = origIndices.getOrNull(tappedAltIdx)
+                    if (pickedOrigIdx != null && pickedOrigIdx in routeAlternatives.indices) {
+                        selectedAltIndex = pickedOrigIdx
+                        applySelectedRoute(
+                            routeAlternatives[pickedOrigIdx].result,
+                            effectiveStartLat,
+                            effectiveStartLng,
+                            announce = false
+                        )
+                        android.widget.Toast.makeText(
+                            context,
+                            "تم التبديل إلى: ${routeAlternatives[pickedOrigIdx].labelAr}",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                },
                 onCorridorPoiTapped = { poi ->
                     selectedCorridorPoiId = poi.id
                     isFollowingUser = false
                     navEngineController?.flyTo(poi.lat, poi.lng, 17.5)
                 },
-                onTilesReady = { hasTilesLoaded = true },
+                onTilesReady = {
+                    hasTilesLoaded = true
+                    if (statusBannerText?.startsWith("تحميل البلاطات بطيء") == true) {
+                        statusBannerText = null
+                    }
+                },
                 onControllerReady = { navEngineController = it },
                 onFatal = { _ ->
                     navEngineController = null
@@ -771,8 +913,8 @@ fun NavigationScreen(
                             }
                         }
                         val htmlContent = buildNavigationLeafletHtml(
-                            locationFix.latitude,
-                            locationFix.longitude,
+                            effectiveStartLat,
+                            effectiveStartLng,
                             targetLat,
                             targetLng,
                             targetName,
@@ -784,6 +926,24 @@ fun NavigationScreen(
                 update = { view -> webViewRef = view }
             )
         }
+
+        if (is3DModeActive && navMapStyle == "osm_streets") {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(110.dp)
+                    .align(Alignment.TopCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0x66CFE2F3), Color.Transparent)
+                        )
+                    )
+            )
+        }
+
+        val nextStepObj = (routeResult as? NavigationRouteResult.Success)
+            ?.instructions
+            ?.getOrNull(activeInstructionIndex + 1)
 
         NavigationTopHudColumn(
             hasValhallaFiles = hasValhallaFiles,
@@ -844,12 +1004,24 @@ fun NavigationScreen(
                 val script = "if (window.focusCorridorPoi) { window.focusCorridorPoi(${poi.lat}, ${poi.lng}, $quotedId); }"
                 webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
             },
+            onFocusDestination = {
+                isFollowingUser = false
+                navEngineController?.flyTo(targetLat, targetLng, 16.5, if (is3DModeActive) 52.0 else 0.0)
+                webViewRef?.post {
+                    webViewRef?.evaluateJavascript(
+                        "if (window.centerOnDestination) { window.centerOnDestination($targetLat, $targetLng); }",
+                        null
+                    )
+                }
+            },
             isHudCompact = isHudCompact,
-            onToggleHudCompact = { isHudCompact = !isHudCompact }
+            onToggleHudCompact = { isHudCompact = !isHudCompact },
+            nextStepInstruction = nextStepObj?.text,
+            nextStepDistanceMeters = nextStepObj?.segmentDistance ?: 0.0,
+            navMapStyle = navMapStyle
         )
 
         NavigationFloatingWidgets(
-            speedKmh = locationFix.speedKmh.toInt(),
             is3DMode = is3DModeActive,
             navMapStyle = navMapStyle,
             isFollowingUser = isFollowingUser,
@@ -882,24 +1054,20 @@ fun NavigationScreen(
                 if (ctrl != null) ctrl.zoomOut()
                 else webViewRef?.post { webViewRef?.evaluateJavascript("if (window.zoomOut) { window.zoomOut(); }", null) }
             },
-            onReportHazardClick = {
-                com.serviseyem.utils.HapticFeedbackHelper.click(context)
-                showReportHazardDialog = true
-            },
             onRecenterClick = {
                 com.serviseyem.utils.HapticFeedbackHelper.click(context)
                 isFollowingUser = true
                 tappedRoadPoint = null
-                if (hasValidStartGps) {
+                if (hasEffectiveStart && isValidGps(effectiveStartLat, effectiveStartLng)) {
                     val hdg = if (locationFix.speedKmh > 4f && locationFix.bearingDegrees > 0f) locationFix.bearingDegrees else compassHeading
                     navEngineController?.recenter(
-                        lat = locationFix.latitude,
-                        lng = locationFix.longitude,
-                        zoom = 17.2,
+                        lat = effectiveStartLat,
+                        lng = effectiveStartLng,
+                        zoom = 17.0,
                         bearing = if (is3DModeActive) hdg.toDouble() else 0.0,
                         tilt = if (is3DModeActive) 58.0 else 0.0
                     )
-                    val script = "if (window.centerOnUser) { window.centerOnUser(${locationFix.latitude}, ${locationFix.longitude}); }"
+                    val script = "if (window.centerOnUser) { window.centerOnUser($effectiveStartLat, $effectiveStartLng); }"
                     webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
                 } else {
                     locationEngine.startNavigationTracking()
@@ -909,7 +1077,29 @@ fun NavigationScreen(
             },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 16.dp)
+                .padding(end = 12.dp, top = 76.dp, bottom = 92.dp)
+        )
+
+        NavigationSideTelemetryWidgets(
+            speedKmh = locationFix.speedKmh.toInt(),
+            onReportHazardClick = {
+                com.serviseyem.utils.HapticFeedbackHelper.click(context)
+                showReportHazardDialog = true
+            },
+            onFocusDestinationClick = {
+                com.serviseyem.utils.HapticFeedbackHelper.click(context)
+                isFollowingUser = false
+                navEngineController?.flyTo(targetLat, targetLng, 16.5, if (is3DModeActive) 52.0 else 0.0)
+                webViewRef?.post {
+                    webViewRef?.evaluateJavascript(
+                        "if (window.centerOnDestination) { window.centerOnDestination($targetLat, $targetLng); }",
+                        null
+                    )
+                }
+            },
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 12.dp, top = 76.dp, bottom = 92.dp)
         )
 
         if (pickingOnNavMap) {
@@ -937,14 +1127,16 @@ fun NavigationScreen(
             )
         } else if (tappedRoadPoint != null) {
             tappedRoadPoint?.let { (rLat, rLng) ->
-                val userBaseLat = if (hasValidStartGps) locationFix.latitude else targetLat
-                val userBaseLng = if (hasValidStartGps) locationFix.longitude else targetLng
+                val userBaseLat = if (hasEffectiveStart) effectiveStartLat else targetLat
+                val userBaseLng = if (hasEffectiveStart) effectiveStartLng else targetLng
                 NavigationRoadTapCard(
                     context = context,
                     lat = rLat,
                     lng = rLng,
                     fromUserMeters = HaversinePrecisionNavigator.distanceMeters(userBaseLat, userBaseLng, rLat, rLng),
                     toDestMeters = HaversinePrecisionNavigator.distanceMeters(rLat, rLng, targetLat, targetLng),
+                    routeCoords = activeRouteCoords,
+                    corridorPois = corridorPois,
                     onSetDestination = { label, la, lo ->
                         tappedRoadPoint = null
                         RecentDestinations(context).add(label, la, lo)
@@ -970,6 +1162,177 @@ fun NavigationScreen(
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val errorResult = routeResult as? NavigationRouteResult.Error
+                if (errorResult != null) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF0F172A).copy(alpha = 0.96f),
+                        border = BorderStroke(1.2.dp, Color(0xFFF59E0B).copy(alpha = 0.85f)),
+                        shadowElevation = 12.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("navigation_out_of_region_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = errorResult.message,
+                                color = Color.White,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        userOverrodeOutOfRegionGps = false
+                                        useSimulatedYemenOrigin = true
+                                        isFollowingUser = true
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF)),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("nav_simulate_yemen_origin_btn")
+                                ) {
+                                    Text(
+                                        text = "محاكاة الانطلاق من صنعاء",
+                                        color = Color(0xFF0F172A),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        userOverrodeOutOfRegionGps = true
+                                        useSimulatedYemenOrigin = false
+                                        locationEngine.startNavigationTracking()
+                                        recalculateRoute(announce = false)
+                                    },
+                                    border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("nav_retry_route_btn")
+                                ) {
+                                    Text("إعادة المحاولة", color = Color.White, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!isHudCompact) {
+                    NavigationRouteModesBar(
+                        travelMode = travelMode,
+                        alternatives = routeAlternatives,
+                        selectedAltIndex = selectedAltIndex,
+                        isPreviewTracking = isPreviewTracking,
+                        onSelectTravelMode = { newMode ->
+                            travelMode = newMode
+                            com.serviseyem.utils.HapticFeedbackHelper.tick(context)
+                        },
+                        onSelectAlternative = { idx ->
+                            if (idx in routeAlternatives.indices) {
+                                selectedAltIndex = idx
+                                previewFraction = 0f
+                                isPreviewPlaying = false
+                                applySelectedRoute(
+                                    routeAlternatives[idx].result,
+                                    effectiveStartLat,
+                                    effectiveStartLng,
+                                    announce = false
+                                )
+                            }
+                        },
+                        onTogglePreviewTracking = {
+                            if (activeRouteCoords.size < 2) {
+                                android.widget.Toast.makeText(context, "انتظر حساب المسار أولاً", android.widget.Toast.LENGTH_SHORT).show()
+                            } else {
+                                isPreviewTracking = !isPreviewTracking
+                                if (isPreviewTracking) {
+                                    isPreviewPlaying = true
+                                    isFollowingUser = false
+                                } else {
+                                    isPreviewPlaying = false
+                                    isFollowingUser = true
+                                }
+                            }
+                        },
+                        onSaveRouteOffline = {
+                            val okRoute = routeResult as? NavigationRouteResult.Success
+                            if (okRoute != null) {
+                                val pref = routeAlternatives.getOrNull(selectedAltIndex)?.preference ?: RoutePreference.EASIEST
+                                SavedRoutesManager.saveRoute(
+                                    context = context,
+                                    title = targetName,
+                                    startLat = effectiveStartLat,
+                                    startLng = effectiveStartLng,
+                                    targetLat = targetLat,
+                                    targetLng = targetLng,
+                                    travelMode = travelMode,
+                                    preference = pref,
+                                    route = okRoute
+                                )
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "💾 تم حفظ خط السير إلى «$targetName» للعمل بدون إنترنت",
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                            } else {
+                                android.widget.Toast.makeText(context, "لا يوجد مسار جاهز للحفظ بعد", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onShareRoute = {
+                            if (routeResult is NavigationRouteResult.Success) {
+                                showShareDialog = true
+                            } else {
+                                android.widget.Toast.makeText(context, "انتظر اكتمال حساب المسار للمشاركة", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
+                }
+
+                if (isPreviewTracking && activeRouteCoords.size >= 2) {
+                    val sample = samplePointAlongRoute(activeRouteCoords, previewFraction)
+                    PreDepartureRouteTrackerBar(
+                        fraction = previewFraction,
+                        isPlaying = isPreviewPlaying,
+                        speedMultiplier = previewSpeed,
+                        sample = sample,
+                        corridorPois = corridorPois,
+                        onFractionChange = { newF ->
+                            isPreviewPlaying = false
+                            previewFraction = newF.coerceIn(0f, 1f)
+                            val s = samplePointAlongRoute(activeRouteCoords, previewFraction)
+                            navEngineController?.recenter(
+                                lat = s.lat,
+                                lng = s.lng,
+                                zoom = 16.5,
+                                bearing = s.bearingDeg.toDouble(),
+                                tilt = if (is3DModeActive) 45.0 else 0.0
+                            )
+                        },
+                        onTogglePlay = {
+                            if (previewFraction >= 0.99f) previewFraction = 0f
+                            isPreviewPlaying = !isPreviewPlaying
+                        },
+                        onToggleSpeed = {
+                            previewSpeed = if (previewSpeed == 1) 2 else 1
+                        },
+                        onClose = {
+                            isPreviewPlaying = false
+                            isPreviewTracking = false
+                            isFollowingUser = true
+                        }
+                    )
+                }
+
                 if (!isHudCompact) {
                     NavigationCorridorPoiStrip(
                         corridorPois = corridorPois,
@@ -1009,16 +1372,16 @@ fun NavigationScreen(
                     onToggleVoice = { navigationVoice.toggleMute() },
                     onRecenterClick = {
                         isFollowingUser = true
-                        if (hasValidStartGps) {
+                        if (hasEffectiveStart && isValidGps(effectiveStartLat, effectiveStartLng)) {
                             val hdg = if (locationFix.speedKmh > 4f && locationFix.bearingDegrees > 0f) locationFix.bearingDegrees else compassHeading
                             navEngineController?.recenter(
-                                lat = locationFix.latitude,
-                                lng = locationFix.longitude,
+                                lat = effectiveStartLat,
+                                lng = effectiveStartLng,
                                 zoom = 17.2,
                                 bearing = if (is3DModeActive) hdg.toDouble() else 0.0,
                                 tilt = if (is3DModeActive) 58.0 else 0.0
                             )
-                            val script = "if (window.centerOnUser) { window.centerOnUser(${locationFix.latitude}, ${locationFix.longitude}); }"
+                            val script = "if (window.centerOnUser) { window.centerOnUser($effectiveStartLat, $effectiveStartLng); }"
                             webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
                         } else {
                             locationEngine.startNavigationTracking()
@@ -1035,10 +1398,33 @@ fun NavigationScreen(
         }
     }
 
+    if (showShareDialog) {
+        val okRoute = routeResult as? NavigationRouteResult.Success
+        val pref = routeAlternatives.getOrNull(selectedAltIndex)?.preference ?: RoutePreference.EASIEST
+        val shareBody = SavedRoutesManager.buildShareText(
+            destinationTitle = targetName,
+            startLat = effectiveStartLat,
+            startLng = effectiveStartLng,
+            targetLat = targetLat,
+            targetLng = targetLng,
+            distanceMeters = okRoute?.totalDistanceMeters ?: totalTripDistanceMeters,
+            durationSeconds = okRoute?.estimatedDurationSeconds ?: 600,
+            travelMode = travelMode,
+            preference = pref,
+            prominentLandmarks = corridorPois.take(5).map { it.name }
+        )
+        RouteShareChooserDialog(
+            context = context,
+            shareText = shareBody,
+            destinationTitle = targetName,
+            onDismiss = { showShareDialog = false }
+        )
+    }
+
     if (showReportHazardDialog) {
         com.serviseyem.ui.dialogs.ReportHazardDialog(
-            latitude = if (hasValidStartGps) locationFix.latitude else targetLat,
-            longitude = if (hasValidStartGps) locationFix.longitude else targetLng,
+            latitude = if (hasEffectiveStart) effectiveStartLat else targetLat,
+            longitude = if (hasEffectiveStart) effectiveStartLng else targetLng,
             onDismiss = { showReportHazardDialog = false },
             onHazardReported = {
                 coroutineScope.launch {
@@ -1075,8 +1461,8 @@ fun NavigationScreen(
         showDestChooser = showDestChooser,
         showValhallaDialog = showValhallaDialog,
         showPlacesDownload = showPlacesDownload,
-        userLat = if (hasValidStartGps) locationFix.latitude else targetLat,
-        userLng = if (hasValidStartGps) locationFix.longitude else targetLng,
+        userLat = if (hasEffectiveStart) effectiveStartLat else targetLat,
+        userLng = if (hasEffectiveStart) effectiveStartLng else targetLng,
         providersList = providersList,
         storesList = storesList,
         savedAddresses = savedAddresses,

@@ -26,6 +26,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serviseyem.VoiceManager
+import com.serviseyem.navigation.CorridorPoi
+import com.serviseyem.navigation.HaversinePrecisionNavigator
+import com.serviseyem.navigation.RouteAlternative
+import com.serviseyem.navigation.TravelMode
 import com.serviseyem.ui.screens.map.utils.MapDistanceCalculator
 import com.serviseyem.ui.screens.map.utils.StreetOrLandmark
 import com.serviseyem.ui.screens.map.utils.YemeniNavigationHub
@@ -52,6 +56,14 @@ fun SmartNavigationPanel(
     offlineStateKey: Int = 0,
     computedDistanceKm: Double? = null,
     computedDurationSeconds: Int? = null,
+    travelMode: TravelMode = TravelMode.CAR,
+    onSelectTravelMode: ((TravelMode) -> Unit)? = null,
+    alternatives: List<RouteAlternative> = emptyList(),
+    selectedAltIndex: Int = 0,
+    onSelectAlternative: ((Int) -> Unit)? = null,
+    corridorPois: List<CorridorPoi> = emptyList(),
+    onSaveRouteOffline: (() -> Unit)? = null,
+    onShareRoute: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -94,8 +106,8 @@ fun SmartNavigationPanel(
         }
     }
 
-    // Auto-draw route whenever destination changes
-    LaunchedEffect(activeRoute) {
+    // Auto-draw route whenever destination or travel mode changes
+    LaunchedEffect(activeRoute, travelMode) {
         onDrawRouteOnMap(
             activeRoute.originCoords.first,
             activeRoute.originCoords.second,
@@ -203,6 +215,26 @@ fun SmartNavigationPanel(
                             )
                         }
                     }
+                    if (onSaveRouteOffline != null) {
+                        IconButton(
+                            onClick = onSaveRouteOffline,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(Color(0xFF064E3B).copy(alpha = 0.7f), CircleShape)
+                        ) {
+                            Icon(Icons.Default.BookmarkAdd, contentDescription = "حفظ المسار", tint = Color(0xFF34D399), modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    if (onShareRoute != null) {
+                        IconButton(
+                            onClick = onShareRoute,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(Color(0xFF0E455B).copy(alpha = 0.8f), CircleShape)
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = "مشاركة المسار", tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
+                        }
+                    }
                     IconButton(
                         onClick = {
                             onClearRoute()
@@ -214,6 +246,80 @@ fun SmartNavigationPanel(
                             .background(Color(0xFF7F1D1D).copy(alpha = 0.65f), CircleShape)
                     ) {
                         Icon(Icons.Default.Close, contentDescription = "إغلاق الملاحة", tint = Color(0xFFFCA5A5), modifier = Modifier.size(18.dp))
+                    }
+                }
+
+                // Travel Mode & Multi-Route Alternative selector pills
+                if (onSelectTravelMode != null) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(TravelMode.entries) { mode ->
+                            val selected = travelMode == mode
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onSelectTravelMode(mode) },
+                                label = { Text("${mode.emoji} ${mode.labelAr}", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = Color(0xFF0EA5E9),
+                                    selectedLabelColor = Color.Black,
+                                    containerColor = Color(0xFF162032),
+                                    labelColor = Color.White
+                                )
+                            )
+                        }
+                    }
+                }
+
+                if (alternatives.isNotEmpty() && onSelectAlternative != null) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(alternatives.indices.toList()) { idx ->
+                            val alt = alternatives[idx]
+                            val active = idx == selectedAltIndex
+                            val dStr = HaversinePrecisionNavigator.formatDistanceArabic(alt.result.totalDistanceMeters)
+                            val tStr = HaversinePrecisionNavigator.formatDurationArabic(alt.result.estimatedDurationSeconds)
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (active) Color(0xFF0E455B) else Color(0xFF162032),
+                                border = BorderStroke(1.dp, if (active) Color(0xFF00E5FF) else Color(0xFF334155)),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 40.dp)
+                                    .clickable { onSelectAlternative(idx) }
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)) {
+                                    Text(
+                                        text = "${alt.preference.emoji} ${alt.labelAr}",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (active) Color(0xFF00E5FF) else Color.White
+                                    )
+                                    Text(
+                                        text = "$dStr • $tStr",
+                                        fontSize = 9.5.sp,
+                                        color = Color(0xFFCBD5E1)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (corridorPois.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(corridorPois.take(8)) { poi ->
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xFF162032),
+                                border = BorderStroke(1.dp, Color(0xFF1E3A5F))
+                            ) {
+                                Text(
+                                    text = "${poi.emoji} ${poi.name}",
+                                    color = Color(0xFFA7F3D0),
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -240,7 +346,7 @@ fun SmartNavigationPanel(
                         ) {
                             Icon(Icons.Default.Navigation, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("ابدأ الملاحة", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
+                            Text("تتبع وابدأ الملاحة", color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
                         }
                     }
 
@@ -251,7 +357,7 @@ fun SmartNavigationPanel(
                         shape = RoundedCornerShape(14.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         modifier = Modifier
-                            .weight(0.95f)
+                            .weight(0.85f)
                             .defaultMinSize(minHeight = 48.dp)
                     ) {
                         Icon(Icons.Default.ExpandLess, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(16.dp))
@@ -266,7 +372,7 @@ fun SmartNavigationPanel(
                             shape = RoundedCornerShape(14.dp),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             modifier = Modifier
-                                .weight(0.9f)
+                                .weight(0.85f)
                                 .defaultMinSize(minHeight = 48.dp)
                         ) {
                             Text("الوجهة", color = Color(0xFF93C5FD), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
@@ -639,68 +745,68 @@ fun SmartNavigationPanel(
                     }
                 }
 
-                // Route Profile Selector (الأسرع ⚡، الأقصر 📏، الأسهل/مستوي 🛣️)
-                var selectedRouteProfile by remember { mutableStateOf("FASTEST") }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf(
-                        Triple("FASTEST", "الأسرع ⚡", "أفضل وقت وسرعة"),
-                        Triple("SHORTEST", "الأقصر 📏", "أقصر مسافة بالكيلومتر"),
-                        Triple("EASIEST", "الأسهل 🛣️", "طريق مستوي وخالي من المنحدرات")
-                    ).forEach { (key, label, _) ->
-                        val isSelected = selectedRouteProfile == key
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) Color(0xFF10B981) else Color(0xFF1E293B),
-                            border = BorderStroke(1.dp, if (isSelected) Color(0xFF10B981) else Color(0xFF334155)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 48.dp)
-                                .clickable {
-                                    selectedRouteProfile = key
-                                    if (isVoiceEnabled) {
-                                        VoiceManager.speak(context, "تم اختيار مسار: $label")
+                // Multi-route Selector (الأسهل 🛣️، الأقصر 📏، الأبسط ⚡)
+                if (alternatives.isNotEmpty() && onSelectAlternative != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        alternatives.forEachIndexed { idx, alt ->
+                            val isSelected = selectedAltIndex == idx
+                            val dStr = HaversinePrecisionNavigator.formatDistanceArabic(alt.result.totalDistanceMeters)
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isSelected) Color(0xFF10B981) else Color(0xFF1E293B),
+                                border = BorderStroke(1.dp, if (isSelected) Color(0xFF10B981) else Color(0xFF334155)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clickable {
+                                        onSelectAlternative(idx)
+                                        if (isVoiceEnabled) {
+                                            VoiceManager.speak(context, "تم اختيار ${alt.labelAr}")
+                                        }
                                     }
-                                }
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
                             ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) Color.Black else Color.White
-                                )
+                                Column(
+                                    modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        text = "${alt.preference.emoji} ${alt.labelAr}",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSelected) Color.Black else Color.White
+                                    )
+                                    Text(
+                                        text = dStr,
+                                        fontSize = 9.sp,
+                                        color = if (isSelected) Color.Black.copy(alpha = 0.8f) else Color(0xFF94A3B8)
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                // Route Metrics Summary (Distance & Duration scaled accurately to profile)
-                val distanceMultiplier = when (selectedRouteProfile) {
-                    "SHORTEST" -> 0.92
-                    "EASIEST" -> 1.08
-                    else -> 1.0
-                }
-                val durationMultiplier = when (selectedRouteProfile) {
-                    "FASTEST" -> 0.90
-                    "EASIEST" -> 1.08
-                    else -> 1.0
-                }
-                val baseDistKm = computedDistanceKm ?: activeRoute.distanceKm
-                val scaledDistanceKm = baseDistKm * distanceMultiplier
-                val displayDistance = String.format(Locale.US, "%.1f", scaledDistanceKm)
-                val baseSpeedKmH = if (selectedNavTab == 0) 68.0 else if (selectedNavTab == 2) 4.2 else 32.0
-                val scaledMinutes = if (computedDurationSeconds != null && selectedNavTab != 2) {
-                    max(1, ((computedDurationSeconds / 60.0) * durationMultiplier).roundToInt())
-                } else {
-                    max(1, ((scaledDistanceKm / baseSpeedKmH) * 60.0 * durationMultiplier).roundToInt())
-                }
+                // Route Metrics Summary (Distance & Duration scaled cleanly)
+                val selectedAlt = alternatives.getOrNull(selectedAltIndex)
+                val baseDistKm = selectedAlt?.let { it.result.totalDistanceMeters / 1000.0 }
+                    ?: computedDistanceKm
+                    ?: activeRoute.distanceKm
+                val displayDistance = String.format(Locale.US, "%.1f", baseDistKm)
+                val scaledMinutes = selectedAlt?.let { max(1, (it.result.estimatedDurationSeconds / 60.0).roundToInt()) }
+                    ?: if (computedDurationSeconds != null) {
+                        max(1, (computedDurationSeconds / 60.0).roundToInt())
+                    } else {
+                        val speed = when (travelMode) {
+                            TravelMode.WALK -> 4.5
+                            TravelMode.MOTORCYCLE -> 34.0
+                            TravelMode.CAR -> if (selectedNavTab == 0) 68.0 else 36.0
+                        }
+                        max(1, ((baseDistKm / speed) * 60.0).roundToInt())
+                    }
                 val displayDurationText = if (scaledMinutes >= 60) {
                     "${scaledMinutes / 60} ساعة و ${scaledMinutes % 60} دقيقة"
                 } else {
@@ -731,7 +837,7 @@ fun SmartNavigationPanel(
                             }
                         }
                         Text(
-                            text = "🛣️ ${activeRoute.highwayOrStreetName} • ${if (selectedRouteProfile == "EASIEST") "مسار ممهد وتدريج أقل" else "مسار رئيسي نشط"}",
+                            text = "🛣️ ${activeRoute.highwayOrStreetName} • ${travelMode.emoji} ${travelMode.labelAr}",
                             fontSize = 11.sp,
                             color = Color(0xFFCBD5E1),
                             maxLines = 1,

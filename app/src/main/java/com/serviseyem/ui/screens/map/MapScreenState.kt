@@ -77,12 +77,14 @@ class MapScreenState(
     var isContextualSuggestionVisible by mutableStateOf(true)
 
     var selectedEntity by mutableStateOf<Any?>(null)
+    var selectedSearchPlace by mutableStateOf<com.serviseyem.ui.screens.map.utils.StreetOrLandmark?>(null)
     var bookingProviderTarget by mutableStateOf<ProviderEntity?>(null)
     var pendingNavDestination by mutableStateOf<com.serviseyem.ui.screens.map.utils.StreetOrLandmark?>(null)
     var isAlephDialogOpen by mutableStateOf(false)
     var alephSelectedEntity by mutableStateOf<Any?>(null)
 
     var activeRouteCoords by mutableStateOf<List<Pair<Double, Double>>>(emptyList())
+    var alternativeRouteCoords by mutableStateOf<List<List<Pair<Double, Double>>>>(emptyList())
     var activeRouteDestinationName by mutableStateOf("")
     var activeCorridorPois by mutableStateOf<List<com.serviseyem.navigation.CorridorPoi>>(emptyList())
     var mapEngineController by mutableStateOf<com.serviseyem.ui.screens.map.engine.MapEngineController?>(null)
@@ -92,6 +94,7 @@ class MapScreenState(
 
     fun resetSelection() {
         selectedEntity = null
+        selectedSearchPlace = null
         bookingProviderTarget = null
     }
 

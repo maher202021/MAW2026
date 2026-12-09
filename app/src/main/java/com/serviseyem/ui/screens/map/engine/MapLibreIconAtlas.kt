@@ -34,6 +34,7 @@ object MapLibreIconAtlas {
     const val ICON_ROUTE_CHEVRON = "route-chevron"
     const val ICON_HAZARD = "hazard-warn"
     const val ICON_USER_PUCK = "user-puck"
+    const val ICON_USER_PUCK_GREEN = "user-puck-green"
 
     fun registerAll(context: Context, style: Style) {
         val density = context.resources.displayMetrics.density.coerceIn(1.5f, 3.5f)
@@ -63,7 +64,9 @@ object MapLibreIconAtlas {
         add(ICON_DEST_FLAG, drawDestFlag((38f * density).toInt().coerceIn(68, 140)))
         add(ICON_ROUTE_CHEVRON, drawChevron((20f * density).toInt().coerceIn(32, 64)))
         add(ICON_HAZARD, drawHazardTriangle((30f * density).toInt().coerceIn(54, 112)))
-        add(ICON_USER_PUCK, drawUserPuck((32f * density).toInt().coerceIn(58, 120)))
+        val puckPx = (34f * density).toInt().coerceIn(62, 128)
+        add(ICON_USER_PUCK, drawUserPuck(puckPx, "#2563EB", Color.argb(72, 37, 99, 235)))
+        add(ICON_USER_PUCK_GREEN, drawUserPuck(puckPx, "#10B981", Color.argb(72, 16, 185, 129)))
     }
 
     private fun drawPinBadge(size: Int, bgColor: Int, fgColor: Int, glyph: String): Bitmap {
@@ -284,13 +287,13 @@ object MapLibreIconAtlas {
         return bmp
     }
 
-    private fun drawUserPuck(size: Int): Bitmap {
+    private fun drawUserPuck(size: Int, dotHex: String = "#2563EB", haloColor: Int = Color.argb(72, 37, 99, 235)): Bitmap {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val cx = size / 2f
-        c.drawCircle(cx, cx, size * 0.45f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(65, 37, 99, 235) })
-        c.drawCircle(cx, cx, size * 0.29f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        c.drawCircle(cx, cx, size * 0.22f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#2563EB") })
+        c.drawCircle(cx, cx, size * 0.46f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = haloColor })
+        c.drawCircle(cx, cx, size * 0.30f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        c.drawCircle(cx, cx, size * 0.23f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(dotHex) })
         return bmp
     }
 
@@ -328,6 +331,52 @@ object MapLibreIconAtlas {
         val c = Canvas(bmp)
         val baseline = (h / 2f) - ((fm.ascent + fm.descent) / 2f)
         c.drawText(clean, w / 2f, baseline, haloPaint)
+        c.drawText(clean, w / 2f, baseline, textPaint)
+        return bmp
+    }
+
+    /**
+     * يرسم شارة داكنة أنيقة (كبسولة) بنص أبيض حاد للمواقع المحددة في البحث أو معالم الملاحة ثلاثية الأبعاد.
+     */
+    fun drawPillBadge(
+        context: Context,
+        label: String,
+        bgColorHex: String = "#0F172A",
+        textColorHex: String = "#F8FAFC",
+        borderColorHex: String = "#38BDF8",
+        fontSizeSp: Float = 11.5f
+    ): Bitmap {
+        val density = context.resources.displayMetrics.density.coerceIn(1.5f, 3.5f)
+        val clean = label.trim().take(28)
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = runCatching { Color.parseColor(textColorHex) }.getOrDefault(Color.WHITE)
+            textSize = fontSizeSp * density
+            isFakeBoldText = true
+            textAlign = Paint.Align.CENTER
+        }
+        val textW = textPaint.measureText(clean).coerceAtLeast(28f * density)
+        val fm = textPaint.fontMetrics
+        val textH = (fm.descent - fm.ascent).coerceAtLeast(16f * density)
+        val padH = (11f * density).toInt()
+        val padV = (5f * density).toInt()
+        val w = (textW + padH * 2).toInt().coerceIn(48, 680)
+        val h = (textH + padV * 2).toInt().coerceIn(28, 140)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val rect = RectF(1.5f * density, 1.5f * density, w - 1.5f * density, h - 1.5f * density)
+        val radius = h / 2f
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = runCatching { Color.parseColor(bgColorHex) }.getOrDefault(Color.parseColor("#0F172A"))
+            style = Paint.Style.FILL
+        }
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = runCatching { Color.parseColor(borderColorHex) }.getOrDefault(Color.parseColor("#38BDF8"))
+            style = Paint.Style.STROKE
+            strokeWidth = 1.4f * density
+        }
+        c.drawRoundRect(rect, radius, radius, bgPaint)
+        c.drawRoundRect(rect, radius, radius, borderPaint)
+        val baseline = (h / 2f) - ((fm.ascent + fm.descent) / 2f)
         c.drawText(clean, w / 2f, baseline, textPaint)
         return bmp
     }
