@@ -14,8 +14,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * خادم بلاطات محلي سريع على 127.0.0.1 لمحرك MapLibre Native:
- * يخدم البلاطات من حزم MBTiles المحلية + xy_cache + Over-zoom + مصادر CDNs غير المحجوبة في اليمن
- * (Esri World Imagery / Esri World Street / EOX / NASA GIBS / OpenTopoMap / EUMETSAT).
+ * يخدم البلاطات من حزم MBTiles المحلية + xy_cache + Over-zoom + مصادر CDNs مجانية ومرخصة وغير محجوبة
+ * (OpenStreetMap / Esri World Street & Clarity Imagery / OpenTopoMap / NASA GIBS).
  */
 object LocalTileServer {
     private val running = AtomicBoolean(false)
@@ -94,7 +94,7 @@ object LocalTileServer {
 
     private fun handleClient(client: Socket) {
         try {
-            client.soTimeout = 7_500
+            client.soTimeout = 8_000
             val reader = BufferedReader(InputStreamReader(client.getInputStream()))
             val requestLine = reader.readLine() ?: return
             while (true) {
@@ -156,7 +156,7 @@ object LocalTileServer {
             val gibsProduct = queryMap["gibs"] ?: "viirs_noaa20"
             val eumetLayer = queryMap["eumet"] ?: ""
 
-            val result = OfflineTileInterceptor.serveTileForLocalServer(
+            val result = OfflineTileInterceptor.serveTileForLocalServerWithMeta(
                 context = ctx,
                 bucket = bucket,
                 z = z,
@@ -175,8 +175,7 @@ object LocalTileServer {
                 }
                 return
             }
-            val (mime, bytes) = result
-            writeBytes(client, mime, bytes)
+            writeBytes(client, result.mime, result.bytes, cacheable = !result.isFallback)
         } catch (_: Throwable) {
         } finally {
             runCatching { client.close() }
@@ -243,12 +242,13 @@ object LocalTileServer {
         out.flush()
     }
 
-    private fun writeBytes(client: Socket, mime: String, bytes: ByteArray) {
+    private fun writeBytes(client: Socket, mime: String, bytes: ByteArray, cacheable: Boolean = true) {
         val out = client.getOutputStream()
+        val cacheHeader = if (cacheable) "public, max-age=604800" else "no-store, max-age=0"
         val header = "HTTP/1.1 200 OK\r\n" +
             "Content-Type: $mime\r\n" +
             "Content-Length: ${bytes.size}\r\n" +
-            "Cache-Control: public, max-age=604800\r\n" +
+            "Cache-Control: $cacheHeader\r\n" +
             "Access-Control-Allow-Origin: *\r\n" +
             "Connection: close\r\n\r\n"
         out.write(header.toByteArray(Charsets.US_ASCII))

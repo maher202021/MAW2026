@@ -106,6 +106,7 @@ object OfflineTileInterceptor {
     private const val TILE_TTL_MS = 14L * 24L * 60L * 60L * 1000L
 
     private val CACHEABLE_HOSTS = setOf(
+        "clarity.maptiles.arcgis.com",
         "tile.openstreetmap.org",
         "a.tile.openstreetmap.org",
         "b.tile.openstreetmap.org",
@@ -124,6 +125,9 @@ object OfflineTileInterceptor {
         "gibs.earthdata.nasa.gov"
     )
 
+    private const val HOST_COOLDOWN_MS = 45_000L
+    private val hostCooldownUntilMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
     @Volatile
     private var cacheMigrated = false
 
@@ -132,7 +136,7 @@ object OfflineTileInterceptor {
     private val indexLock = Any()
     private val dbLock = Any()
 
-    private val ramTileCache = object : android.util.LruCache<String, Pair<String, ByteArray>>(16 * 1024 * 1024) {
+    private val ramTileCache = object : android.util.LruCache<String, Pair<String, ByteArray>>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Pair<String, ByteArray>): Int = value.second.size.coerceAtLeast(1)
     }
 
@@ -175,11 +179,19 @@ object OfflineTileInterceptor {
         }
     }
 
-    private fun tileCacheDir(context: Context): File =
-        File(context.applicationContext.cacheDir, "tile_cache_v$CACHE_VERSION").apply { mkdirs() }
+    @Volatile
+    private var cachedTileCacheRoot: File? = null
+
+    private fun tileCacheDir(context: Context): File {
+        cachedTileCacheRoot?.let { if (it.exists()) return it }
+        return File(context.applicationContext.cacheDir, "tile_cache_v$CACHE_VERSION").apply {
+            mkdirs()
+            cachedTileCacheRoot = this
+        }
+    }
 
     private fun xyCacheFile(context: Context, bucket: String, z: Int, x: Int, y: Int): File {
-        val dir = File(tileCacheDir(context), "xy_cache/$bucket/$z/$x").apply { mkdirs() }
+        val dir = File(tileCacheDir(context), "xy_cache/$bucket/$z/$x").apply { if (!exists()) mkdirs() }
         return File(dir, "$y.tile")
     }
 
@@ -363,9 +375,9 @@ object OfflineTileInterceptor {
         synchronized(solidTilesLock) {
             solidTileCache[key]?.let { return it }
             val colorInt = when (key) {
-                "sat" -> android.graphics.Color.parseColor("#1E4D7B")
-                "topo" -> android.graphics.Color.parseColor("#CFE5F2")
-                else -> android.graphics.Color.parseColor("#BBD9EC")
+                "sat" -> android.graphics.Color.parseColor("#111827")
+                "topo" -> android.graphics.Color.parseColor("#F1F3F4")
+                else -> android.graphics.Color.parseColor("#F1F3F4")
             }
             val bmp = Bitmap.createBitmap(256, 256, Bitmap.Config.RGB_565)
             bmp.eraseColor(colorInt)
@@ -386,7 +398,7 @@ object OfflineTileInterceptor {
         Thread {
             runCatching {
                 for (b in listOf("sat", "streets")) {
-                    for (z in 0..2) {
+                    for (z in 0..3) {
                         val n = 1 shl z
                         for (x in 0 until n) {
                             for (y in 0 until n) {
@@ -653,25 +665,6 @@ object OfflineTileInterceptor {
         val uri = request?.url ?: return null
         val host = uri.host?.lowercase() ?: return null
         val path = uri.path ?: return null
-        if (host == "openstreetmap.org" && path.startsWith("/__assets__/")) {
-            val fileName = path.removePrefix("/__assets__/").substringBefore('?')
-            val allowedAssets = setOf("leaflet.css", "leaflet.js", "yemen_vector_basemap.js")
-            if (fileName in allowedAssets) {
-                val mime = if (fileName.endsWith(".css")) "text/css" else "application/javascript"
-                return runCatching {
-                    val stream = context.assets.open(fileName)
-                    WebResourceResponse(
-                        mime,
-                        "UTF-8",
-                        200,
-                        "OK",
-                        mapOf("Access-Control-Allow-Origin" to "*"),
-                        stream
-                    )
-                }.getOrNull()
-            }
-            return null
-        }
 
         migrateCacheIfNeeded(context)
         val coords = extractCoords(host, path)
@@ -823,6 +816,12 @@ object OfflineTileInterceptor {
      * يقرأ من حزم MBTiles المحلية + xy_cache + خوادم غير محجوبة في اليمن (Esri / EOX / NASA GIBS / OpenTopoMap / EUMETSAT)
      * مع التمرير التدريجي Over-zoom عند انقطاع الشبكة لتفادي الشاشة السوداء تماماً.
      */
+    data class LocalTilePayload(
+        val mime: String,
+        val bytes: ByteArray,
+        val isFallback: Boolean = false
+    )
+
     fun serveTileForLocalServer(
         context: Context,
         bucket: String,
@@ -832,7 +831,28 @@ object OfflineTileInterceptor {
         gibsProduct: String = "viirs_noaa20",
         eumetLayer: String = "",
         allowNetwork: Boolean = true
-    ): Pair<String, ByteArray>? {
+    ): Pair<String, ByteArray>? =
+        serveTileForLocalServerWithMeta(
+            context = context,
+            bucket = bucket,
+            z = z,
+            x = x,
+            y = y,
+            gibsProduct = gibsProduct,
+            eumetLayer = eumetLayer,
+            allowNetwork = allowNetwork
+        )?.let { it.mime to it.bytes }
+
+    fun serveTileForLocalServerWithMeta(
+        context: Context,
+        bucket: String,
+        z: Int,
+        x: Int,
+        y: Int,
+        gibsProduct: String = "viirs_noaa20",
+        eumetLayer: String = "",
+        allowNetwork: Boolean = true
+    ): LocalTilePayload? {
         if (z !in 0..22) return null
         val maxCoord = 1 shl z
         if (x < 0 || x >= maxCoord || y < 0 || y >= maxCoord) return null
@@ -852,7 +872,7 @@ object OfflineTileInterceptor {
             "eumet" -> "eumet/$eumetLayer/$z/$x/$y"
             else -> "$normalizedBucket/$z/$x/$y"
         }
-        ramTileCache.get(ramKey)?.let { return it }
+        ramTileCache.get(ramKey)?.let { return LocalTilePayload(it.first, it.second, isFallback = false) }
 
         // 1) حزم المستخدم المحلية للبلاطات النقطية (تتخطى طبقات التراكب الشفافة مثل esri_labels/gibs/eumet)
         if (normalizedBucket in setOf("streets", "osm", "topo")) {
@@ -860,7 +880,7 @@ object OfflineTileInterceptor {
                 if (!isLikelyPbfOrGzipVector(bytes)) {
                     val res = mimeOf(bytes) to bytes
                     ramTileCache.put(ramKey, res)
-                    return res
+                    return LocalTilePayload(res.first, res.second, isFallback = false)
                 }
             }
         }
@@ -869,7 +889,7 @@ object OfflineTileInterceptor {
         readCoordCache(context, xyBucket, z, x, y)?.let { bytes ->
             val res = mimeOf(bytes) to bytes
             ramTileCache.put(ramKey, res)
-            return res
+            return LocalTilePayload(res.first, res.second, isFallback = false)
         }
 
         val hasNet = allowNetwork && NetworkUtils.hasInternetTransport(context)
@@ -891,25 +911,34 @@ object OfflineTileInterceptor {
                     if (!isLikelyPbfOrGzipVector(bytes)) {
                         val res = mimeOf(bytes) to bytes
                         ramTileCache.put(ramKey, res)
-                        return res
+                        return LocalTilePayload(res.first, res.second, isFallback = false)
                     }
                 }
-                return "image/png" to solidCanvasTile(normalizedBucket)
+                return LocalTilePayload("image/png", solidCanvasTile(normalizedBucket), isFallback = true)
             }
             return null
         }
 
-        // 3) روابط CDNs غير المحجوبة في اليمن (تجنّب tile.openstreetmap.org كمصدر رئيسي)
+        // 3) روابط CDNs مجانية ومرخصة وسريعة (Esri Clarity / Esri Streets / OSM)
         val urls: List<String> = when (normalizedBucket) {
             "sat", "esri_imagery" -> listOf(
+                "https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/$z/$y/$x",
                 "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x",
                 "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/g/$z/$y/$x.jpg"
             )
-            "streets", "osm", "esri_streets" -> listOf(
-                "https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/$z/$y/$x",
-                "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/$z/$y/$x",
-                "https://a.tile.openstreetmap.fr/osmfr/$z/$x/$y.png"
-            )
+            "streets", "osm", "esri_streets" -> {
+                val osmSub = when (((x + y) and 3) % 3) {
+                    0 -> "a"
+                    1 -> "b"
+                    else -> "c"
+                }
+                listOf(
+                    "https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/$z/$y/$x",
+                    "https://$osmSub.tile.openstreetmap.fr/osmfr/$z/$x/$y.png",
+                    "https://tile.openstreetmap.org/$z/$x/$y.png",
+                    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/$z/$y/$x"
+                )
+            }
             "topo" -> listOf(
                 "https://a.tile.opentopomap.org/$z/$x/$y.png",
                 "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/$z/$y/$x"
@@ -957,10 +986,11 @@ object OfflineTileInterceptor {
             else -> emptyList()
         }
 
+        val nowMs = System.currentTimeMillis()
         for (targetUrl in urls) {
             val cacheFile = runCatching { cacheFileForUrl(context, targetUrl) }.getOrNull()
             if (cacheFile != null && cacheFile.exists() && cacheFile.length() >= 64L &&
-                (System.currentTimeMillis() - cacheFile.lastModified()) <= TILE_TTL_MS
+                (nowMs - cacheFile.lastModified()) <= TILE_TTL_MS
             ) {
                 val cached = runCatching { cacheFile.readBytes() }.getOrNull()
                 if (cached != null && cached.size >= 64) {
@@ -968,38 +998,55 @@ object OfflineTileInterceptor {
                     if (xyFile != null && !xyFile.exists()) {
                         persistTileToDisk(context, null, xyFile, cached)
                     }
-                    return mimeOf(cached) to cached
+                    val res = mimeOf(cached) to cached
+                    ramTileCache.put(ramKey, res)
+                    return LocalTilePayload(res.first, res.second, isFallback = false)
                 }
+            }
+
+            val host = runCatching { URL(targetUrl).host.lowercase() }.getOrDefault("")
+            val cooldownUntil = hostCooldownUntilMs[host] ?: 0L
+            if (host.isNotEmpty() && nowMs < cooldownUntil) {
+                continue
             }
 
             var conn: HttpURLConnection? = null
             try {
                 conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = if (z <= 5) 750 else 1_100
-                    readTimeout = if (z <= 5) 1_100 else 1_600
+                    connectTimeout = if (z <= 3) 1_100 else 1_600
+                    readTimeout = if (z <= 3) 1_500 else 2_200
                     instanceFollowRedirects = true
                     setRequestProperty("User-Agent", "AlYemenServicesApp/1.2 (Android; MapLibre)")
                 }
-                if (conn.responseCode in 200..299) {
+                val code = conn.responseCode
+                if (code in 200..299) {
                     val ct = conn.contentType
                     val bytes = conn.inputStream.use { it.readBytes() }
-                    val host = runCatching { URL(targetUrl).host.lowercase() }.getOrDefault("")
                     val validImage = isImagePayload(ct, bytes)
                     if (validImage && (host in CACHEABLE_HOSTS || normalizedBucket in setOf("gibs", "eumet"))) {
+                        hostCooldownUntilMs.remove(host)
                         val xyFile = if (normalizedBucket !in setOf("gibs", "eumet")) {
                             runCatching { xyCacheFile(context, xyBucket, z, x, y) }.getOrNull()
                         } else null
                         persistTileToDisk(context, cacheFile, xyFile, bytes)
                         val res = mimeOf(bytes) to bytes
                         ramTileCache.put(ramKey, res)
-                        return res
+                        return LocalTilePayload(res.first, res.second, isFallback = false)
                     } else if (validImage) {
+                        hostCooldownUntilMs.remove(host)
                         val res = mimeOf(bytes) to bytes
                         ramTileCache.put(ramKey, res)
-                        return res
+                        return LocalTilePayload(res.first, res.second, isFallback = false)
+                    }
+                } else if (code == 403 || code == 429 || code >= 500) {
+                    if (host.isNotEmpty()) {
+                        hostCooldownUntilMs[host] = System.currentTimeMillis() + HOST_COOLDOWN_MS
                     }
                 }
             } catch (_: Exception) {
+                if (host.isNotEmpty()) {
+                    hostCooldownUntilMs[host] = System.currentTimeMillis() + HOST_COOLDOWN_MS
+                }
             } finally {
                 runCatching { conn?.disconnect() }
             }
@@ -1018,10 +1065,10 @@ object OfflineTileInterceptor {
                 if (!isLikelyPbfOrGzipVector(bytes)) {
                     val res = mimeOf(bytes) to bytes
                     ramTileCache.put(ramKey, res)
-                    return res
+                    return LocalTilePayload(res.first, res.second, isFallback = false)
                 }
             }
-            return "image/png" to solidCanvasTile(normalizedBucket)
+            return LocalTilePayload("image/png", solidCanvasTile(normalizedBucket), isFallback = true)
         }
         return null
     }

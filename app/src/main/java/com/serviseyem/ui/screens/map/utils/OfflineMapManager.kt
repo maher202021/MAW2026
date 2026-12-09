@@ -53,8 +53,6 @@ object OfflineMapManager {
         CityCoordinates("سقطرى", 12.6517, 54.0194, 12)
     )
 
-    fun allCities(): List<CityCoordinates> = MAJOR_YEMENI_CITIES
-
     fun getCityCoordinates(cityName: String): CityCoordinates {
         val trimmed = cityName.trim()
         val direct = MAJOR_YEMENI_CITIES.find { it.nameAr.contains(trimmed) || trimmed.contains(it.nameAr) }
@@ -69,6 +67,8 @@ object OfflineMapManager {
         }
         return CityCoordinates("صنعاء", 15.3694, 44.1910, 13)
     }
+
+    fun allCities(): List<CityCoordinates> = MAJOR_YEMENI_CITIES
 
     /**
      * Get or create offline map tiles directory

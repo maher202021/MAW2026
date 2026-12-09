@@ -42,15 +42,17 @@ object MapScreenFilters {
         selectedCity: String,
         searchQuery: String
     ): List<ProviderEntity> {
-        val cleanQuery = searchQuery.trim()
-        val normQuery = com.serviseyem.ui.screens.map.utils.YemeniLocalSearchEngine.normalizeArabicText(cleanQuery)
+        val cleanQuery = searchQuery.trim().lowercase()
         return providers.filter { p ->
             val matchesCat = selectedCategory == "ALL" || selectedCategory == "PROVIDERS"
             val matchesCity = matchesCityFilter(selectedCity, p.cityId, p.area, p.localNeighborhood)
-            val matchesQuery = normQuery.isEmpty() || run {
-                val combinedTarget = "${p.name} ${p.profession} ${p.customCategoryName} ${p.specialization} ${p.area} ${p.localNeighborhood}"
-                com.serviseyem.ui.screens.map.utils.YemeniLocalSearchEngine.matchesDialectQuery(normQuery, combinedTarget)
-            }
+            val matchesQuery = cleanQuery.isEmpty() ||
+                    p.name.lowercase().contains(cleanQuery) ||
+                    p.profession.lowercase().contains(cleanQuery) ||
+                    p.customCategoryName.lowercase().contains(cleanQuery) ||
+                    p.specialization.lowercase().contains(cleanQuery) ||
+                    p.area.lowercase().contains(cleanQuery) ||
+                    p.localNeighborhood.lowercase().contains(cleanQuery)
             matchesCat && matchesCity && matchesQuery
         }
     }
@@ -61,7 +63,7 @@ object MapScreenFilters {
         selectedCity: String,
         searchQuery: String
     ): List<StoreEntity> {
-        val normQuery = com.serviseyem.ui.screens.map.utils.YemeniLocalSearchEngine.normalizeArabicText(searchQuery)
+        val cleanQuery = searchQuery.trim().lowercase()
         return stores.filter { s ->
             val isMedical = s.isMedicalCenter()
             val isRestaurant = s.isRestaurantOrCafe()
@@ -75,10 +77,12 @@ object MapScreenFilters {
                 else -> false
             }
             val matchesCity = matchesCityFilter(selectedCity, s.cityId, "", s.localNeighborhood)
-            val matchesQuery = normQuery.isEmpty() || run {
-                val combinedTarget = "${s.name} ${s.description} ${s.localNeighborhood} ${s.sectionId} ${s.categoryId}"
-                com.serviseyem.ui.screens.map.utils.YemeniLocalSearchEngine.matchesDialectQuery(normQuery, combinedTarget)
-            }
+            val matchesQuery = cleanQuery.isEmpty() ||
+                    s.name.lowercase().contains(cleanQuery) ||
+                    s.description.lowercase().contains(cleanQuery) ||
+                    s.localNeighborhood.lowercase().contains(cleanQuery) ||
+                    s.sectionId.lowercase().contains(cleanQuery) ||
+                    s.categoryId.lowercase().contains(cleanQuery)
             matchesCat && matchesCity && matchesQuery
         }
     }
@@ -89,14 +93,14 @@ object MapScreenFilters {
         selectedCity: String,
         searchQuery: String
     ): List<PropertyEntity> {
-        val normQuery = com.serviseyem.ui.screens.map.utils.YemeniLocalSearchEngine.normalizeArabicText(searchQuery)
+        val cleanQuery = searchQuery.trim().lowercase()
         return properties.filter { pr ->
             val matchesCat = selectedCategory == "ALL" || selectedCategory == "PROPERTIES"
             val matchesCity = matchesCityFilter(selectedCity, pr.cityId, "", pr.localNeighborhood)
-            val matchesQuery = normQuery.isEmpty() || run {
-                val combinedTarget = "${pr.title} ${pr.description} ${pr.localNeighborhood}"
-                com.serviseyem.ui.screens.map.utils.YemeniLocalSearchEngine.matchesDialectQuery(normQuery, combinedTarget)
-            }
+            val matchesQuery = cleanQuery.isEmpty() ||
+                    pr.title.lowercase().contains(cleanQuery) ||
+                    pr.description.lowercase().contains(cleanQuery) ||
+                    pr.localNeighborhood.lowercase().contains(cleanQuery)
             matchesCat && matchesCity && matchesQuery
         }
     }
@@ -109,6 +113,7 @@ object MapScreenFilters {
         safeUserLng: Double
     ): List<MarkerRenderer.MapItemPoint> {
         val list = mutableListOf<MarkerRenderer.MapItemPoint>()
+        var angle = 0.0
 
         filteredProviders.forEach { p ->
             val resolved = com.serviseyem.ui.screens.map.utils.MapCoordinateResolver.resolveProvider(p)

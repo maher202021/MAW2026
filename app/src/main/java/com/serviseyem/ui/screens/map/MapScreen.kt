@@ -44,3 +44,21 @@ fun MapScreen(
         themeColors = themeColors
     )
 }
+
+fun parseCoordinates(input: String): Pair<Double, Double>? {
+    val normalized = input.trim()
+        .replace('٠', '0').replace('١', '1').replace('٢', '2')
+        .replace('٣', '3').replace('٤', '4').replace('٥', '5')
+        .replace('٦', '6').replace('٧', '7').replace('٨', '8')
+        .replace('٩', '9')
+        .replace('،', ',')
+        .replace('٫', '.')
+    if (normalized.isBlank()) return null
+    val parts = normalized.split(Regex("[,\\s]+")).filter { it.isNotBlank() }
+    if (parts.size != 2) return null
+    val lat = parts[0].toDoubleOrNull() ?: return null
+    val lng = parts[1].toDoubleOrNull() ?: return null
+    if (lat == 0.0 && lng == 0.0) return null
+    if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return null
+    return lat to lng
+}

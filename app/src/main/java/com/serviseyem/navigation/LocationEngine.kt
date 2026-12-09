@@ -8,9 +8,6 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
-import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
 import com.google.android.gms.location.*
@@ -18,13 +15,18 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * 🛰️ LocationEngine
- * محرك تحديد موقع مزدوج للملاحة:
- * - يعمل بالتوازي عبر FusedLocationProvider و LocationManager (GPS_PROVIDER + NETWORK_PROVIDER)
- * - فلتر كالمان لتنعيم المسار وحساب السرعة واتجاه البوصلة
- * - تغذية مبدئية (seedInitialLocation) لتجنب الانتظار البارد عند بدء الملاحة
+ * Production-grade fused location engine with:
+ * - 1s high-accuracy FusedLocationProvider updates.
+ * - Outlier rejection (accuracy > 50m, impossible speed jumps > 70 m/s).
+ * - 1D Kalman filter for coordinates smoothing and deadband speed conversion.
+ * - Sensor-fused compass heading (GPS bearing if speed > 2 m/s, otherwise rotation-vector + geomagnetic declination).
+ * - Dead-reckoning fallback up to 10 seconds when entering tunnels or during GPS loss.
  */
 class LocationEngine(private val context: Context) : SensorEventListener {
 
@@ -40,24 +42,20 @@ class LocationEngine(private val context: Context) : SensorEventListener {
     )
 
     private val fusedClient: FusedLocationProviderClient =
-        LocationServices.getFusedLocationProviderClient(context.applicationContext)
-    private val locationManager: LocationManager? =
-        context.applicationContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        LocationServices.getFusedLocationProviderClient(context)
     private val sensorManager =
-        context.applicationContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
 
     private val engineScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     private val _locationFlow = MutableStateFlow(
         LocationFix(
-            latitude = 0.0,
-            longitude = 0.0,
-            accuracyMeters = Float.MAX_VALUE,
+            latitude = 15.3694,
+            longitude = 44.1910,
+            accuracyMeters = 15f,
             speedKmh = 0f,
             bearingDegrees = 0f,
-            timestamp = 0L,
-            isDeadReckoning = false,
-            isGpsWeak = true
+            timestamp = System.currentTimeMillis()
         )
     )
     val locationFlow: StateFlow<LocationFix> = _locationFlow.asStateFlow()
@@ -68,26 +66,27 @@ class LocationEngine(private val context: Context) : SensorEventListener {
     private val _isGpsLostFlow = MutableStateFlow(false)
     val isGpsLostFlow: StateFlow<Boolean> = _isGpsLostFlow.asStateFlow()
 
-    private val maxAcceptableAccuracy = 2500f
-    private val weakAccuracyThreshold = 100f
-    private val maxSpeedMetersPerSec = 70f
+    // Configuration
+    private val maxAcceptableAccuracy = 50f // meters
+    private val maxSpeedMetersPerSec = 70f // ~252 km/h
     private val speedDeadbandKmh = 1.5f
 
+    // Kalman Filter variables
     private var kalmanLat = 0.0
     private var kalmanLon = 0.0
-    private var kalmanVarianceLat = -1.0
-    private var kalmanVarianceLon = -1.0
-    private val kalmanQ = 3.0
+    private var kalmanVariance = -1.0 // Uninitialized
+    private val kalmanQ = 3.0 // Process noise (meters per second)
 
     private var lastRawLocation: Location? = null
-    private var lastFixElapsedTimeNanos: Long = 0L
-    private var trackingStartElapsedNanos: Long = 0L
+    private var lastFixElapsedTimeNanos: Long = 0
     private var isTracking = false
 
+    // Sensor Fusion Heading
     private val rotationMatrix = FloatArray(9)
     private val orientationAngles = FloatArray(3)
     private var declination = 0f
 
+    // Dead reckoning job
     private var deadReckoningJob: Job? = null
 
     private val locationCallback = object : LocationCallback() {
@@ -97,40 +96,13 @@ class LocationEngine(private val context: Context) : SensorEventListener {
         }
     }
 
-    private val nativeLocationListener = object : LocationListener {
-        override fun onLocationChanged(location: Location) {
-            processNewLocation(location)
-        }
-
-        @Deprecated("Deprecated in API 29")
-        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-        override fun onProviderEnabled(provider: String) {}
-        override fun onProviderDisabled(provider: String) {}
-    }
-
-    fun seedInitialLocation(lat: Double, lon: Double, accuracyMeters: Float = 28f) {
-        if (lat == 0.0 && lon == 0.0) return
-        if (lat.isNaN() || lon.isNaN() || lat !in -90.0..90.0 || lon !in -180.0..180.0) return
-        if (lastRawLocation != null) return
-        val seed = Location("seed").apply {
-            latitude = lat
-            longitude = lon
-            accuracy = if (accuracyMeters.isFinite() && accuracyMeters > 0f) accuracyMeters else 28f
-            time = System.currentTimeMillis()
-        }
-        processNewLocation(seed)
-    }
-
+    /**
+     * Start high-accuracy updates for active navigation (1 second interval).
+     */
     @SuppressLint("MissingPermission")
     fun startNavigationTracking() {
         if (isTracking) return
-        if (!com.serviseyem.utils.LocationCapture.hasLocationPermission(context)) {
-            _isGpsLostFlow.value = true
-            return
-        }
         isTracking = true
-        trackingStartElapsedNanos = SystemClock.elapsedRealtimeNanos()
-        _isGpsLostFlow.value = false
 
         registerSensors()
 
@@ -141,41 +113,20 @@ class LocationEngine(private val context: Context) : SensorEventListener {
             .build()
 
         try {
-            fusedClient.lastLocation.addOnSuccessListener { cached ->
-                if (cached != null && lastRawLocation == null) {
-                    processNewLocation(cached)
-                }
-            }
             fusedClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
-            registerNativeProviders(minTimeMs = 1000L)
-
-            if (lastRawLocation == null) {
-                val gpsCached = runCatching { locationManager?.getLastKnownLocation(LocationManager.GPS_PROVIDER) }.getOrNull()
-                val netCached = runCatching { locationManager?.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }.getOrNull()
-                val passiveCached = runCatching { locationManager?.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER) }.getOrNull()
-                listOfNotNull(gpsCached, netCached, passiveCached).maxByOrNull { it.time }?.let { processNewLocation(it) }
-            }
-
-            if (lastRawLocation == null) {
-                engineScope.launch {
-                    val fresh = com.serviseyem.utils.LocationCapture.fresh(context, 8_000L, maxAcceptableAccuracy)
-                    if (fresh != null && lastRawLocation == null) {
-                        processNewLocation(fresh)
-                    }
-                }
-            }
             startGpsWatchdog()
         } catch (_: SecurityException) {
             isTracking = false
         }
     }
 
+    /**
+     * Start low-power updates when navigation is idle.
+     */
     @SuppressLint("MissingPermission")
     fun startIdleTracking() {
         stopTracking()
-        if (!com.serviseyem.utils.LocationCapture.hasLocationPermission(context)) return
         isTracking = true
-        trackingStartElapsedNanos = SystemClock.elapsedRealtimeNanos()
 
         val request = LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 10000L)
             .setMinUpdateIntervalMillis(5000L)
@@ -183,33 +134,9 @@ class LocationEngine(private val context: Context) : SensorEventListener {
 
         try {
             fusedClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
-            registerNativeProviders(minTimeMs = 8000L)
-            if (lastRawLocation == null) {
-                engineScope.launch {
-                    val fresh = com.serviseyem.utils.LocationCapture.fresh(context, 8_000L, maxAcceptableAccuracy)
-                    if (fresh != null && lastRawLocation == null) {
-                        processNewLocation(fresh)
-                    }
-                }
-            }
         } catch (_: SecurityException) {
             isTracking = false
         }
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun registerNativeProviders(minTimeMs: Long) {
-        val lm = locationManager ?: return
-        try {
-            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, minTimeMs, 0f, nativeLocationListener, Looper.getMainLooper())
-            }
-        } catch (_: Exception) {}
-        try {
-            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, minTimeMs, 0f, nativeLocationListener, Looper.getMainLooper())
-            }
-        } catch (_: Exception) {}
     }
 
     fun stopTracking() {
@@ -219,28 +146,17 @@ class LocationEngine(private val context: Context) : SensorEventListener {
         try {
             fusedClient.removeLocationUpdates(locationCallback)
         } catch (_: Exception) {}
-        try {
-            locationManager?.removeUpdates(nativeLocationListener)
-        } catch (_: Exception) {}
         unregisterSensors()
     }
 
-    fun destroy() {
-        stopTracking()
-        engineScope.cancel()
-    }
-
     private fun processNewLocation(raw: Location) {
-        if (raw.latitude == 0.0 && raw.longitude == 0.0) return
-        if (raw.latitude.isNaN() || raw.longitude.isNaN()) return
-        if (raw.latitude !in -90.0..90.0 || raw.longitude !in -180.0..180.0) return
+        // 1. Accuracy filtering
+        if (raw.accuracy <= 0f || raw.accuracy > maxAcceptableAccuracy) return
 
-        val effectiveAccuracy = if (!raw.hasAccuracy() || raw.accuracy <= 0f) 24f else raw.accuracy
-        if (effectiveAccuracy > maxAcceptableAccuracy) return
-
+        // 2. Unrealistic jump filtering (impossible speed)
         val nowElapsed = SystemClock.elapsedRealtimeNanos()
         val prev = lastRawLocation
-        if (prev != null && prev.provider != "seed" && lastFixElapsedTimeNanos > 0) {
+        if (prev != null && lastFixElapsedTimeNanos > 0) {
             val dtSeconds = (nowElapsed - lastFixElapsedTimeNanos) / 1_000_000_000.0
             if (dtSeconds > 0.05) {
                 val distanceM = HaversinePrecisionNavigator.distanceMeters(
@@ -248,8 +164,8 @@ class LocationEngine(private val context: Context) : SensorEventListener {
                     raw.latitude, raw.longitude
                 )
                 val calculatedSpeed = distanceM / dtSeconds
-                if (calculatedSpeed > maxSpeedMetersPerSec && distanceM > 250.0) {
-                    return
+                if (calculatedSpeed > maxSpeedMetersPerSec) {
+                    return // Outlier jump discarded
                 }
             }
         }
@@ -258,20 +174,24 @@ class LocationEngine(private val context: Context) : SensorEventListener {
         lastFixElapsedTimeNanos = nowElapsed
         _isGpsLostFlow.value = false
 
+        // Update geomagnetic declination for compass heading correction
         val geoField = GeomagneticField(
             raw.latitude.toFloat(),
             raw.longitude.toFloat(),
             raw.altitude.toFloat(),
-            if (raw.time > 0L) raw.time else System.currentTimeMillis()
+            raw.time
         )
         declination = geoField.declination
 
-        smoothCoordinates(raw.latitude, raw.longitude, effectiveAccuracy)
+        // 3. 1D Coordinates Smoothing via Kalman formulation
+        smoothCoordinates(raw.latitude, raw.longitude, raw.accuracy)
 
-        val rawSpeedKmh = if (raw.hasSpeed()) raw.speed * 3.6f else 0f
+        // 4. Calculate smoothed speed with deadband
+        val rawSpeedKmh = (raw.speed * 3.6f)
         val filteredSpeedKmh = if (rawSpeedKmh < speedDeadbandKmh) 0f else rawSpeedKmh
 
-        val heading = if (raw.hasSpeed() && raw.speed > 2.0f && raw.hasBearing()) {
+        // 5. Sensor / GPS bearing arbitration
+        val heading = if (raw.speed > 2.0f && raw.hasBearing()) {
             raw.bearing
         } else {
             _compassHeadingFlow.value
@@ -280,32 +200,29 @@ class LocationEngine(private val context: Context) : SensorEventListener {
         _locationFlow.value = LocationFix(
             latitude = kalmanLat,
             longitude = kalmanLon,
-            accuracyMeters = effectiveAccuracy,
+            accuracyMeters = raw.accuracy,
             speedKmh = filteredSpeedKmh,
             bearingDegrees = heading,
-            timestamp = if (raw.time > 0L) raw.time else System.currentTimeMillis(),
+            timestamp = raw.time,
             isDeadReckoning = false,
-            isGpsWeak = effectiveAccuracy > weakAccuracyThreshold
+            isGpsWeak = false
         )
     }
 
     private fun smoothCoordinates(lat: Double, lon: Double, accuracy: Float) {
-        val variance = (accuracy * accuracy).toDouble().coerceAtLeast(9.0)
-        if (kalmanVarianceLat < 0.0 || kalmanVarianceLon < 0.0) {
+        val variance = (accuracy * accuracy).toDouble()
+        if (kalmanVariance < 0.0) {
             kalmanLat = lat
             kalmanLon = lon
-            kalmanVarianceLat = variance
-            kalmanVarianceLon = variance
+            kalmanVariance = variance
         } else {
-            kalmanVarianceLat += kalmanQ * kalmanQ
-            val kLat = kalmanVarianceLat / (kalmanVarianceLat + variance)
-            kalmanLat += kLat * (lat - kalmanLat)
-            kalmanVarianceLat = (1.0 - kLat) * kalmanVarianceLat
-
-            kalmanVarianceLon += kalmanQ * kalmanQ
-            val kLon = kalmanVarianceLon / (kalmanVarianceLon + variance)
-            kalmanLon += kLon * (lon - kalmanLon)
-            kalmanVarianceLon = (1.0 - kLon) * kalmanVarianceLon
+            // Apply time prediction variance
+            kalmanVariance += kalmanQ * kalmanQ
+            // Kalman gain
+            val k = kalmanVariance / (kalmanVariance + variance)
+            kalmanLat += k * (lat - kalmanLat)
+            kalmanLon += k * (lon - kalmanLon)
+            kalmanVariance = (1.0 - k) * kalmanVariance
         }
     }
 
@@ -315,14 +232,8 @@ class LocationEngine(private val context: Context) : SensorEventListener {
             var deadReckoningSeconds = 0
             while (isActive && isTracking) {
                 delay(1000L)
-                val now = SystemClock.elapsedRealtimeNanos()
-                if (lastFixElapsedTimeNanos == 0L) {
-                    val waitingMs = (now - trackingStartElapsedNanos) / 1_000_000L
-                    _isGpsLostFlow.value = waitingMs > 8000L
-                    continue
-                }
-                val elapsedSinceFixMs = (now - lastFixElapsedTimeNanos) / 1_000_000L
-                if (elapsedSinceFixMs > 6000L) {
+                val elapsedSinceFixMs = (SystemClock.elapsedRealtimeNanos() - lastFixElapsedTimeNanos) / 1_000_000L
+                if (elapsedSinceFixMs > 3500L) {
                     _isGpsLostFlow.value = true
                     if (deadReckoningSeconds < 10) {
                         deadReckoningSeconds++
@@ -336,6 +247,9 @@ class LocationEngine(private val context: Context) : SensorEventListener {
         }
     }
 
+    /**
+     * Advances vehicle position along current speed and bearing vector during short GPS outages.
+     */
     private fun advanceDeadReckoning() {
         val current = _locationFlow.value
         if (current.speedKmh <= 0.5f) return
@@ -374,6 +288,7 @@ class LocationEngine(private val context: Context) : SensorEventListener {
         if (event?.sensor?.type == Sensor.TYPE_ROTATION_VECTOR) {
             SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
             SensorManager.getOrientation(rotationMatrix, orientationAngles)
+            // Azimuth in degrees [0, 360)
             var azimuth = Math.toDegrees(orientationAngles[0].toDouble()).toFloat()
             azimuth = (azimuth + declination + 360f) % 360f
             _compassHeadingFlow.value = azimuth

@@ -1,13 +1,17 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 package com.serviseyem.ui.screens.map.components
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,11 +22,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardActions
@@ -51,129 +52,38 @@ fun MapFilterBar(
     providers: List<ProviderEntity> = emptyList(),
     stores: List<StoreEntity> = emptyList(),
     properties: List<PropertyEntity> = emptyList(),
-    userLat: Double = 0.0,
-    userLng: Double = 0.0,
     onBackClick: () -> Unit = {},
-    focusTick: Int = 0,
-    onVoiceSearchClick: () -> Unit = {},
     themeColors: VisualThemePalette,
     modifier: Modifier = Modifier
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     var showFiltersSheet by remember { mutableStateOf(false) }
     var isSearchFocused by remember { mutableStateOf(false) }
-    val focusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
-
-    LaunchedEffect(focusTick) {
-        if (focusTick > 0) {
-            focusRequester.requestFocus()
-            keyboardController?.show()
-        }
-    }
 
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
-    var smartResults by remember { mutableStateOf<List<CrossFuzzySearchEngine.SearchResult>>(emptyList()) }
-    var isSearchingOnline by remember { mutableStateOf(false) }
-    var suppressDropdownForQuery by remember { mutableStateOf<String?>(null) }
+    val smartResults = remember(searchQuery, providers, stores, properties) {
+        if (searchQuery.isNotBlank()) {
+            CrossFuzzySearchEngine.search(searchQuery, providers, stores, properties)
+        } else emptyList()
+    }
 
-    LaunchedEffect(searchQuery, providers, stores, properties, userLat, userLng, suppressDropdownForQuery) {
-        val q = searchQuery.trim()
-        if (q.isBlank() || (suppressDropdownForQuery != null && q == suppressDropdownForQuery)) {
-            smartResults = emptyList()
-            isSearchingOnline = false
-            return@LaunchedEffect
-        }
-
-        // المرحلة 1: نتائج فورية من محرك البحث الضبابي المحلي والمعالم اليمنية
-        val localImmediate = CrossFuzzySearchEngine.searchEverythingAsync(
-            query = q,
-            providers = providers,
-            stores = stores,
-            properties = properties,
-            userLat = userLat,
-            userLng = userLng,
-            context = context
-        )
-        smartResults = localImmediate
-
-        if (q.length < 2) {
-            isSearchingOnline = false
-            return@LaunchedEffect
-        }
-
-        // المرحلة 2: مهلة قصيرة ثم بحث متوازٍ في قاعدة الأماكن وOSM (جولات، صرافات، مساجد، مدارس، شوارع)
-        kotlinx.coroutines.delay(180)
-        isSearchingOnline = true
-        try {
-            val outcome = com.serviseyem.utils.PlaceSearch.search(
-                context = context,
-                query = q,
-                providers = providers,
-                stores = stores,
-                userLat = userLat,
-                userLng = userLng
-            )
-            if (outcome is com.serviseyem.utils.PlaceSearchOutcome.Results) {
-                val merged = LinkedHashMap<String, CrossFuzzySearchEngine.SearchResult>()
-                localImmediate.forEach { res ->
-                    val key = "${res.title.trim()}_${String.format(Locale.US, "%.3f_%.3f", res.latitude, res.longitude)}"
-                    merged.putIfAbsent(key, res)
-                }
-                val hasUserGps = userLat != 0.0 && userLng != 0.0
-                outcome.items.forEach { item ->
-                    val key = "${item.shortName.trim()}_${String.format(Locale.US, "%.3f_%.3f", item.latitude, item.longitude)}"
-                    if (!merged.containsKey(key)) {
-                        val distKm = if (hasUserGps) {
-                            CrossFuzzySearchEngine.computeHaversineKm(userLat, userLng, item.latitude, item.longitude)
-                        } else null
-                        val distSuffix = distKm?.let {
-                            if (it < 1.0) " • ${(it * 1000).toInt()} م" else " • ${String.format(Locale.US, "%.1f", it)} كم"
-                        } ?: ""
-                        val searchType = when (item.category) {
-                            "city" -> CrossFuzzySearchEngine.SearchType.CITY
-                            "road", "street" -> CrossFuzzySearchEngine.SearchType.STREET
-                            "area" -> CrossFuzzySearchEngine.SearchType.AREA
-                            else -> CrossFuzzySearchEngine.SearchType.LANDMARK
-                        }
-                        val landmarkObj = com.serviseyem.ui.screens.map.utils.StreetOrLandmark(
-                            name = item.shortName,
-                            type = item.displayName,
-                            city = selectedCity.takeIf { it != "الكل" } ?: "اليمن",
-                            area = item.displayName,
-                            lat = item.latitude,
-                            lng = item.longitude
-                        )
-                        merged[key] = CrossFuzzySearchEngine.SearchResult(
-                            id = "hybrid_${item.shortName}_${item.latitude}_${item.longitude}",
-                            title = item.shortName,
-                            subtitle = "${item.icon} ${item.displayName}$distSuffix",
-                            type = searchType,
-                            latitude = item.latitude,
-                            longitude = item.longitude,
-                            originalItem = landmarkObj,
-                            score = 70,
-                            distanceKm = distKm
-                        )
-                    }
-                }
-                smartResults = merged.values.take(30)
-            }
-        } catch (_: Exception) {
-        } finally {
-            isSearchingOnline = false
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val data = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            data?.firstOrNull()?.let { onSearchQueryChange(it) }
         }
     }
 
     val categories = remember {
         listOf(
-            Triple("ALL", "كل الخدمات 🌐", "🌐"),
-            Triple("STORES", "بقالة ودكاكين 🛒", "🛒"),
-            Triple("RESTAURANTS", "بوفيه ومأكولات 🍳", "🍳"),
-            Triple("PROVIDERS", "ميكانيكي وبنشر 🔧", "🔧"),
-            Triple("MEDICAL", "صيدلية ومستوصف 💊", "💊"),
-            Triple("PROPERTIES", "عقارات وبيوت 🏠", "🏠")
+            Triple("ALL", "كل الفئات 🌐", "🌐"),
+            Triple("PROVIDERS", "فنيين 👷", "👷"),
+            Triple("STORES", "متاجر ومحلات 🏪", "🏪"),
+            Triple("RESTAURANTS", "مطاعم وكافيهات 🍔", "🍔"),
+            Triple("MEDICAL", "مراكز طبية 🏥", "🏥"),
+            Triple("PROPERTIES", "عقارات 🏠", "🏠")
         )
     }
 
@@ -182,82 +92,58 @@ fun MapFilterBar(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-                .widthIn(max = 600.dp)
-                .align(Alignment.CenterHorizontally)
-        ) {
-            // [نظام خرائط وملاحة عالمي - ملكنا]
+        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = Color(0xFF0B1220).copy(alpha = 0.94f),
-                border = BorderStroke(1.dp, Color(0xFF5B86FF).copy(alpha = 0.35f)),
+                shape = CircleShape,
+                color = Color(0xFF1E293B).copy(alpha = 0.95f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
                 shadowElevation = 10.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(56.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 4.dp),
+                        .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
-                        onClick = { 
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            onBackClick() 
-                        },
-                        modifier = Modifier.size(48.dp)
-                    ) {
+                    IconButton(onClick = { 
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        onBackClick() 
+                    }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "رجوع",
                             tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    if (isSearchingOnline) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = Color(0xFF00E5FF)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "بحث",
-                            tint = Color(0xFF5B86FF),
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
 
                     Spacer(modifier = Modifier.width(4.dp))
 
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "بحث",
+                        tint = Color(0xFF10B981),
+                        modifier = Modifier.size(20.dp)
+                    )
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
                     TextField(
                         value = searchQuery,
-                        onValueChange = { next ->
-                            if (next.trim() != suppressDropdownForQuery) {
-                                suppressDropdownForQuery = null
-                            }
-                            onSearchQueryChange(next)
-                        },
+                        onValueChange = onSearchQueryChange,
                         placeholder = {
                             Text(
-                                text = "ابحث عن شارع، محل، جامع، بريد، صالة، مالك...",
-                                fontSize = 12.sp,
-                                color = Color.White.copy(alpha = 0.6f),
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                text = "ابحث عن شارع، محل، فني، أو شخص...",
+                                fontSize = 14.sp,
+                                color = Color.White.copy(alpha = 0.5f)
                             )
                         },
                         textStyle = androidx.compose.ui.text.TextStyle(
                             color = Color.White, 
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Start
                         ),
                         colors = TextFieldDefaults.colors(
@@ -265,78 +151,64 @@ fun MapFilterBar(
                             unfocusedContainerColor = Color.Transparent,
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent,
-                            cursorColor = Color(0xFF00E5FF)
+                            cursorColor = Color(0xFF10B981)
                         ),
                         keyboardOptions = KeyboardOptions(
                             imeAction = ImeAction.Search
                         ),
                         keyboardActions = KeyboardActions(
-                            onSearch = {
-                                isSearchFocused = false
-                                keyboardController?.hide()
-                            }
+                            onSearch = { isSearchFocused = false }
                         ),
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
-                                IconButton(
-                                    onClick = {
-                                        suppressDropdownForQuery = null
-                                        onSearchQueryChange("")
-                                    },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
+                                IconButton(onClick = { onSearchQueryChange("") }) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "مسح",
-                                        tint = Color.White.copy(alpha = 0.7f),
+                                        tint = Color.White.copy(alpha = 0.4f),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
                         },
                         singleLine = true,
-                        maxLines = 1,
                         modifier = Modifier
                             .weight(1f)
-                            .focusRequester(focusRequester)
                             .testTag("map_search_input")
                             .onFocusChanged { isSearchFocused = it.isFocused }
                     )
 
-                    // Microphone Icon (In-App Arabic Voice Search)
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            onVoiceSearchClick()
-                        },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("map_voice_search_button")
-                    ) {
+                    // Microphone Icon (Arabic Voice Search)
+                    IconButton(onClick = {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-YE")
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, "تحدث الآن للبحث في اليمن...")
+                        }
+                        try { voiceLauncher.launch(intent) } catch (e: Exception) {}
+                    }) {
                         Icon(
                             imageVector = Icons.Default.Mic,
                             contentDescription = "بحث صوتي",
-                            tint = Color(0xFF00E5FF),
+                            tint = Color(0xFF10B981),
                             modifier = Modifier.size(22.dp)
                         )
                     }
 
                     VerticalDivider(
-                        modifier = Modifier.height(20.dp).padding(horizontal = 2.dp),
+                        modifier = Modifier.height(20.dp).padding(horizontal = 4.dp),
                         color = Color.White.copy(alpha = 0.2f)
                     )
 
-                    IconButton(
-                        onClick = { 
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            showFiltersSheet = true 
-                        },
-                        modifier = Modifier.size(48.dp)
-                    ) {
+                    IconButton(onClick = { 
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        showFiltersSheet = true 
+                    }) {
                         Icon(
-                            imageVector = Icons.Default.Tune,
+                            imageVector = Icons.Default.FilterList,
                             contentDescription = "تصفية",
-                            tint = Color.White.copy(alpha = 0.85f),
+                            tint = Color.White.copy(alpha = 0.8f),
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -344,13 +216,9 @@ fun MapFilterBar(
             }
         }
 
-
-
         // 🧠 Smart Autocomplete Results (Floating Layer)
-        val showDropdown = (suppressDropdownForQuery == null || searchQuery.trim() != suppressDropdownForQuery) &&
-            (smartResults.isNotEmpty() || (searchQuery.length >= 2 && isSearchFocused))
         AnimatedVisibility(
-            visible = showDropdown,
+            visible = (smartResults.isNotEmpty() || (searchQuery.length > 2 && isSearchFocused)),
             enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
             exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
         ) {
@@ -368,17 +236,6 @@ fun MapFilterBar(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(vertical = 10.dp)
                 ) {
-                    if (searchQuery.trim().length >= 5 && smartResults.isNotEmpty()) {
-                        item {
-                            Text(
-                                text = "✨ إكمال تلقائي ذكي (يتسامح مع الأخطاء الإملائية) — اضغط للانتقال للموقع",
-                                color = Color(0xFF38BDF8),
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
                     if (smartResults.isEmpty() && searchQuery.length >= 2) {
                         item {
                             Box(
@@ -388,34 +245,19 @@ fun MapFilterBar(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    if (isSearchingOnline) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(28.dp),
-                                            strokeWidth = 2.5.dp,
-                                            color = Color(0xFF10B981)
-                                        )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Text(
-                                            "جاري البحث في خرائط اليمن وOSM...",
-                                            color = Color.White.copy(alpha = 0.7f),
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Default.SearchOff,
-                                            contentDescription = null,
-                                            tint = Color.White.copy(alpha = 0.3f),
-                                            modifier = Modifier.size(32.dp)
-                                        )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Text(
-                                            "لا توجد نتائج مطابقة لـ \"$searchQuery\"",
-                                            color = Color.White.copy(alpha = 0.5f),
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Default.SearchOff,
+                                        contentDescription = null,
+                                        tint = Color.White.copy(alpha = 0.3f),
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        "لا توجد نتائج مطابقة لـ \"$searchQuery\"",
+                                        color = Color.White.copy(alpha = 0.5f),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
                                 }
                             }
                         }
@@ -427,11 +269,8 @@ fun MapFilterBar(
                                 .fillMaxWidth()
                                 .clickable { 
                                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                    suppressDropdownForQuery = res.title.trim()
-                                    smartResults = emptyList()
-                                    isSearchFocused = false
-                                    keyboardController?.hide()
                                     onResultSelected(res)
+                                    isSearchFocused = false
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp)
                         ) {
@@ -439,7 +278,7 @@ fun MapFilterBar(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                val icon = when (res.type) {
+                                val icon = when(res.type) {
                                     CrossFuzzySearchEngine.SearchType.CITY -> "🇾🇪"
                                     CrossFuzzySearchEngine.SearchType.AREA -> "📍"
                                     CrossFuzzySearchEngine.SearchType.STREET -> "🛣️"
@@ -447,20 +286,7 @@ fun MapFilterBar(
                                     CrossFuzzySearchEngine.SearchType.PERSON -> "👤"
                                     CrossFuzzySearchEngine.SearchType.STORE -> "🏪"
                                     CrossFuzzySearchEngine.SearchType.PROPERTY -> "🏠"
-                                    CrossFuzzySearchEngine.SearchType.LANDMARK -> when {
-                                        res.subtitle.contains("📮") || res.title.contains("بريد") -> "📮"
-                                        res.subtitle.contains("🚔") || res.title.contains("شرطة") -> "🚔"
-                                        res.subtitle.contains("🎊") || res.title.contains("صالة") || res.title.contains("قاعة") -> "🎊"
-                                        res.subtitle.contains("🕌") || res.title.contains("مسجد") -> "🕌"
-                                        res.subtitle.contains("🎓") || res.title.contains("مدرسة") || res.title.contains("جامعة") -> "🎓"
-                                        res.subtitle.contains("🔄") || res.title.contains("جولة") -> "🔄"
-                                        res.subtitle.contains("💱") || res.title.contains("صراف") -> "💱"
-                                        res.subtitle.contains("🏥") || res.title.contains("مستشفى") -> "🏥"
-                                        res.subtitle.contains("🍽️") || res.title.contains("مطعم") -> "🍽️"
-                                        res.subtitle.contains("🛍️") || res.title.contains("سوق") -> "🛍️"
-                                        res.subtitle.contains("🏠") -> "🏠"
-                                        else -> "🏛️"
-                                    }
+                                    CrossFuzzySearchEngine.SearchType.LANDMARK -> "📍"
                                 }
                                 
                                 Box(
@@ -513,7 +339,7 @@ fun MapFilterBar(
     if (showFiltersSheet) {
         ModalBottomSheet(
             onDismissRequest = { showFiltersSheet = false },
-            containerColor = Color(0xFF0B1220),
+            containerColor = Color(0xFF0F172A),
             dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.3f)) },
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
         ) {
@@ -549,15 +375,15 @@ fun MapFilterBar(
                             label = { Text(catLabel) },
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = Color.White.copy(alpha = 0.05f),
-                                selectedContainerColor = Color(0xFF3A6BFF).copy(alpha = 0.28f),
+                                selectedContainerColor = Color(0xFF10B981).copy(alpha = 0.2f),
                                 labelColor = Color.White.copy(alpha = 0.8f),
-                                selectedLabelColor = Color(0xFF93C5FD)
+                                selectedLabelColor = Color(0xFF10B981)
                             )
                         )
                     }
                 }
 
-                HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                Divider(color = Color.White.copy(alpha = 0.1f))
 
                 Text("الموقع الجغرافي (المحافظة)", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
                 FlowRow(
@@ -579,9 +405,9 @@ fun MapFilterBar(
                             label = { Text(label) },
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = Color.White.copy(alpha = 0.05f),
-                                selectedContainerColor = Color(0xFF3A6BFF).copy(alpha = 0.28f),
+                                selectedContainerColor = Color(0xFF10B981).copy(alpha = 0.2f),
                                 labelColor = Color.White.copy(alpha = 0.8f),
-                                selectedLabelColor = Color(0xFF93C5FD)
+                                selectedLabelColor = Color(0xFF10B981)
                             )
                         )
                     }
@@ -589,11 +415,11 @@ fun MapFilterBar(
 
                 Button(
                     onClick = { showFiltersSheet = false },
-                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(top = 16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3A6BFF)),
-                    shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("عرض النتائج المحسنة", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("عرض النتائج المحسنة", color = Color.Black, fontWeight = FontWeight.Bold)
                 }
             }
         }

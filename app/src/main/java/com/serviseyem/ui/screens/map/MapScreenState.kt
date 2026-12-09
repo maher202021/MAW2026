@@ -10,7 +10,6 @@ import com.serviseyem.data.ProviderEntity
 import com.serviseyem.data.StoreEntity
 
 enum class MapMode(val label: String, val icon: String, val hint: String) {
-    STANDARD_2D("الخريطة الطبيعية", "🗺️", "الخريطة العادية الكاملة بدون إمالة"),
     VELA_3D("Vela 3D", "🏙️", "خريطة شوارع ومباني ثلاثية الأبعاد تفاعلية"),
     AERIAL_OAM("الصور الجوية OAM", "🛰️", "صور جوية وأقمار صناعية فائقة الدقة"),
     AR_VPS("واقع معزز VPS", "📷", "الرؤية الحاسوبية المباشرة عبر الكاميرا"),
@@ -30,12 +29,12 @@ class MapScreenState(
     selectedCity: String = "الكل",
     searchQuery: String = "",
     maxRangeKm: Float = 25.0f,
-    initialMode: MapMode = MapMode.STANDARD_2D
+    initialMode: MapMode = MapMode.VELA_3D
 ) {
     var currentMapMode by mutableStateOf(initialMode)
     var isRadarMode by mutableStateOf(isRadarMode)
     var isSatelliteMode by mutableStateOf(true)
-    var currentMapLayer by mutableStateOf("esri_world_imagery")
+    var currentMapLayer by mutableStateOf("google_satellite")
     var isHeatmapActive by mutableStateOf(isHeatmapActive)
     var selectedCategory by mutableStateOf(selectedCategory)
     var selectedCity by mutableStateOf(selectedCity)
@@ -44,57 +43,18 @@ class MapScreenState(
 
     var zoomScale by mutableFloatStateOf(1.0f)
     var panOffset by mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
-    var recenterTrigger by mutableIntStateOf(0)
-    var tiltAngle by mutableFloatStateOf(0f)
-    var is3DBuildingsActive by mutableStateOf(false)
-    var isLabelsOverlayActive by mutableStateOf(true)
-
-    // New Local Map Feature States
-    var isGnssPanelOpen by mutableStateOf(false)
-    var isDeadZoneOverlayActive by mutableStateOf(false)
-    var isReliabilityLayerActive by mutableStateOf(false)
-    var isRoadSafetyActive by mutableStateOf(false)
-    var isAddOsmDialogOpen by mutableStateOf(false)
-    var isRoutePlannerOpen by mutableStateOf(false)
-    var isNightModeActive by mutableStateOf(false)
-    var isNasaGibsActive by mutableStateOf(false)
-    var gibsProduct by mutableStateOf("viirs_noaa20")
-    var isEoxCloudlessActive by mutableStateOf(false)
-    var isEsriImageryActive by mutableStateOf(false)
-    var eumetEnabled by mutableStateOf(false)
-    var eumetLayerName by mutableStateOf("")
-    // [نظام خرائط وملاحة عالمي - ملكنا]
-    var isDataSaverActive by mutableStateOf(false)
-    var isMoreLayersSheetOpen by mutableStateOf(false)
-    var isEarthquakeLayerActive by mutableStateOf(false)
-    var lastEarthquakeUpdateTime by mutableStateOf<Long?>(null)
-    var earthquakeCount by mutableIntStateOf(0)
-    var isEarthquakeBottomSheetOpen by mutableStateOf(false)
-    var earthquakeUpdateTrigger by mutableIntStateOf(0)
-    var isEarthquakeLoading by mutableStateOf(false)
-    var isGroupTrackingActive by mutableStateOf(false)
-    var currentGroupCode by mutableStateOf("")
-    var isContextualSuggestionVisible by mutableStateOf(true)
+    var tiltAngle by mutableFloatStateOf(30f)
+    var is3DBuildingsActive by mutableStateOf(true)
 
     var selectedEntity by mutableStateOf<Any?>(null)
-    var selectedSearchPlace by mutableStateOf<com.serviseyem.ui.screens.map.utils.StreetOrLandmark?>(null)
     var bookingProviderTarget by mutableStateOf<ProviderEntity?>(null)
-    var pendingNavDestination by mutableStateOf<com.serviseyem.ui.screens.map.utils.StreetOrLandmark?>(null)
     var isAlephDialogOpen by mutableStateOf(false)
     var alephSelectedEntity by mutableStateOf<Any?>(null)
-
-    var activeRouteCoords by mutableStateOf<List<Pair<Double, Double>>>(emptyList())
-    var alternativeRouteCoords by mutableStateOf<List<List<Pair<Double, Double>>>>(emptyList())
-    var activeRouteDestinationName by mutableStateOf("")
-    var activeCorridorPois by mutableStateOf<List<com.serviseyem.navigation.CorridorPoi>>(emptyList())
-    var mapEngineController by mutableStateOf<com.serviseyem.ui.screens.map.engine.MapEngineController?>(null)
-    var useLegacyLeafletFallback by mutableStateOf(false)
 
     val dynamicOffsets = mutableStateMapOf<String, Pair<Double, Double>>()
 
     fun resetSelection() {
         selectedEntity = null
-        selectedSearchPlace = null
         bookingProviderTarget = null
     }
 
@@ -104,63 +64,18 @@ class MapScreenState(
 
     companion object {
         val Saver: Saver<MapScreenState, *> = listSaver(
-            save = {
-                listOf(
-                    it.isRadarMode,
-                    it.isHeatmapActive,
-                    it.selectedCategory,
-                    it.selectedCity,
-                    it.searchQuery,
-                    it.maxRangeKm,
-                    it.currentMapMode.name,
-                    it.currentMapLayer,
-                    it.tiltAngle,
-                    it.is3DBuildingsActive,
-                    it.isNightModeActive,
-                    it.isNasaGibsActive,
-                    it.gibsProduct,
-                    it.isEoxCloudlessActive,
-                    it.isEsriImageryActive,
-                    it.eumetEnabled,
-                    it.eumetLayerName,
-                    it.isEarthquakeLayerActive,
-                    it.isDeadZoneOverlayActive,
-                    it.isReliabilityLayerActive,
-                    it.isRoadSafetyActive,
-                    it.isContextualSuggestionVisible,
-                    it.isDataSaverActive,
-                    it.isLabelsOverlayActive
-                )
-            },
-            restore = { saved ->
-                val mode = try { MapMode.valueOf(saved.getOrNull(6) as? String ?: "STANDARD_2D") } catch (_: Exception) { MapMode.STANDARD_2D }
+            save = { listOf(it.isRadarMode, it.isHeatmapActive, it.selectedCategory, it.selectedCity, it.searchQuery, it.maxRangeKm, it.currentMapMode.name) },
+            restore = {
+                val mode = try { MapMode.valueOf(it.getOrNull(6) as? String ?: "VELA_3D") } catch (e: Exception) { MapMode.VELA_3D }
                 MapScreenState(
-                    isRadarMode = saved[0] as Boolean,
-                    isHeatmapActive = saved[1] as Boolean,
-                    selectedCategory = saved[2] as String,
-                    selectedCity = saved[3] as String,
-                    searchQuery = saved[4] as String,
-                    maxRangeKm = (saved[5] as Number).toFloat(),
+                    isRadarMode = it[0] as Boolean,
+                    isHeatmapActive = it[1] as Boolean,
+                    selectedCategory = it[2] as String,
+                    selectedCity = it[3] as String,
+                    searchQuery = it[4] as String,
+                    maxRangeKm = (it[5] as Number).toFloat(),
                     initialMode = mode
-                ).apply {
-                    currentMapLayer = (saved.getOrNull(7) as? String) ?: "esri_world_imagery"
-                    tiltAngle = (saved.getOrNull(8) as? Number)?.toFloat() ?: 0f
-                    is3DBuildingsActive = (saved.getOrNull(9) as? Boolean) ?: false
-                    isNightModeActive = (saved.getOrNull(10) as? Boolean) ?: false
-                    isNasaGibsActive = (saved.getOrNull(11) as? Boolean) ?: false
-                    gibsProduct = (saved.getOrNull(12) as? String) ?: "viirs_noaa20"
-                    isEoxCloudlessActive = (saved.getOrNull(13) as? Boolean) ?: false
-                    isEsriImageryActive = (saved.getOrNull(14) as? Boolean) ?: false
-                    eumetEnabled = (saved.getOrNull(15) as? Boolean) ?: false
-                    eumetLayerName = (saved.getOrNull(16) as? String) ?: ""
-                    isEarthquakeLayerActive = (saved.getOrNull(17) as? Boolean) ?: false
-                    isDeadZoneOverlayActive = (saved.getOrNull(18) as? Boolean) ?: false
-                    isReliabilityLayerActive = (saved.getOrNull(19) as? Boolean) ?: false
-                    isRoadSafetyActive = (saved.getOrNull(20) as? Boolean) ?: false
-                    isContextualSuggestionVisible = (saved.getOrNull(21) as? Boolean) ?: true
-                    isDataSaverActive = (saved.getOrNull(22) as? Boolean) ?: false
-                    isLabelsOverlayActive = (saved.getOrNull(23) as? Boolean) ?: true
-                }
+                )
             }
         )
     }

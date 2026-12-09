@@ -57,94 +57,71 @@ fun MapBottomSheet(
     val context = LocalContext.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
-    // Extract standardized information using remember(entity) to prevent recomposition loops
-    val details = remember(entity) {
-        when (entity) {
-            is ProviderEntity -> {
-                BottomSheetEntityDetails(
-                    title = entity.name,
-                    subtitle = entity.customCategoryName.ifEmpty { entity.specialization.ifEmpty { entity.profession } },
-                    categoryLabel = "👷 فني صيانة معتمد",
-                    badgeColor = Color(0xFF00E5FF),
-                    rating = entity.rating.toDouble(),
-                    phone = entity.phone,
-                    imageUrl = entity.profileImage.ifEmpty { entity.coverImage },
-                    isAvailable = entity.isAvailable,
-                    lat = entity.latitude,
-                    lng = entity.longitude
-                )
-            }
-            is StoreEntity -> {
-                val isMedical = entity.sectionId.contains("medical") || entity.categoryId.contains("medical") || entity.name.contains("طبي") || entity.name.contains("صيدلية")
-                val isRestaurant = !isMedical && (entity.sectionId.contains("restaurant") || entity.categoryId.contains("restaurant") || entity.name.contains("مطعم") || entity.name.contains("كافيه"))
-                BottomSheetEntityDetails(
-                    title = entity.name,
-                    subtitle = entity.description.take(50).ifEmpty { if (isMedical) "خدمات طبية وصيدلانية" else "محل تجاري معتمد" },
-                    categoryLabel = if (isMedical) "🏥 مركز طبي / صيدلية" else if (isRestaurant) "🍔 مطعم / كافيه" else "🏪 متجر معتمد",
-                    badgeColor = if (isMedical) Color(0xFFEC4899) else if (isRestaurant) Color(0xFFF59E0B) else Color(0xFF10B981),
-                    rating = entity.rating.toDouble(),
-                    phone = entity.phone,
-                    imageUrl = entity.logoImage.ifEmpty { entity.coverImage },
-                    isAvailable = entity.isActive,
-                    lat = entity.latitude,
-                    lng = entity.longitude
-                )
-            }
-            is PropertyEntity -> {
-                BottomSheetEntityDetails(
-                    title = entity.title,
-                    subtitle = "${entity.price} ${entity.currency} - ${entity.description.take(40)}",
-                    categoryLabel = "🏠 عقار معروض",
-                    badgeColor = Color(0xFF8B5CF6),
-                    rating = 5.0,
-                    phone = entity.phone,
-                    imageUrl = entity.images.firstOrNull() ?: "",
-                    isAvailable = entity.isActive,
-                    lat = entity.latitude,
-                    lng = entity.longitude
-                )
-            }
-            else -> {
-                BottomSheetEntityDetails(
-                    title = "موقع محدد",
-                    subtitle = "نقطة على الخريطة",
-                    categoryLabel = "📍 خريطة",
-                    badgeColor = Color(0xFF00E5FF),
-                    rating = 5.0,
-                    phone = "",
-                    imageUrl = "",
-                    isAvailable = true,
-                    lat = 0.0,
-                    lng = 0.0
-                )
-            }
+    // Extract standardized information
+    var title by remember { mutableStateOf("") }
+    var subtitle by remember { mutableStateOf("") }
+    var categoryLabel by remember { mutableStateOf("") }
+    var badgeColor by remember { mutableStateOf(Color(0xFF00E5FF)) }
+    var rating by remember { mutableDoubleStateOf(5.0) }
+    var phone by remember { mutableStateOf("") }
+    var imageUrl by remember { mutableStateOf("") }
+    var isAvailable by remember { mutableStateOf(true) }
+    var lat by remember { mutableDoubleStateOf(0.0) }
+    var lng by remember { mutableDoubleStateOf(0.0) }
+
+    when (entity) {
+        is ProviderEntity -> {
+            title = entity.name
+            subtitle = entity.customCategoryName.ifEmpty { entity.specialization.ifEmpty { entity.profession } }
+            categoryLabel = "👷 فني صيانة معتمد"
+            badgeColor = Color(0xFF00E5FF)
+            rating = entity.rating.toDouble()
+            phone = entity.phone
+            imageUrl = entity.profileImage.ifEmpty { entity.coverImage }
+            isAvailable = entity.isAvailable
+            lat = entity.latitude
+            lng = entity.longitude
+        }
+        is StoreEntity -> {
+            title = entity.name
+            val isMedical = entity.sectionId.contains("medical") || entity.categoryId.contains("medical") || entity.name.contains("طبي") || entity.name.contains("صيدلية")
+            val isRestaurant = !isMedical && (entity.sectionId.contains("restaurant") || entity.categoryId.contains("restaurant") || entity.name.contains("مطعم") || entity.name.contains("كافيه"))
+            
+            categoryLabel = if (isMedical) "🏥 مركز طبي / صيدلية" else if (isRestaurant) "🍔 مطعم / كافيه" else "🏪 متجر معتمد"
+            badgeColor = if (isMedical) Color(0xFFEC4899) else if (isRestaurant) Color(0xFFF59E0B) else Color(0xFF10B981)
+            subtitle = entity.description.take(50).ifEmpty { if (isMedical) "خدمات طبية وصيدلانية" else "محل تجاري معتمد" }
+            rating = entity.rating.toDouble()
+            phone = entity.phone
+            imageUrl = entity.logoImage.ifEmpty { entity.coverImage }
+            isAvailable = entity.isActive
+            lat = entity.latitude
+            lng = entity.longitude
+        }
+        is PropertyEntity -> {
+            title = entity.title
+            subtitle = "${entity.price} ${entity.currency} - ${entity.description.take(40)}"
+            categoryLabel = "🏠 عقار معروض"
+            badgeColor = Color(0xFF8B5CF6)
+            rating = 5.0
+            phone = entity.phone
+            imageUrl = entity.images.firstOrNull() ?: ""
+            isAvailable = entity.isActive
+            lat = entity.latitude
+            lng = entity.longitude
         }
     }
-
-    val title = details.title
-    val subtitle = details.subtitle
-    val categoryLabel = details.categoryLabel
-    val badgeColor = details.badgeColor
-    val rating = details.rating
-    val phone = details.phone
-    val imageUrl = details.imageUrl
-    val isAvailable = details.isAvailable
-    val lat = details.lat
-    val lng = details.lng
 
     val distanceMeters = MapDistanceCalculator.calculateDistanceMeters(userLat, userLng, lat, lng)
     val distanceText = MapDistanceCalculator.formatDistance(distanceMeters)
     val etaText = MapDistanceCalculator.computeEta(distanceMeters)
 
-    // [نظام خرائط وملاحة عالمي - ملكنا]
     Surface(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        color = Color(0xFF0B1220),
-        border = BorderStroke(1.dp, Color(0xFF3A6BFF).copy(alpha = 0.45f)),
+        color = Color(0xFF0F172A),
+        border = BorderStroke(1.dp, Color(0xFF1E293B)),
         shadowElevation = 16.dp,
         modifier = modifier
             .fillMaxWidth()
-            .widthIn(max = 600.dp)
             .testTag("map_bottom_sheet")
     ) {
         Column(
@@ -231,26 +208,25 @@ fun MapBottomSheet(
 
                 // Close & Share & Navigation Row
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Consolidated Share Location & Details
+                    // Share Location
                     IconButton(
                         onClick = {
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                             try {
                                 val mapUrl = "https://www.google.com/maps/search/?api=1&query=$lat,$lng"
-                                val phoneLine = if (phone.isNotBlank()) "\n📞 الهاتف: $phone" else ""
-                                val shareText = "📍 $title\n🏷️ $subtitle ($categoryLabel)$phoneLine\n🗺️ الموقع على الخريطة:\n$mapUrl\nعبر تطبيق دليل خدمات اليمن"
+                                val shareText = "📍 $title\n$subtitle\nالموقع على الخريطة:\n$mapUrl"
                                 val intent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, shareText)
                                 }
-                                context.startActivity(Intent.createChooser(intent, "مشاركة الموقع والبيانات"))
+                                context.startActivity(Intent.createChooser(intent, "مشاركة الموقع"))
                             } catch (e: Exception) {
-                                android.util.Log.w("MapBottomSheet", "Map action error: ${e.message}", e)
+                                e.printStackTrace()
                             }
                         },
-                        modifier = Modifier.size(48.dp).testTag("share_location_btn")
+                        modifier = Modifier.size(32.dp).testTag("share_location_btn")
                     ) {
-                        Icon(Icons.Default.Share, contentDescription = "مشاركة الموقع", tint = Color(0xFF38BDF8), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Share, contentDescription = "مشاركة الموقع", tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
                     }
 
                     // Internal App Navigation
@@ -260,9 +236,29 @@ fun MapBottomSheet(
                             onDismiss()
                             onStartNavigation?.invoke(lat, lng, title)
                         },
-                        modifier = Modifier.size(48.dp).testTag("internal_nav_btn")
+                        modifier = Modifier.size(32.dp).testTag("internal_nav_btn")
                     ) {
-                        Icon(Icons.Default.Navigation, contentDescription = "بدء الملاحة في تطبيقنا", tint = Color(0xFF5B86FF), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Navigation, contentDescription = "بدء الملاحة في تطبيقنا", tint = Color(0xFF10B981), modifier = Modifier.size(18.dp))
+                    }
+
+                    // Share Button (زر مشاركة البيانات)
+                    IconButton(
+                        onClick = {
+                            try {
+                                val shareText = "📍 $title\n🏷️ $subtitle ($categoryLabel)\n📞 الهاتف: $phone\n🗺️ تمت المشاركة عبر تطبيق دليل خدمات اليمن"
+                                val sendIntent = Intent().apply {
+                                    action = Intent.ACTION_SEND
+                                    putExtra(Intent.EXTRA_TEXT, shareText)
+                                    type = "text/plain"
+                                }
+                                context.startActivity(Intent.createChooser(sendIntent, "مشاركة بيانات الخدمة"))
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                            }
+                        },
+                        modifier = Modifier.size(32.dp).testTag("share_entity_btn")
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = "مشاركة", tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
                     }
 
                     // Close Button
@@ -271,7 +267,7 @@ fun MapBottomSheet(
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                             onDismiss()
                         },
-                        modifier = Modifier.size(48.dp).testTag("close_bottom_sheet_btn")
+                        modifier = Modifier.size(32.dp).testTag("close_bottom_sheet_btn")
                     ) {
                         Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color(0xFF94A3B8), modifier = Modifier.size(20.dp))
                     }
@@ -339,7 +335,7 @@ fun MapBottomSheet(
                                     val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
-                                    android.util.Log.w("MapBottomSheet", "Map action error: ${e.message}", e)
+                                    e.printStackTrace()
                                 }
                             },
                             shape = RoundedCornerShape(10.dp),
@@ -350,7 +346,7 @@ fun MapBottomSheet(
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 48.dp)
+                                .height(38.dp)
                                 .testTag("call_action_btn")
                         ) {
                             Icon(Icons.Default.Phone, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -379,7 +375,7 @@ fun MapBottomSheet(
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                             modifier = Modifier
                                 .weight(1.1f)
-                                .defaultMinSize(minHeight = 48.dp)
+                                .height(38.dp)
                                 .testTag("whatsapp_action_btn")
                         ) {
                             Text("💬", fontSize = 13.sp)
@@ -402,7 +398,7 @@ fun MapBottomSheet(
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
+                            .height(38.dp)
                             .testTag("chat_action_btn")
                     ) {
                         Icon(Icons.Default.MailOutline, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -446,7 +442,7 @@ fun MapBottomSheet(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         modifier = Modifier
                             .weight(1.4f)
-                            .defaultMinSize(minHeight = 48.dp)
+                            .height(40.dp)
                             .testTag("book_entity_btn")
                     ) {
                         Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -468,7 +464,7 @@ fun MapBottomSheet(
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
+                            .height(40.dp)
                             .testTag("view_details_action_btn")
                     ) {
                         Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -490,7 +486,7 @@ fun MapBottomSheet(
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                         modifier = Modifier
                             .weight(0.95f)
-                            .defaultMinSize(minHeight = 48.dp)
+                            .height(40.dp)
                             .testTag("aleph_assistant_action_btn")
                     ) {
                         Text("👁️ Aleph", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
@@ -500,17 +496,3 @@ fun MapBottomSheet(
         }
     }
 }
-
-private data class BottomSheetEntityDetails(
-    val title: String,
-    val subtitle: String,
-    val categoryLabel: String,
-    val badgeColor: Color,
-    val rating: Double,
-    val phone: String,
-    val imageUrl: String,
-    val isAvailable: Boolean,
-    val lat: Double,
-    val lng: Double
-)
-

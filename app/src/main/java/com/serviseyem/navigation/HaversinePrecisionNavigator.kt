@@ -45,9 +45,6 @@ object HaversinePrecisionNavigator {
         return EARTH_RADIUS_METERS * c
     }
 
-    /**
-     * Alias for distanceMeters used by offline search and nearest place queries.
-     */
     fun calculateDistance(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double =
         distanceMeters(lat1, lon1, lat2, lon2)
 
@@ -223,100 +220,5 @@ object HaversinePrecisionNavigator {
         if (totalDistanceMeters <= 0.0) return 1.0f
         val completed = totalDistanceMeters - remainingDistanceMeters
         return (completed / totalDistanceMeters).toFloat().coerceIn(0.0f, 1.0f)
-    }
-
-    data class RouteProjection(
-        val alongMeters: Double,
-        val crossTrackMeters: Double,
-        val signedCrossTrackMeters: Double,
-        val remainingRouteMeters: Double,
-        val totalRouteMeters: Double
-    )
-
-    /**
-     * Bounded perpendicular/endpoint distance in meters from point (latP, lonP)
-     * to finite geodesic segment (lat1, lon1) -> (lat2, lon2).
-     */
-    fun nearestDistanceToSegmentMeters(
-        latP: Double, lonP: Double,
-        lat1: Double, lon1: Double,
-        lat2: Double, lon2: Double
-    ): Double {
-        val segLen = distanceMeters(lat1, lon1, lat2, lon2)
-        if (segLen < 0.5) return distanceMeters(latP, lonP, lat1, lon1)
-        val along = alongTrackDistance(latP, lonP, lat1, lon1, lat2, lon2)
-        return when {
-            along < 0.0 -> distanceMeters(latP, lonP, lat1, lon1)
-            along > segLen -> distanceMeters(latP, lonP, lat2, lon2)
-            else -> abs(crossTrackDistance(latP, lonP, lat1, lon1, lat2, lon2))
-        }
-    }
-
-    /**
-     * Projects any coordinate onto a route polyline to find cumulative along-route position,
-     * perpendicular offset (with side), and exact remaining road distance.
-     */
-    fun projectOntoRoute(
-        latP: Double,
-        lonP: Double,
-        routePoints: List<RoutePoint>
-    ): RouteProjection? {
-        if (routePoints.size < 2) return null
-        var totalLen = 0.0
-        val segLens = DoubleArray(routePoints.size - 1)
-        for (i in 0 until routePoints.size - 1) {
-            val len = distanceMeters(
-                routePoints[i].lat, routePoints[i].lon,
-                routePoints[i + 1].lat, routePoints[i + 1].lon
-            )
-            segLens[i] = len
-            totalLen += len
-        }
-        if (totalLen < 1.0) {
-            val d = distanceMeters(latP, lonP, routePoints.first().lat, routePoints.first().lon)
-            return RouteProjection(0.0, d, d, d, totalLen)
-        }
-
-        var bestDist = Double.MAX_VALUE
-        var bestSignedXt = 0.0
-        var bestAlong = 0.0
-        var cumBefore = 0.0
-
-        for (i in 0 until routePoints.size - 1) {
-            val p1 = routePoints[i]
-            val p2 = routePoints[i + 1]
-            val segLen = segLens[i]
-            if (segLen < 0.5) {
-                val d = distanceMeters(latP, lonP, p1.lat, p1.lon)
-                if (d < bestDist) {
-                    bestDist = d
-                    bestSignedXt = d
-                    bestAlong = cumBefore
-                }
-            } else {
-                val rawAlong = alongTrackDistance(latP, lonP, p1.lat, p1.lon, p2.lat, p2.lon)
-                val rawXt = crossTrackDistance(latP, lonP, p1.lat, p1.lon, p2.lat, p2.lon)
-                val (dist, clampedAlong) = when {
-                    rawAlong < 0.0 -> distanceMeters(latP, lonP, p1.lat, p1.lon) to 0.0
-                    rawAlong > segLen -> distanceMeters(latP, lonP, p2.lat, p2.lon) to segLen
-                    else -> abs(rawXt) to rawAlong
-                }
-                if (dist < bestDist) {
-                    bestDist = dist
-                    bestSignedXt = rawXt
-                    bestAlong = cumBefore + clampedAlong
-                }
-            }
-            cumBefore += segLen
-        }
-
-        val remaining = (totalLen - bestAlong).coerceAtLeast(0.0)
-        return RouteProjection(
-            alongMeters = bestAlong.coerceIn(0.0, totalLen),
-            crossTrackMeters = bestDist,
-            signedCrossTrackMeters = bestSignedXt,
-            remainingRouteMeters = remaining,
-            totalRouteMeters = totalLen
-        )
     }
 }

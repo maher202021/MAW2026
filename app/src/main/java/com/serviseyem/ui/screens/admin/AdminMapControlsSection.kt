@@ -79,8 +79,8 @@ fun AdminMapControlsSection(
     var defaultBaseLayer by remember(settingsState.defaultMapBaseLayer) {
         mutableStateOf(
             when (settingsState.defaultMapBaseLayer) {
-                "esri_world_imagery", "osm_ar", "eox_cloudless", "opentopomap" -> settingsState.defaultMapBaseLayer
-                else -> "esri_world_imagery"
+                "osm_ar", "esri_world_imagery", "eox_cloudless", "opentopomap" -> settingsState.defaultMapBaseLayer
+                else -> "osm_ar"
             }
         )
     }
@@ -129,8 +129,8 @@ fun AdminMapControlsSection(
         isMapFeatureEnabled = settingsState.isMapFeatureEnabled
         showMapToVisitors = settingsState.showMapToVisitors
         defaultBaseLayer = when (settingsState.defaultMapBaseLayer) {
-            "esri_world_imagery", "osm_ar", "eox_cloudless", "opentopomap" -> settingsState.defaultMapBaseLayer
-            else -> "esri_world_imagery"
+            "osm_ar", "esri_world_imagery", "eox_cloudless", "opentopomap" -> settingsState.defaultMapBaseLayer
+            else -> "osm_ar"
         }
         showProvidersOnMap = settingsState.showProvidersOnMap
         showStoresOnMap = settingsState.showStoresOnMap
@@ -152,7 +152,7 @@ fun AdminMapControlsSection(
     fun persistMapSettings(toastMessage: String = "✅ تم حفظ ومزامنة إعدادات وطبقات الخريطة مع Firestore") {
         val updated = settingsState.copy(
             isMapFeatureEnabled = isMapFeatureEnabled,
-            mapProvider = "LEAFLET_OSM",
+            mapProvider = "MAPLIBRE_NATIVE",
             defaultMapBaseLayer = defaultBaseLayer,
             showMapToVisitors = showMapToVisitors,
             showProvidersOnMap = showProvidersOnMap,

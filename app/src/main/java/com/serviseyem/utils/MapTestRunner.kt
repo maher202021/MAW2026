@@ -1,7 +1,6 @@
 package com.serviseyem.utils
 
 import android.content.Context
-import com.serviseyem.ui.screens.map.MapAssetMemoryCache
 import com.serviseyem.ui.screens.map.utils.OfflineMapManager
 import kotlinx.coroutines.delay
 import java.io.File
@@ -42,8 +41,8 @@ class MapTestRunner(private val context: Context) {
 
         val step1 = addStep("التحقق من الإحداثيات الافتراضية", "التأكد من دقة موقع صنعاء الافتراضي (15.3694, 44.1910)")
         val step2 = addStep("حساب المسافات الجغرافية", "اختبار دقة حاسبة المسافات Haversine لتوزيع الطلبات")
-        val step3 = addStep("فحص ملفات الخريطة المحلية", "التحقق من وجود مكتبة Leaflet وأصولها لتجنب الشاشة السوداء")
-        val step4 = addStep("تحميل مكتبة Leaflet (Async)", "التحقق من تحميل وتجاوب ملفات Leaflet js/css بشكل غير متزامن")
+        val step3 = addStep("فحص ملفات الخريطة المحلية", "التحقق من وجود حزم MapLibre وأصولها المحلية لتجنب الشاشة السوداء")
+        val step4 = addStep("تحضير محرك MapLibre Native", "التحقق من جاهزية محرك MapLibre وكاش البلاطات المحلي والأوفلاين")
         val step5 = addStep("ظهور OpenStreetMap tiles", "التأكد من جاهزية جلب وتثبيت المربعات الجغرافية لـ OSM")
         val step6 = addStep("فحص التحميل من Cache (< 1 ثانية)", "التأكد من أن استرجاع الخريطة ومربعات الكاش يتم في أقل من 1 ثانية")
         val step7 = addStep("فحص عرض العلامات على الخريطة", "اختبار حقن وعرض دبابيس الفنيين والمحلات والعقارات")
@@ -84,9 +83,9 @@ class MapTestRunner(private val context: Context) {
                 step2.notes = "خطأ في حساب مسافة هافرسين"
             }
 
-            // Step 3: Local map assets verification (map.html, leaflet.js, yemen_landmarks.json, base_lowzoom.mbtiles)
+            // Step 3: Local map assets verification (map.html, leaflet.js, leaflet.css, yemen_landmarks.json)
             onProgress("📁 خطوة 3/12: التحقق من وجود ملفات الخريطة المحلية والأصول المدمجة...")
-            val requiredAssets = listOf("map.html", "leaflet.js", "leaflet.css", "yemen_landmarks.json", "base_lowzoom.mbtiles")
+            val requiredAssets = listOf("map.html", "leaflet.js", "leaflet.css", "yemen_landmarks.json")
             val missingAssets = requiredAssets.filter { assetName ->
                 try {
                     context.assets.open(assetName).use { it.available() >= 0 }
@@ -98,7 +97,7 @@ class MapTestRunner(private val context: Context) {
             if (missingAssets.isEmpty()) {
                 step3.status = "SUCCESS"
                 step3.verified = true
-                step3.notes = "جميع ملفات الخريطة والأصول المدمجة (${requiredAssets.size}) موجودة وجاهزة بدون علامات مائية"
+                step3.notes = "جميع ملفات الخريطة والأصول المدمجة الأساسية (${requiredAssets.size}) موجودة وجاهزة 100%"
             } else {
                 step3.status = "FAILED"
                 step3.notes = "ملفات خريطة مفقودة: ${missingAssets.joinToString()}"

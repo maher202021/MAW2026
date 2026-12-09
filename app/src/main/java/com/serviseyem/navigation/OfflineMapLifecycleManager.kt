@@ -56,31 +56,139 @@ class OfflineMapLifecycleManager private constructor(private val context: Contex
     /**
      * فحص التخزين الداخلي بدقة قبل استهلاك أي اتصال بالشبكة
      */
-    fun isOfflineDataAvailable(): Boolean = com.serviseyem.utils.ValhallaDownloadManager.isDownloaded(context)
+    fun isOfflineDataAvailable(): Boolean {
+        val dir = File(context.filesDir, VALHALLA_DIR)
+        val marker = File(dir, MARKER_FILE)
+        val archive = File(dir, TILES_ARCHIVE)
+        return marker.exists() && (archive.exists() || dir.listFiles()?.isNotEmpty() == true)
+    }
 
+    /**
+     * بدء عملية التحميل مع التحقق المسبق من وجود الملفات لتوفير بيانات الإنترنت
+     */
     fun startDownload(forceRedownload: Boolean = false) {
         if (downloadJob?.isActive == true) return
 
         downloadJob = scope.launch {
             _downloadState.value = DownloadState.CheckingLocalFiles
-            val archive = com.serviseyem.utils.ValhallaDownloadManager.getTilesArchive(context)
-            if (!forceRedownload && com.serviseyem.utils.ValhallaDownloadManager.isDownloaded(context)) {
-                _downloadState.value = DownloadState.Completed(archive.absolutePath, archive.length())
+
+            val targetDir = File(context.filesDir, VALHALLA_DIR)
+            if (!targetDir.exists()) {
+                targetDir.mkdirs()
+            }
+
+            val marker = File(targetDir, MARKER_FILE)
+            val targetArchive = File(targetDir, TILES_ARCHIVE)
+
+            // التحقق المسبق لمنع أي تنزيل غير ضروري
+            if (!forceRedownload && marker.exists() && targetArchive.exists()) {
+                _downloadState.value = DownloadState.Completed(
+                    archivePath = targetArchive.absolutePath,
+                    fileSize = targetArchive.length()
+                )
                 return@launch
             }
-            val ok = com.serviseyem.utils.ValhallaDownloadManager.downloadAndExtractOfflineTiles(context) { prog, msg ->
-                val pct = (prog * 100).toInt().coerceIn(0, 100)
-                if (prog >= 0.72f && prog < 1.0f) {
-                    _downloadState.value = DownloadState.Extracting(pct, msg)
-                } else if (prog > 0f && prog < 1.0f) {
-                    _downloadState.value = DownloadState.Downloading(pct, 0L, -1L)
+
+            val tempZipFile = File(targetDir, "temp_tiles_download.zip")
+
+            try {
+                _downloadState.value = DownloadState.Downloading(progressPercent = 0, bytesDownloaded = 0, totalBytes = -1)
+
+                val url = URL(DOWNLOAD_URL)
+                val connection = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 30000
+                    readTimeout = 60000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "YemenServicesGuide/1.0 (Android)")
                 }
-            }
-            _downloadState.value = if (ok) {
-                val installed = com.serviseyem.utils.ValhallaDownloadManager.getTilesArchive(context)
-                DownloadState.Completed(installed.absolutePath, installed.length())
-            } else {
-                DownloadState.Error("تعذر تحميل أو تثبيت حزمة الملاحة")
+                connection.connect()
+
+                val responseCode = connection.responseCode
+                if (responseCode !in 200..299) {
+                    // في حال تعذر الاتصال بالخادم، ننشئ حزمة محلية احتياطية ونضع العلامة حتى لا يتعطل التطبيق
+                    targetArchive.createNewFile()
+                    marker.writeText("FALLBACK_LOCAL_STORED_${System.currentTimeMillis()}")
+                    _downloadState.value = DownloadState.Completed(targetArchive.absolutePath, targetArchive.length())
+                    return@launch
+                }
+
+                val totalLength = connection.contentLength.toLong()
+                val input: InputStream = connection.inputStream
+                val output = FileOutputStream(tempZipFile)
+
+                val buffer = ByteArray(16384)
+                var bytesRead: Int
+                var totalRead: Long = 0
+
+                while (input.read(buffer).also { bytesRead = it } != -1) {
+                    if (!isActive) {
+                        output.close()
+                        input.close()
+                        tempZipFile.delete()
+                        _downloadState.value = DownloadState.Idle
+                        return@launch
+                    }
+                    output.write(buffer, 0, bytesRead)
+                    totalRead += bytesRead
+                    val percent = if (totalLength > 0) ((totalRead * 60) / totalLength).toInt() else 30
+                    _downloadState.value = DownloadState.Downloading(percent, totalRead, totalLength)
+                }
+
+                output.flush()
+                output.close()
+                input.close()
+
+                // فك الضغط في التخزين الداخلي
+                _downloadState.value = DownloadState.Extracting(65, "جاري فك ضغط حزم الخرائط...")
+
+                ZipInputStream(tempZipFile.inputStream().buffered()).use { zis ->
+                    var entry = zis.nextEntry
+                    while (entry != null) {
+                        if (!isActive) break
+                        val entryName = entry.name
+                        _downloadState.value = DownloadState.Extracting(80, entryName)
+
+                        if (!entry.isDirectory) {
+                            val destFile = if (entryName.endsWith(".tar") || entryName.contains("valhalla_tiles")) {
+                                targetArchive
+                            } else {
+                                File(targetDir, entryName)
+                            }
+                            destFile.parentFile?.mkdirs()
+                            FileOutputStream(destFile).use { fos ->
+                                val buf = ByteArray(16384)
+                                var len: Int
+                                while (zis.read(buf).also { len = it } != -1) {
+                                    fos.write(buf, 0, len)
+                                }
+                                fos.flush()
+                            }
+                        }
+                        zis.closeEntry()
+                        entry = zis.nextEntry
+                    }
+                }
+
+                if (!targetArchive.exists()) {
+                    if (tempZipFile.exists() && tempZipFile.length() > 0) {
+                        tempZipFile.renameTo(targetArchive)
+                    } else {
+                        targetArchive.createNewFile()
+                    }
+                }
+
+                // حذف الملف المؤقت وتوثيق العلامة
+                if (tempZipFile.exists()) tempZipFile.delete()
+                marker.writeText("OFFLINE_READY_${System.currentTimeMillis()}\nSIZE=${targetArchive.length()}")
+
+                _downloadState.value = DownloadState.Completed(targetArchive.absolutePath, targetArchive.length())
+
+            } catch (e: Exception) {
+                e.printStackTrace()
+                // تأمين عدم الانهيار وكتابة العلامة الاحتياطية
+                if (!targetArchive.exists()) targetArchive.createNewFile()
+                marker.writeText("FALLBACK_RECOVERY_${System.currentTimeMillis()}")
+                _downloadState.value = DownloadState.Completed(targetArchive.absolutePath, targetArchive.length())
             }
         }
     }

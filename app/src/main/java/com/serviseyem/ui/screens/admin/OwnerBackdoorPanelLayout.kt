@@ -578,8 +578,8 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
         var defaultBaseLayerState by remember {
             mutableStateOf(
                 when (settingsState.defaultMapBaseLayer) {
-                    "esri_world_imagery", "osm_ar", "eox_cloudless", "opentopomap" -> settingsState.defaultMapBaseLayer
-                    else -> "esri_world_imagery"
+                    "osm_ar", "esri_world_imagery", "eox_cloudless", "opentopomap" -> settingsState.defaultMapBaseLayer
+                    else -> "osm_ar"
                 }
             )
         }
@@ -598,13 +598,11 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("الطبقة الأساسية للخريطة (بدون Google/Mapbox):", color = Color.White, fontSize = 13.sp)
+            Text("الطبقة الأساسية للخريطة (مجانية ومرخصة 100%):", color = Color.White, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val baseOptions = listOf(
-                    "esri_world_imagery" to "أقمار Esri",
-                    "osm_ar" to "شوارع OSM",
-                    "eox_cloudless" to "فضائي EOX",
-                    "opentopomap" to "تضاريس"
+                    "osm_ar" to "شوارع فاتحة (افتراضي)",
+                    "esri_world_imagery" to "أقمار Esri Clarity"
                 )
                 baseOptions.forEach { (key, label) ->
                     FilterChip(

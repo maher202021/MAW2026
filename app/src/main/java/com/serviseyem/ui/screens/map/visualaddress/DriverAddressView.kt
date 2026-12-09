@@ -98,7 +98,7 @@ fun DriverAddressView(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = CardBorder, thickness = 0.5.dp)
+            Divider(color = CardBorder, thickness = 0.5.dp)
             Spacer(modifier = Modifier.height(10.dp))
 
             // Step 2: Offset to exact house/store

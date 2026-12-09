@@ -31,53 +31,35 @@ class NavigationForegroundService : Service() {
         const val EXTRA_DISTANCE = "EXTRA_DISTANCE"
         const val EXTRA_ETA = "EXTRA_ETA"
 
-        @Volatile
-        var isRunning = false
-
         fun startService(context: Context, instruction: String, distance: String, eta: String) {
-            try {
-                val intent = Intent(context, NavigationForegroundService::class.java).apply {
-                    action = ACTION_START
-                    putExtra(EXTRA_INSTRUCTION, instruction)
-                    putExtra(EXTRA_DISTANCE, distance)
-                    putExtra(EXTRA_ETA, eta)
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(intent)
-                } else {
-                    context.startService(intent)
-                }
-                isRunning = true
-            } catch (_: Exception) {
-                isRunning = false
+            val intent = Intent(context, NavigationForegroundService::class.java).apply {
+                action = ACTION_START
+                putExtra(EXTRA_INSTRUCTION, instruction)
+                putExtra(EXTRA_DISTANCE, distance)
+                putExtra(EXTRA_ETA, eta)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
             }
         }
 
         fun stopService(context: Context) {
-            if (!isRunning) return
-            try {
-                val intent = Intent(context, NavigationForegroundService::class.java).apply {
-                    action = ACTION_STOP
-                }
-                context.startService(intent)
-            } catch (_: Exception) {
-            } finally {
-                isRunning = false
+            val intent = Intent(context, NavigationForegroundService::class.java).apply {
+                action = ACTION_STOP
             }
+            context.startService(intent)
         }
 
         fun updateNotification(context: Context, instruction: String, distance: String, eta: String) {
-            if (!isRunning) return
-            try {
-                val intent = Intent(context, NavigationForegroundService::class.java).apply {
-                    action = ACTION_UPDATE
-                    putExtra(EXTRA_INSTRUCTION, instruction)
-                    putExtra(EXTRA_DISTANCE, distance)
-                    putExtra(EXTRA_ETA, eta)
-                }
-                context.startService(intent)
-            } catch (_: Exception) {
+            val intent = Intent(context, NavigationForegroundService::class.java).apply {
+                action = ACTION_UPDATE
+                putExtra(EXTRA_INSTRUCTION, instruction)
+                putExtra(EXTRA_DISTANCE, distance)
+                putExtra(EXTRA_ETA, eta)
             }
+            context.startService(intent)
         }
     }
 
@@ -93,7 +75,6 @@ class NavigationForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
-                isRunning = true
                 currentInstruction = intent.getStringExtra(EXTRA_INSTRUCTION) ?: "الملاحة قيد التشغيل..."
                 currentDistance = intent.getStringExtra(EXTRA_DISTANCE) ?: ""
                 currentEta = intent.getStringExtra(EXTRA_ETA) ?: ""
@@ -106,7 +87,6 @@ class NavigationForegroundService : Service() {
                 updateExistingNotification()
             }
             ACTION_STOP -> {
-                isRunning = false
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
@@ -114,37 +94,21 @@ class NavigationForegroundService : Service() {
         return START_STICKY
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        isRunning = false
-    }
-
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun startForegroundWithNotification() {
-        try {
-            val notification = buildNotification()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
-            }
-        } catch (_: SecurityException) {
-            isRunning = false
-            stopSelf()
-        } catch (_: Exception) {
-            isRunning = false
-            stopSelf()
+        val notification = buildNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
         }
     }
 
     private fun updateExistingNotification() {
-        try {
-            val notification = buildNotification()
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.notify(NOTIFICATION_ID, notification)
-        } catch (_: Exception) {
-        }
+        val notification = buildNotification()
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(NOTIFICATION_ID, notification)
     }
 
     private fun buildNotification(): Notification {

@@ -59,8 +59,8 @@ data class AdminSettingsEntity(
     val activeFontFamily: String = "CAIRO",
     // Map feature switches
     val isMapFeatureEnabled: Boolean = true,
-    val mapProvider: String = "LEAFLET_OSM",
-    val defaultMapBaseLayer: String = "esri_world_imagery",
+    val mapProvider: String = "MAPLIBRE_NATIVE",
+    val defaultMapBaseLayer: String = "osm_ar",
     val showMapToVisitors: Boolean = true,
     val showProvidersOnMap: Boolean = true,
     val showStoresOnMap: Boolean = true,
