@@ -74,10 +74,24 @@ fun MapScreenContent(
     var showMapErrorOverlay by remember { mutableStateOf(false) }
     var mapRetryCount by remember { mutableIntStateOf(0) }
     var webViewRef by remember { mutableStateOf<android.webkit.WebView?>(null) }
+    var pendingSearchFocus by remember { mutableStateOf<Triple<Double, Double, String>?>(null) }
     var showValhallaDialog by remember { mutableStateOf(false) }
     var isDownloadingValhalla by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var downloadStatusText by remember { mutableStateOf("") }
+
+    LaunchedEffect(webViewRef, pendingSearchFocus) {
+        val target = pendingSearchFocus ?: return@LaunchedEffect
+        val wv = webViewRef ?: return@LaunchedEffect
+        val quotedLabel = org.json.JSONObject.quote(target.third)
+        wv.post {
+            wv.evaluateJavascript(
+                "if (window.focusSearchLocation) { window.focusSearchLocation(${target.first}, ${target.second}, 17, $quotedLabel); }",
+                null
+            )
+        }
+        pendingSearchFocus = null
+    }
 
     androidx.activity.compose.BackHandler(enabled = true) {
         when {
@@ -348,19 +362,46 @@ fun MapScreenContent(
                 searchQuery = state.searchQuery,
                 onSearchQueryChange = { state.searchQuery = it },
                 onResultSelected = { result ->
+                    state.isRadarMode = false
+                    if (state.currentMapMode == MapMode.AR_VPS) {
+                        state.currentMapMode = MapMode.VELA_3D
+                    }
                     state.searchQuery = result.title
-                    state.panOffset = Offset.Zero
-                    state.zoomScale = 1.8f
-                    
-                    // التوجه السينمائي إلى الموقع المختار
-                    val script = "if (window.flyToLocation) { window.flyToLocation(${result.latitude}, ${result.longitude}, 18); }"
-                    webViewRef?.evaluateJavascript(script, null)
-                    
-                    // عرض تفاصيل العنصر فوراً إذا كان كياناً
+
+                    val quotedLabel = org.json.JSONObject.quote(result.title)
+                    val script = "if (window.focusSearchLocation) { window.focusSearchLocation(${result.latitude}, ${result.longitude}, 17, $quotedLabel); }"
+                    if (webViewRef != null) {
+                        webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+                    } else {
+                        pendingSearchFocus = Triple(result.latitude, result.longitude, result.title)
+                    }
+
                     when (val item = result.originalItem) {
-                        is ProviderEntity -> state.selectedEntity = item
-                        is StoreEntity -> state.selectedEntity = item
-                        is PropertyEntity -> state.selectedEntity = item
+                        is ProviderEntity -> {
+                            state.longPressedPoint = null
+                            state.selectedEntity = item
+                        }
+                        is StoreEntity -> {
+                            state.longPressedPoint = null
+                            state.selectedEntity = item
+                        }
+                        is PropertyEntity -> {
+                            state.longPressedPoint = null
+                            state.selectedEntity = item
+                        }
+                        else -> {
+                            state.selectedEntity = null
+                            val distMeters = com.serviseyem.navigation.HaversinePrecisionNavigator.distanceMeters(
+                                safeUserLat, safeUserLng, result.latitude, result.longitude
+                            )
+                            val distText = com.serviseyem.navigation.HaversinePrecisionNavigator.formatDistanceArabic(distMeters)
+                            state.longPressedPoint = LongPressedMapPoint(
+                                latitude = result.latitude,
+                                longitude = result.longitude,
+                                label = result.title,
+                                distanceText = distText
+                            )
+                        }
                     }
                 },
                 providers = providers,
@@ -410,6 +451,7 @@ fun MapScreenContent(
                     state.panOffset = Offset.Zero
                     state.zoomScale = 1.0f
                     viewModel.startLocationUpdates()
+                    webViewRef?.post { webViewRef?.evaluateJavascript("if (window.recenterUser) { window.recenterUser(); }", null) }
                 },
                 onOpenNavigationClick = {
                     val longPt = state.longPressedPoint

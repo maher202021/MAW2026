@@ -142,6 +142,9 @@ object OfflineTileInterceptor {
         override fun sizeOf(key: String, value: Pair<String, ByteArray>): Int = value.second.size.coerceAtLeast(1)
     }
 
+    private val overzoomMissCache = android.util.LruCache<String, Long>(2048)
+    private const val OVERZOOM_MISS_TTL_MS = 10_000L
+
     @Volatile
     private var worldPrewarmStarted = false
 
@@ -193,8 +196,7 @@ object OfflineTileInterceptor {
     }
 
     private fun xyCacheFile(context: Context, bucket: String, z: Int, x: Int, y: Int): File {
-        val dir = File(tileCacheDir(context), "xy_cache/$bucket/$z/$x").apply { if (!exists()) mkdirs() }
-        return File(dir, "$y.tile")
+        return File(tileCacheDir(context), "xy_cache/$bucket/$z/$x/$y.tile")
     }
 
     private fun layerBucket(host: String, path: String): String {
@@ -274,11 +276,11 @@ object OfflineTileInterceptor {
             .digest(fullUrl.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
         val shard = digest.substring(0, 2)
-        val dir = File(tileCacheDir(context), shard).apply { mkdirs() }
-        return File(dir, "$digest.tile")
+        return File(tileCacheDir(context), "$shard/$digest.tile")
     }
 
     fun invalidateRegions() {
+        overzoomMissCache.evictAll()
         synchronized(indexLock) {
             regionIndex = null
         }
@@ -493,13 +495,21 @@ object OfflineTileInterceptor {
         return null
     }
 
-    private fun cropAndScaleParentTile(parentBytes: ByteArray, x: Int, y: Int, dz: Int): ByteArray? {
-        if (dz <= 0 || dz > 12) return parentBytes
+    private fun cropAndScaleParentTile(
+        parentBytes: ByteArray,
+        x: Int,
+        y: Int,
+        dz: Int,
+        useJpeg: Boolean = false
+    ): ByteArray? {
+        if (dz <= 0 || dz > 6) return parentBytes
         var bmp: Bitmap? = null
         var cropped: Bitmap? = null
         var scaled: Bitmap? = null
         return try {
             bmp = BitmapFactory.decodeByteArray(parentBytes, 0, parentBytes.size) ?: return null
+            val compressFmt = if (useJpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG
+            val compressQuality = if (useJpeg) 80 else 90
             val tilesAcross = 1 shl dz
             if (tilesAcross > bmp.width || tilesAcross > bmp.height) {
                 val factor = bmp.width.coerceAtMost(bmp.height).coerceAtLeast(1)
@@ -514,7 +524,7 @@ object OfflineTileInterceptor {
                 cropped = Bitmap.createBitmap(bmp, left, top, w, h)
                 scaled = Bitmap.createScaledBitmap(cropped, 256, 256, true)
                 val out = ByteArrayOutputStream(8192)
-                scaled.compress(Bitmap.CompressFormat.PNG, 90, out)
+                scaled.compress(compressFmt, compressQuality, out)
                 return out.toByteArray()
             }
             val localX = x and (tilesAcross - 1)
@@ -527,7 +537,7 @@ object OfflineTileInterceptor {
             cropped = Bitmap.createBitmap(bmp, srcLeft, srcTop, safeW, safeH)
             scaled = Bitmap.createScaledBitmap(cropped, 256, 256, true)
             val out = ByteArrayOutputStream(16_384)
-            scaled.compress(Bitmap.CompressFormat.PNG, 90, out)
+            scaled.compress(compressFmt, compressQuality, out)
             out.toByteArray()
         } catch (_: Throwable) {
             null
@@ -564,8 +574,16 @@ object OfflineTileInterceptor {
             readFromRegions(context, z, x, y, includeBundledLowZoom = true)?.let { return it }
         }
 
-        // 2. البحث في مستويات التكبير الأب (Over-zoom حتى 12 مستوى للحزم التفصيلية والكاش، وحتى z<=12 للحزمة المدمجة)
-        for (dz in 1..12) {
+        val missKey = "$layerBucket/$z/$x/$y"
+        val nowMs = System.currentTimeMillis()
+        val lastMiss = overzoomMissCache.get(missKey)
+        if (lastMiss != null && (nowMs - lastMiss) < OVERZOOM_MISS_TTL_MS) {
+            return null
+        }
+
+        // 2. البحث في مستويات التكبير الأب (حتى 4 مستويات لتفادي البطء والتقطيع أثناء التحريك السريع)
+        val isSatBucket = layerBucket == "sat"
+        for (dz in 1..4) {
             val pz = z - dz
             if (pz < 0) break
             val px = x shr dz
@@ -577,9 +595,10 @@ object OfflineTileInterceptor {
                 ?: (if (allowLowZoomParent) readFromRegions(context, pz, px, py, includeBundledLowZoom = true) else null)
 
             if (parentBytes != null) {
-                cropAndScaleParentTile(parentBytes, x, y, dz)?.let { return it }
+                cropAndScaleParentTile(parentBytes, x, y, dz, useJpeg = isSatBucket)?.let { return it }
             }
         }
+        overzoomMissCache.put(missKey, nowMs)
         return null
     }
 

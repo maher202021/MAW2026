@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -106,11 +108,15 @@ fun NavigationScreen(
     var selectedRouteIndex by remember { mutableIntStateOf(0) }
     var activeInstructionIndex by remember { mutableIntStateOf(0) }
     var currentInstruction by remember { mutableStateOf("انطلق نحو مسار الرحلة") }
+    var nextStepDistanceText by remember { mutableStateOf("الآن") }
+    var currentStreetName by remember { mutableStateOf("") }
+    var nextAfterInstruction by remember { mutableStateOf<Pair<ManeuverType, String>?>(null) }
     var nextTurnManeuver by remember { mutableStateOf(ManeuverType.START) }
     var remainingDistanceText by remember { mutableStateOf("جاري الحساب...") }
     var estimatedTimeText by remember { mutableStateOf("جاري الحساب...") }
     var estimatedArrivalClock by remember { mutableStateOf("--:--") }
     var tripProgressFraction by remember { mutableFloatStateOf(0.05f) }
+    var selectedTravelMode by remember { mutableStateOf(NavTravelMode.CAR) }
 
     var navMapLayer by remember { mutableStateOf("esri_streets") }
     var is3DMode by remember { mutableStateOf(false) }
@@ -189,9 +195,10 @@ fun NavigationScreen(
         activeInstructionIndex = 0
         tripProgressFraction = 0.04f
         remainingDistanceText = HaversinePrecisionNavigator.formatDistanceArabic(chosen.totalDistanceMeters)
-        estimatedTimeText = HaversinePrecisionNavigator.formatDurationArabic(chosen.estimatedDurationSeconds)
+        val effectiveSeconds = (chosen.estimatedDurationSeconds * selectedTravelMode.durationFactor).toInt().coerceAtLeast(30)
+        estimatedTimeText = HaversinePrecisionNavigator.formatDurationArabic(effectiveSeconds)
 
-        val arrivalTimeMillis = System.currentTimeMillis() + (chosen.estimatedDurationSeconds * 1000L)
+        val arrivalTimeMillis = System.currentTimeMillis() + (effectiveSeconds * 1000L)
         val sdf = java.text.SimpleDateFormat("hh:mm a", Locale("ar"))
         estimatedArrivalClock = sdf.format(java.util.Date(arrivalTimeMillis))
 
@@ -199,6 +206,16 @@ fun NavigationScreen(
         if (firstInstr != null) {
             currentInstruction = NavigationRoutingSupport.sanitizeArabicInstruction(firstInstr.text, firstInstr.streetName)
             nextTurnManeuver = firstInstr.maneuverType
+            currentStreetName = NavigationRoutingSupport.sanitizeRoadName(firstInstr.streetName)
+            nextStepDistanceText = if (firstInstr.segmentDistance >= 20.0) {
+                HaversinePrecisionNavigator.formatDistanceArabic(firstInstr.segmentDistance)
+            } else {
+                remainingDistanceText
+            }
+            val secondInstr = chosen.instructions.getOrNull(1)
+            nextAfterInstruction = secondInstr?.let {
+                it.maneuverType to NavigationRoutingSupport.sanitizeArabicInstruction(it.text, it.streetName)
+            }
             if (announce) {
                 navigationVoice.speak("بدء الملاحة إلى $targetName. $currentInstruction", queueMode = android.speech.tts.TextToSpeech.QUEUE_FLUSH)
             }
@@ -211,6 +228,15 @@ fun NavigationScreen(
             estimatedArrivalClock
         )
         pushRoutesToWebView(alternativeRoutes, index, fitBounds = fitBounds)
+    }
+
+    LaunchedEffect(selectedTravelMode) {
+        val chosen = selectedRoute ?: return@LaunchedEffect
+        val effectiveSeconds = (chosen.estimatedDurationSeconds * selectedTravelMode.durationFactor * (1.0 - tripProgressFraction)).toInt().coerceAtLeast(30)
+        estimatedTimeText = HaversinePrecisionNavigator.formatDurationArabic(effectiveSeconds)
+        val arrivalTimeMillis = System.currentTimeMillis() + (effectiveSeconds * 1000L)
+        val sdf = java.text.SimpleDateFormat("hh:mm a", Locale("ar"))
+        estimatedArrivalClock = sdf.format(java.util.Date(arrivalTimeMillis))
     }
 
     fun recalculateRoute(announce: Boolean = false) {
@@ -295,7 +321,7 @@ fun NavigationScreen(
             val progress = (idx.toFloat() / (totalPts - 1).toFloat()).coerceIn(0f, 1f)
             tripProgressFraction = progress
             val remDist = (route.totalDistanceMeters * (1.0 - progress)).coerceAtLeast(0.0)
-            val remDur = (route.estimatedDurationSeconds * (1.0 - progress)).toInt().coerceAtLeast(0)
+            val remDur = (route.estimatedDurationSeconds * selectedTravelMode.durationFactor * (1.0 - progress)).toInt().coerceAtLeast(0)
             remainingDistanceText = HaversinePrecisionNavigator.formatDistanceArabic(remDist)
             estimatedTimeText = HaversinePrecisionNavigator.formatDurationArabic(remDur)
 
@@ -306,6 +332,16 @@ fun NavigationScreen(
                     val instr = route.instructions[instrIdx]
                     currentInstruction = NavigationRoutingSupport.sanitizeArabicInstruction(instr.text, instr.streetName)
                     nextTurnManeuver = instr.maneuverType
+                    currentStreetName = NavigationRoutingSupport.sanitizeRoadName(instr.streetName)
+                    nextStepDistanceText = if (instr.segmentDistance >= 20.0) {
+                        HaversinePrecisionNavigator.formatDistanceArabic(instr.segmentDistance)
+                    } else {
+                        remainingDistanceText
+                    }
+                    val nextInstr = route.instructions.getOrNull(instrIdx + 1)
+                    nextAfterInstruction = nextInstr?.let {
+                        it.maneuverType to NavigationRoutingSupport.sanitizeArabicInstruction(it.text, it.streetName)
+                    }
                     if (!isVoiceMuted && instrIdx > 0) {
                         navigationVoice.speak(currentInstruction)
                     }
@@ -317,6 +353,8 @@ fun NavigationScreen(
         if (isSimulating) {
             currentInstruction = "وصلت إلى وجهتك: $targetName"
             nextTurnManeuver = ManeuverType.DESTINATION
+            nextStepDistanceText = "0 م"
+            nextAfterInstruction = null
             tripProgressFraction = 1f
             remainingDistanceText = "0 م"
             if (!isVoiceMuted) navigationVoice.announceArrival(targetName)
@@ -425,6 +463,7 @@ fun NavigationScreen(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
+                    setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                     setBackgroundColor(android.graphics.Color.parseColor("#EEF2F6"))
                     settings.apply {
                         javaScriptEnabled = true
@@ -499,38 +538,33 @@ fun NavigationScreen(
             update = { view -> webViewRef = view }
         )
 
-        // 2. بطاقة التوجيه العلوية الواحدة بأسلوب خرائط جوجل + زر القائمة المنسدلة الموحّدة
+        // 2. بانر التوجيه العلوي النظيف (#0B1F33) بأسلوب Google/Amap — يترك 80%+ من الخريطة مفتوحة
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = Color.Transparent,
-                shadowElevation = 12.dp,
+                shape = RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp),
+                color = Color(0xFF0B1F33).copy(alpha = 0.96f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+                shadowElevation = 14.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFF0B5D3B), Color(0xFF0F764A))
-                            )
-                        )
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                        .statusBarsPadding()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     IconButton(
                         onClick = onBackClick,
                         modifier = Modifier
                             .size(48.dp)
-                            .background(Color.Black.copy(alpha = 0.18f), CircleShape)
+                            .background(Color.White.copy(alpha = 0.08f), CircleShape)
                             .testTag("nav_back_button")
                     ) {
                         Icon(
@@ -540,241 +574,106 @@ fun NavigationScreen(
                         )
                     }
 
-                    // أيقونة المنعطف القادم
                     Box(
                         modifier = Modifier
-                            .size(46.dp)
-                            .background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp)),
+                            .size(50.dp)
+                            .background(Color(0xFF00E5FF).copy(alpha = 0.14f), RoundedCornerShape(16.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = when (nextTurnManeuver) {
-                                ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT, ManeuverType.SHARP_RIGHT -> Icons.Default.TurnRight
-                                ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT, ManeuverType.SHARP_LEFT -> Icons.Default.TurnLeft
-                                ManeuverType.U_TURN -> Icons.Default.Refresh
-                                ManeuverType.ROUNDABOUT -> Icons.Default.ChangeCircle
-                                ManeuverType.DESTINATION -> Icons.Default.Flag
-                                else -> Icons.Default.ArrowUpward
-                            },
+                            imageVector = navManeuverIcon(nextTurnManeuver),
                             contentDescription = "اتجاه المنعطف القادم",
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp)
+                            tint = Color(0xFF00E5FF),
+                            modifier = Modifier.size(32.dp)
                         )
                     }
 
-                    // التوجيه + الوجهة في بطاقة واحدة نظيفة
                     Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = nextStepDistanceText,
+                                color = Color(0xFF00E5FF),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1
+                            )
+                            val subLocation = currentStreetName.ifBlank { targetName }
+                            Text(
+                                text = "• $subLocation",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                        }
                         Text(
                             text = currentInstruction,
                             color = Color.White,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = targetName,
-                            color = Color(0xFFD1FAE5),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    // أيقونة القائمة المنسدلة الموحّدة لكل الأزرار والأوضاع
-                    Box {
-                        IconButton(
-                            onClick = { isToolsMenuExpanded = true },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .background(Color.Black.copy(alpha = 0.18f), CircleShape)
-                                .testTag("nav_tools_dropdown_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "خيارات الملاحة",
-                                tint = Color.White
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = isToolsMenuExpanded,
-                            onDismissRequest = { isToolsMenuExpanded = false },
-                            modifier = Modifier
-                                .background(Color(0xFF0F172A))
-                                .widthIn(min = 240.dp)
-                        ) {
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF38BDF8))
-                                },
-                                text = {
-                                    Text(
-                                        text = if (isSearchBarVisible) "إخفاء البحث عن وجهة" else "تغيير الوجهة (بحث)",
-                                        color = Color.White,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                },
-                                onClick = {
-                                    isToolsMenuExpanded = false
-                                    isSearchBarVisible = !isSearchBarVisible
-                                }
-                            )
-
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (isVoiceMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
-                                        contentDescription = null,
-                                        tint = if (isVoiceMuted) Color.Gray else Color(0xFF34D399)
-                                    )
-                                },
-                                text = {
-                                    Text(
-                                        text = if (isVoiceMuted) "تفعيل الصوت التوجيهي" else "كتم الصوت التوجيهي",
-                                        color = Color.White,
-                                        fontSize = 13.sp
-                                    )
-                                },
-                                onClick = {
-                                    isToolsMenuExpanded = false
-                                    navigationVoice.toggleMute()
-                                }
-                            )
-
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.ViewInAr,
-                                        contentDescription = null,
-                                        tint = if (is3DMode) Color(0xFF38BDF8) else Color.White
-                                    )
-                                },
-                                text = {
-                                    Text(
-                                        text = if (is3DMode) "التبديل إلى عرض 2D" else "التبديل إلى عرض 3D",
-                                        color = Color.White,
-                                        fontSize = 13.sp
-                                    )
-                                },
-                                onClick = {
-                                    isToolsMenuExpanded = false
-                                    is3DMode = !is3DMode
-                                    webViewRef?.post {
-                                        webViewRef?.evaluateJavascript("if (window.setPerspective3D) { window.setPerspective3D($is3DMode); }", null)
-                                    }
-                                }
-                            )
-
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (isSimulating) Icons.Default.Stop else Icons.Default.PlayArrow,
-                                        contentDescription = null,
-                                        tint = if (isSimulating) Color(0xFFEF4444) else Color(0xFF38BDF8)
-                                    )
-                                },
-                                text = {
-                                    Text(
-                                        text = if (isSimulating) "إيقاف تجربة المسار" else "تجربة المسار (محاكاة)",
-                                        color = if (isSimulating) Color(0xFFFCA5A5) else Color.White,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                },
-                                onClick = {
-                                    isToolsMenuExpanded = false
-                                    isSimulating = !isSimulating
-                                }
-                            )
-
-                            HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-
-                            Text(
-                                text = "نمط الخريطة",
-                                color = Color(0xFF94A3B8),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
-                            )
-
-                            listOf(
-                                "esri_streets" to "شوارع الملاحة + المعالم العربية",
-                                "tactical_light" to "خريطة OSM العربية المفتوحة",
-                                "esri_clarity" to "أقمار صناعية عالية الدقة",
-                                "imagery" to "صور فضائية نقية"
-                            ).forEach { (key, label) ->
-                                val selected = navMapLayer == key
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = label,
-                                            color = if (selected) Color(0xFF34D399) else Color.White,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                                        )
-                                    },
-                                    trailingIcon = {
-                                        if (selected) {
-                                            Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(18.dp))
-                                        }
-                                    },
-                                    onClick = {
-                                        isToolsMenuExpanded = false
-                                        navMapLayer = key
-                                        webViewRef?.post {
-                                            webViewRef?.evaluateJavascript("if (window.switchNavLayer) { window.switchNavLayer('$key'); }", null)
-                                        }
-                                    }
-                                )
-                            }
-
-                            if (alternativeRoutes.isNotEmpty()) {
-                                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-                                Text(
-                                    text = "المسارات المتاحة",
-                                    color = Color(0xFF94A3B8),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
-                                )
-                                alternativeRoutes.forEachIndexed { idx, opt ->
-                                    val isChosen = idx == selectedRouteIndex
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = "${opt.label} (${HaversinePrecisionNavigator.formatDurationArabic(opt.estimatedDurationSeconds)} • ${HaversinePrecisionNavigator.formatDistanceArabic(opt.totalDistanceMeters)})",
-                                                color = if (isChosen) Color(0xFF38BDF8) else Color.White,
-                                                fontSize = 12.sp,
-                                                fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Normal
-                                            )
-                                        },
-                                        trailingIcon = {
-                                            if (isChosen) {
-                                                Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
-                                            }
-                                        },
-                                        onClick = {
-                                            isToolsMenuExpanded = false
-                                            isSimulating = false
-                                            applySelectedRoute(idx, announce = false, fitBounds = true)
-                                        }
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
             }
 
-            // شريط البحث يظهر فقط عند طلبه من القائمة المنسدلة
-            AnimatedVisibility(visible = isSearchBarVisible) {
+            // شارة "ثم" للمنعطف التالي فقط عند وجود أكثر من خطوة
+            nextAfterInstruction?.let { (afterType, afterText) ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF0B1F33).copy(alpha = 0.90f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier
+                        .padding(horizontal = 14.dp)
+                        .align(Alignment.Start)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "ثم",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Icon(
+                            imageVector = navManeuverIcon(afterType),
+                            contentDescription = null,
+                            tint = Color(0xFF00E5FF),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = afterText,
+                            color = Color.White,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 220.dp)
+                        )
+                    }
+                }
+            }
+
+            // شريط البحث يظهر فقط عند طلبه من قائمة الأدوات
+            AnimatedVisibility(
+                visible = isSearchBarVisible,
+                modifier = Modifier.padding(horizontal = 14.dp)
+            ) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF0F172A).copy(alpha = 0.96f),
-                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.45f)),
+                    color = Color(0xFF0B1F33).copy(alpha = 0.96f),
+                    border = BorderStroke(1.dp, Color(0xFF00E5FF).copy(alpha = 0.45f)),
+                    shadowElevation = 10.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column {
@@ -782,10 +681,10 @@ fun NavigationScreen(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
                             placeholder = { Text("ابحث عن شارع أو معلم لتغيير الوجهة...", color = Color(0xFF94A3B8), fontSize = 12.sp) },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث", tint = Color(0xFF38BDF8)) },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث", tint = Color(0xFF00E5FF)) },
                             trailingIcon = {
                                 if (isSearching) {
-                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF38BDF8))
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF00E5FF))
                                 } else {
                                     IconButton(onClick = {
                                         if (searchQuery.isNotEmpty()) searchQuery = "" else isSearchBarVisible = false
@@ -835,7 +734,7 @@ fun NavigationScreen(
                                         Icon(
                                             imageVector = if (result.isLocal) Icons.Default.Place else Icons.Default.LocationSearching,
                                             contentDescription = null,
-                                            tint = if (result.isLocal) Color(0xFF10B981) else Color(0xFF38BDF8),
+                                            tint = if (result.isLocal) Color(0xFF10B981) else Color(0xFF00E5FF),
                                             modifier = Modifier.size(20.dp)
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
@@ -851,12 +750,14 @@ fun NavigationScreen(
                 }
             }
 
-            // تحذير إشارة GPS فقط أثناء القيادة الحقيقية وليس أثناء التجربة
-            AnimatedVisibility(visible = isGpsWeak && !isSimulating) {
+            // تحذير GPS يظهر فقط عند ضعف الإشارة الحقيقية
+            AnimatedVisibility(
+                visible = isGpsWeak && !isSimulating,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFDC2626).copy(alpha = 0.88f),
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                    color = Color(0xFFEF4444).copy(alpha = 0.90f)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -870,7 +771,227 @@ fun NavigationScreen(
             }
         }
 
-        // 3. بطاقة معلومات الطريق المنبثقة عند النقر على طريق (تختفي خلال 5 ثوانٍ)
+        // 3. أزرار التحكم الزجاجية المدمجة على الطرف (الصوت + موقعي + القائمة المنسدلة ⋮)
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = Color(0xFF0B1F33).copy(alpha = 0.88f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                shadowElevation = 8.dp
+            ) {
+                IconButton(
+                    onClick = { navigationVoice.toggleMute() },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("nav_voice_toggle_button")
+                ) {
+                    Icon(
+                        imageVector = if (isVoiceMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = if (isVoiceMuted) "تفعيل الصوت" else "كتم الصوت",
+                        tint = if (isVoiceMuted) Color(0xFF94A3B8) else Color(0xFF00E5FF)
+                    )
+                }
+            }
+
+            Surface(
+                shape = CircleShape,
+                color = Color(0xFF0B1F33).copy(alpha = 0.88f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                shadowElevation = 8.dp
+            ) {
+                IconButton(
+                    onClick = {
+                        val script = "if (window.centerOnUser) { window.centerOnUser(${locationFix.latitude}, ${locationFix.longitude}); }"
+                        webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+                    },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("nav_recenter_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MyLocation,
+                        contentDescription = "موقعي",
+                        tint = Color(0xFF00E5FF)
+                    )
+                }
+            }
+
+            Box {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF0B1F33).copy(alpha = 0.88f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                    shadowElevation = 8.dp
+                ) {
+                    IconButton(
+                        onClick = { isToolsMenuExpanded = true },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("nav_tools_dropdown_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "خيارات الملاحة",
+                            tint = Color.White
+                        )
+                    }
+                }
+
+                DropdownMenu(
+                    expanded = isToolsMenuExpanded,
+                    onDismissRequest = { isToolsMenuExpanded = false },
+                    modifier = Modifier
+                        .background(Color(0xFF0B1F33))
+                        .widthIn(min = 240.dp)
+                ) {
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF00E5FF)) },
+                        text = {
+                            Text(
+                                text = if (isSearchBarVisible) "إخفاء البحث عن وجهة" else "تغيير الوجهة (بحث)",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        onClick = {
+                            isToolsMenuExpanded = false
+                            isSearchBarVisible = !isSearchBarVisible
+                        }
+                    )
+
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.ViewInAr,
+                                contentDescription = null,
+                                tint = if (is3DMode) Color(0xFF00E5FF) else Color.White
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = if (is3DMode) "التبديل إلى عرض 2D" else "التبديل إلى عرض 3D",
+                                color = Color.White,
+                                fontSize = 13.sp
+                            )
+                        },
+                        onClick = {
+                            isToolsMenuExpanded = false
+                            is3DMode = !is3DMode
+                            webViewRef?.post {
+                                webViewRef?.evaluateJavascript("if (window.setPerspective3D) { window.setPerspective3D($is3DMode); }", null)
+                            }
+                        }
+                    )
+
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (isSimulating) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = if (isSimulating) Color(0xFFEF4444) else Color(0xFF00E5FF)
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = if (isSimulating) "إيقاف تجربة المسار" else "تجربة المسار (محاكاة)",
+                                color = if (isSimulating) Color(0xFFFCA5A5) else Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        onClick = {
+                            isToolsMenuExpanded = false
+                            isSimulating = !isSimulating
+                        }
+                    )
+
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+
+                    Text(
+                        text = "نمط الخريطة",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                    )
+
+                    listOf(
+                        "esri_streets" to "شوارع الملاحة + المعالم العربية",
+                        "tactical_light" to "خريطة OSM العربية المفتوحة",
+                        "esri_clarity" to "أقمار صناعية عالية الدقة",
+                        "imagery" to "صور فضائية نقية"
+                    ).forEach { (key, label) ->
+                        val selected = navMapLayer == key
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = label,
+                                    color = if (selected) Color(0xFF10B981) else Color.White,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            trailingIcon = {
+                                if (selected) {
+                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(18.dp))
+                                }
+                            },
+                            onClick = {
+                                isToolsMenuExpanded = false
+                                navMapLayer = key
+                                webViewRef?.post {
+                                    webViewRef?.evaluateJavascript("if (window.switchNavLayer) { window.switchNavLayer('$key'); }", null)
+                                }
+                            }
+                        )
+                    }
+
+                    if (alternativeRoutes.isNotEmpty()) {
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+                        Text(
+                            text = "المسارات المتاحة",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                        )
+                        alternativeRoutes.forEachIndexed { idx, opt ->
+                            val isChosen = idx == selectedRouteIndex
+                            val modeDur = (opt.estimatedDurationSeconds * selectedTravelMode.durationFactor).toInt().coerceAtLeast(30)
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "${opt.label} (${HaversinePrecisionNavigator.formatDurationArabic(modeDur)} • ${HaversinePrecisionNavigator.formatDistanceArabic(opt.totalDistanceMeters)})",
+                                        color = if (isChosen) Color(0xFF00E5FF) else Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                trailingIcon = {
+                                    if (isChosen) {
+                                        Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(18.dp))
+                                    }
+                                },
+                                onClick = {
+                                    isToolsMenuExpanded = false
+                                    isSimulating = false
+                                    applySelectedRoute(idx, announce = false, fitBounds = true)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. بطاقة معلومات الطريق المنبثقة عند النقر على طريق (تختفي خلال 5 ثوانٍ)
         AnimatedVisibility(
             visible = roadTapInfo != null,
             enter = fadeIn() + scaleIn(),
@@ -882,8 +1003,8 @@ fun NavigationScreen(
             roadTapInfo?.let { info ->
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFF0F172A).copy(alpha = 0.96f),
-                    border = BorderStroke(1.5.dp, Color(0xFF0EA5E9)),
+                    color = Color(0xFF0B1F33).copy(alpha = 0.96f),
+                    border = BorderStroke(1.5.dp, Color(0xFF00E5FF)),
                     shadowElevation = 14.dp
                 ) {
                     Row(
@@ -894,7 +1015,7 @@ fun NavigationScreen(
                         Icon(
                             imageVector = Icons.Default.AddRoad,
                             contentDescription = "معلومات الطريق",
-                            tint = Color(0xFF38BDF8),
+                            tint = Color(0xFF00E5FF),
                             modifier = Modifier.size(26.dp)
                         )
                         Column {
@@ -908,7 +1029,7 @@ fun NavigationScreen(
                             )
                             Text(
                                 text = "المتبقي للوجهة من هنا: ${info.remainingDistanceText}",
-                                color = Color(0xFF34D399),
+                                color = Color(0xFF10B981),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -918,26 +1039,26 @@ fun NavigationScreen(
             }
         }
 
-        // 4. الشريط السفلي بأسلوب خرائط جوجل + شارة السرعة وزر موقعي فوقه مباشرةً
+        // 5. المنطقة السفلية: عداد السرعة الدائري + شريط الرحلة النظيف القابل للتوسيع
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom
             ) {
-                // شارة السرعة البسيطة (بأسلوب جوجل)
                 Surface(
                     shape = CircleShape,
-                    color = Color(0xFF0F172A).copy(alpha = 0.92f),
-                    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.2f)),
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.size(48.dp)
+                    color = Color(0xFF0B1F33).copy(alpha = 0.92f),
+                    border = BorderStroke(1.5.dp, Color(0xFF00E5FF).copy(alpha = 0.45f)),
+                    shadowElevation = 8.dp,
+                    modifier = Modifier.size(54.dp)
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
@@ -947,39 +1068,23 @@ fun NavigationScreen(
                         Text(
                             text = "${locationFix.speedKmh.toInt()}",
                             color = Color.White,
-                            fontSize = 14.sp,
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.Black
                         )
-                        Text("كم/س", color = Color(0xFF94A3B8), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text("كم/س", color = Color(0xFF94A3B8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
-                // زر إيقاف سريع يظهر فقط أثناء تشغيل التجربة
                 AnimatedVisibility(visible = isSimulating) {
                     Button(
                         onClick = { isSimulating = false },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
-                        shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                        shape = RoundedCornerShape(22.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                         modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                     ) {
                         Text("⏹ إيقاف التجربة", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-                }
-
-                // زر إعادة التمركز على الموقع الحالي
-                IconButton(
-                    onClick = {
-                        val script = "if (window.centerOnUser) { window.centerOnUser(${locationFix.latitude}, ${locationFix.longitude}); }"
-                        webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
-                    },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(Color(0xFF0F172A).copy(alpha = 0.92f), CircleShape)
-                        .clip(CircleShape)
-                        .testTag("nav_recenter_button")
-                ) {
-                    Icon(imageVector = Icons.Default.MyLocation, contentDescription = "موقعي", tint = Color(0xFF38BDF8))
                 }
             }
 
@@ -993,6 +1098,8 @@ fun NavigationScreen(
                 currentInstruction = currentInstruction,
                 nextManeuver = nextTurnManeuver,
                 destinationName = targetName,
+                selectedTravelMode = selectedTravelMode,
+                onSelectTravelMode = { selectedTravelMode = it },
                 isExpanded = isBottomExpanded,
                 onToggleExpanded = { isBottomExpanded = !isBottomExpanded },
                 alternativeRoutes = alternativeRoutes,
@@ -1017,6 +1124,15 @@ fun NavigationScreen(
             )
         }
     }
+}
+
+private fun navManeuverIcon(type: ManeuverType) = when (type) {
+    ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT, ManeuverType.SHARP_RIGHT -> Icons.Default.TurnRight
+    ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT, ManeuverType.SHARP_LEFT -> Icons.Default.TurnLeft
+    ManeuverType.U_TURN -> Icons.Default.Refresh
+    ManeuverType.ROUNDABOUT -> Icons.Default.ChangeCircle
+    ManeuverType.DESTINATION -> Icons.Default.Flag
+    else -> Icons.Default.ArrowUpward
 }
 
 data class NavigationSearchResult(

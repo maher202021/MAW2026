@@ -74,15 +74,16 @@
         }
 
         function buildProviders() {
-            var baseOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: false, keepBuffer: 3 };
+            var baseOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1 };
+            var overlayOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 0 };
             return {
                 // أنماط عالمية مجانية ومفتوحة 100% متوافقة مع سياسات المتجر
                 'tactical_light': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', Object.assign({}, baseOpts, { attribution: '© OpenStreetMap' })),
                 'esri_streets': L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', Object.assign({}, baseOpts, { attribution: '© Esri, OSM' })),
                 'esri_clarity': [
                     L.tileLayer('https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', Object.assign({}, baseOpts, { attribution: '© Esri Clarity' })),
-                    L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', Object.assign({}, baseOpts, { opacity: 0.85 })),
-                    L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', Object.assign({}, baseOpts, { opacity: 0.95 }))
+                    L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', Object.assign({}, overlayOpts, { opacity: 0.85 })),
+                    L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', Object.assign({}, overlayOpts, { opacity: 0.95 }))
                 ],
                 'imagery': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', Object.assign({}, baseOpts, { attribution: '© Esri' })),
                 'osm_ar': L.tileLayer('https://a.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', Object.assign({}, baseOpts, { attribution: '© OpenStreetMap' })),
@@ -106,20 +107,50 @@
         function notifyViewport() {
             if (!map || !window.AndroidBridge || !window.AndroidBridge.onViewportChanged) return;
             updateZoomLabelClasses();
+            var z = map.getZoom();
+            if (z < 13.5) {
+                if (poiLayerGroup) poiLayerGroup.clearLayers();
+                return;
+            }
             var b = map.getBounds();
             window.AndroidBridge.onViewportChanged(
                 b.getSouth(),
                 b.getNorth(),
                 b.getWest(),
                 b.getEast(),
-                map.getZoom()
+                z
             );
         }
 
         function scheduleViewportNotify() {
             updateZoomLabelClasses();
             if (viewportTimer) clearTimeout(viewportTimer);
-            viewportTimer = setTimeout(notifyViewport, 220);
+            viewportTimer = setTimeout(notifyViewport, 350);
+        }
+
+        var longPressMarker = null;
+
+        function placePinAt(latlng, label) {
+            if (!map || !latlng) return;
+            if (longPressMarker) {
+                longPressMarker.setLatLng(latlng);
+            } else {
+                var pinHtml = '<div style="width:32px;height:32px;border-radius:50%;background:#2563EB;border:3px solid #FFFFFF;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 4px 12px rgba(37,99,235,0.6);">📍</div>';
+                longPressMarker = L.marker(latlng, {
+                    icon: L.divIcon({ className: '', html: pinHtml, iconSize: [32, 32], iconAnchor: [16, 16] }),
+                    zIndexOffset: 2500
+                }).addTo(map);
+            }
+            if (longPressMarker.getTooltip()) {
+                longPressMarker.unbindTooltip();
+            }
+            if (label) {
+                longPressMarker.bindTooltip(escapeHtml(label), {
+                    permanent: true,
+                    direction: 'top',
+                    className: 'custom-pin-label'
+                }).openTooltip();
+            }
         }
 
         function initMap() {
@@ -135,9 +166,11 @@
                     markerZoomAnimation: false,
                     maxZoom: 22,
                     minZoom: 0,
-                    zoomSnap: 0.25,
+                    zoomSnap: 0.5,
                     zoomDelta: 0.5,
-                    wheelDebounceTime: 40
+                    wheelDebounceTime: 60,
+                    inertia: true,
+                    inertiaDeceleration: 3000
                 });
 
                 // النمط الافتراضي: خريطة الأقمار الصناعية فائقة الدقة والوضوح (Esri Clarity)
@@ -154,7 +187,6 @@
                 poiLayerGroup = L.layerGroup();
                 if (showPoisEnabled) map.addLayer(poiLayerGroup);
 
-                var longPressMarker = null;
                 var lastLongPressAt = 0;
                 var touchHoldTimer = null;
                 var touchStartPoint = null;
@@ -163,15 +195,7 @@
                     var now = Date.now();
                     if (!latlng || now - lastLongPressAt < 650) return;
                     lastLongPressAt = now;
-                    if (longPressMarker) {
-                        longPressMarker.setLatLng(latlng);
-                    } else {
-                        var pinHtml = '<div style="width:32px;height:32px;border-radius:50%;background:#2563EB;border:3px solid #FFFFFF;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 4px 12px rgba(37,99,235,0.6);">📍</div>';
-                        longPressMarker = L.marker(latlng, {
-                            icon: L.divIcon({ className: '', html: pinHtml, iconSize: [32, 32], iconAnchor: [16, 16] }),
-                            zIndexOffset: 2500
-                        }).addTo(map);
-                    }
+                    placePinAt(latlng, null);
                     if (window.AndroidBridge && window.AndroidBridge.onMapLongPressed) {
                         window.AndroidBridge.onMapLongPressed(latlng.lat, latlng.lng);
                     }
@@ -233,6 +257,12 @@
 
                 map.on('moveend zoomend', scheduleViewportNotify);
                 updateZoomLabelClasses();
+
+                if (window.pendingFocusArgs) {
+                    var args = window.pendingFocusArgs;
+                    window.pendingFocusArgs = null;
+                    focusSearchLocation(args[0], args[1], args[2], args[3]);
+                }
 
                 if (window.AndroidBridge) {
                     window.AndroidBridge.onMapReady();
@@ -438,9 +468,21 @@
 
         function flyToLocation(lat, lng, z) {
             if (map) {
-                map.flyTo([lat, lng], z || 17, { animate: true, duration: 0.9 });
+                map.stop();
+                map.setView([lat, lng], z || 17, { animate: true });
             }
         }
+
+        function focusSearchLocation(lat, lng, z, label) {
+            if (!map) {
+                window.pendingFocusArgs = [lat, lng, z, label];
+                return;
+            }
+            map.stop();
+            map.setView([lat, lng], z || 17, { animate: true });
+            placePinAt(L.latLng(lat, lng), label || '');
+        }
+        window.focusSearchLocation = focusSearchLocation;
 
         window.onload = initMap;
     </script>

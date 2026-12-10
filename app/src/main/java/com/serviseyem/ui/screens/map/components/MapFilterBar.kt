@@ -60,6 +60,7 @@ fun MapFilterBar(
     var showFiltersSheet by remember { mutableStateOf(false) }
     var isSearchFocused by remember { mutableStateOf(false) }
     var suppressDropdown by remember { mutableStateOf(false) }
+    var lastResultSelectionMs by remember { mutableLongStateOf(0L) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -150,9 +151,14 @@ fun MapFilterBar(
 
                     TextField(
                         value = searchQuery,
-                        onValueChange = {
-                            suppressDropdown = false
-                            onSearchQueryChange(it)
+                        onValueChange = { newValue ->
+                            if (System.currentTimeMillis() - lastResultSelectionMs < 400L) {
+                                return@TextField
+                            }
+                            if (newValue != searchQuery) {
+                                suppressDropdown = false
+                                onSearchQueryChange(newValue)
+                            }
                         },
                         placeholder = {
                             Text(
@@ -294,8 +300,10 @@ fun MapFilterBar(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { 
+                                .testTag("map_search_result_item")
+                                .clickable {
                                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    lastResultSelectionMs = System.currentTimeMillis()
                                     suppressDropdown = true
                                     isSearchFocused = false
                                     focusManager.clearFocus()

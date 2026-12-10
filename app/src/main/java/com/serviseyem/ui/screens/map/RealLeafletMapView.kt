@@ -144,25 +144,7 @@ fun RealLeafletMapView(
         }
     }
 
-    // التحكم في التكبير والتصغير التفاعلي
-    var lastZoomScale by remember { mutableFloatStateOf(zoomScale) }
-    LaunchedEffect(zoomScale) {
-        if (isMapReady && webViewRef != null) {
-            if (zoomScale > lastZoomScale) {
-                webViewRef?.evaluateJavascript("if (window.zoomIn) { window.zoomIn(); }", null)
-            } else if (zoomScale < lastZoomScale) {
-                webViewRef?.evaluateJavascript("if (window.zoomOut) { window.zoomOut(); }", null)
-            }
-            lastZoomScale = zoomScale
-        }
-    }
-
-    // إعادة التمركز إلى موقع المستخدم عند طلب زر موقعي
-    LaunchedEffect(panOffset) {
-        if (isMapReady && webViewRef != null && panOffset == Offset.Zero) {
-            webViewRef?.evaluateJavascript("if (window.recenterUser) { window.recenterUser(); }", null)
-        }
-    }
+    // التحكم في التكبير/التصغير وإعادة التمركز يتم مباشرة عبر أوامر JS من أزرار الخريطة حتى لا تتعارض مع البحث أو تغيير المدينة
 
     Box(
         modifier = modifier
@@ -177,6 +159,7 @@ fun RealLeafletMapView(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
+                        setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                         setBackgroundColor(android.graphics.Color.parseColor("#F1F3F4"))
 
                         settings.apply {
