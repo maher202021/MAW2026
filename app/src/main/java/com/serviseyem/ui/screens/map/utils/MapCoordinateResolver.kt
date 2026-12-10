@@ -44,30 +44,60 @@ object MapCoordinateResolver {
     }
 
     /**
+     * التحقق من أن الإحداثيات GPS حقيقية وليست قيماً صفرية أو القيمة الافتراضية القديمة لصنعاء على مدينة أخرى
+     */
+    fun hasVerifiedGps(lat: Double, lng: Double, cityId: String = ""): Boolean {
+        if (lat == 0.0 && lng == 0.0) return false
+        if (!isWithinYemen(lat, lng)) return false
+
+        val isLegacyDefaultSanaa = abs(lat - DEFAULT_YEMEN_LAT) < 0.0002 && abs(lng - DEFAULT_YEMEN_LNG) < 0.0002
+        if (isLegacyDefaultSanaa && cityId.isNotBlank()) {
+            val normalizedCity = cityId.trim().lowercase()
+            val isSanaaCity = normalizedCity.contains("صنعاء") ||
+                normalizedCity == "ye_san" ||
+                normalizedCity.contains("sana")
+            if (!isSanaaCity) return false
+        }
+        return true
+    }
+
+    private fun resolveCityCoords(cityId: String): Pair<Double, Double> {
+        val trimmed = cityId.trim()
+        if (trimmed.isEmpty()) return Pair(DEFAULT_YEMEN_LAT, DEFAULT_YEMEN_LNG)
+        val offlineCity = OfflineMapManager.getCityCoordinates(trimmed)
+        // If OfflineMapManager found a city (other than default fallback unless Sana'a was requested), use it
+        return if (trimmed.contains("صنعاء") || offlineCity.nameAr != "صنعاء") {
+            Pair(offlineCity.latitude, offlineCity.longitude)
+        } else {
+            getCityCenterCoords(trimmed)
+        }
+    }
+
+    /**
      * حل وتوحيد إحداثيات مزود الخدمة (فني / مهني)
      */
     fun resolveProvider(provider: ProviderEntity): ResolvedCoordinate {
-        val hasExactGps = provider.latitude != 0.0 && provider.longitude != 0.0 && isWithinYemen(provider.latitude, provider.longitude)
-        if (hasExactGps) {
+        val cityHint = provider.cityId.ifBlank { provider.area }
+        if (hasVerifiedGps(provider.latitude, provider.longitude, cityHint)) {
             return ResolvedCoordinate(
                 latitude = provider.latitude,
                 longitude = provider.longitude,
                 isExact = true,
                 source = "GPS",
-                cityName = provider.cityId,
+                cityName = cityHint,
                 neighborhood = provider.localNeighborhood
             )
         }
 
         // استخدام مركز المدينة مع إزاحة حتمية (Deterministic Offset) لمنع تراكب الدبابيس
-        val cityCoords = getCityCenterCoords(provider.cityId)
+        val cityCoords = resolveCityCoords(cityHint)
         val offset = getDeterministicOffset(provider.id.ifBlank { provider.phone })
         return ResolvedCoordinate(
             latitude = cityCoords.first + offset.first,
             longitude = cityCoords.second + offset.second,
             isExact = false,
             source = "CITY_FALLBACK",
-            cityName = provider.cityId,
+            cityName = cityHint,
             neighborhood = provider.localNeighborhood
         )
     }
@@ -76,8 +106,7 @@ object MapCoordinateResolver {
      * حل وتوحيد إحداثيات المتجر أو المطعم أو المركز الطبي
      */
     fun resolveStore(store: StoreEntity): ResolvedCoordinate {
-        val hasExactGps = store.latitude != 0.0 && store.longitude != 0.0 && isWithinYemen(store.latitude, store.longitude)
-        if (hasExactGps) {
+        if (hasVerifiedGps(store.latitude, store.longitude, store.cityId)) {
             return ResolvedCoordinate(
                 latitude = store.latitude,
                 longitude = store.longitude,
@@ -88,7 +117,7 @@ object MapCoordinateResolver {
             )
         }
 
-        val cityCoords = getCityCenterCoords(store.cityId)
+        val cityCoords = resolveCityCoords(store.cityId)
         val offset = getDeterministicOffset(store.id)
         return ResolvedCoordinate(
             latitude = cityCoords.first + offset.first,
@@ -104,8 +133,7 @@ object MapCoordinateResolver {
      * حل وتوحيد إحداثيات العقار
      */
     fun resolveProperty(property: PropertyEntity): ResolvedCoordinate {
-        val hasExactGps = property.latitude != 0.0 && property.longitude != 0.0 && isWithinYemen(property.latitude, property.longitude)
-        if (hasExactGps) {
+        if (hasVerifiedGps(property.latitude, property.longitude, property.cityId)) {
             return ResolvedCoordinate(
                 latitude = property.latitude,
                 longitude = property.longitude,
@@ -116,7 +144,7 @@ object MapCoordinateResolver {
             )
         }
 
-        val cityCoords = getCityCenterCoords(property.cityId)
+        val cityCoords = resolveCityCoords(property.cityId)
         val offset = getDeterministicOffset(property.id)
         return ResolvedCoordinate(
             latitude = cityCoords.first + offset.first,

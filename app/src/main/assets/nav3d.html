@@ -144,7 +144,7 @@
             routeLayerGroup = L.layerGroup().addTo(map);
             arrowLayerGroup = L.layerGroup().addTo(map);
 
-            switchNavLayer('esri_streets');
+            switchNavLayer('esri_clarity');
 
             var userIcon = L.divIcon({ className: 'user-nav-dot', iconSize: [24, 24], iconAnchor: [12, 12] });
             var destIcon = L.divIcon({ className: 'dest-nav-pin', html: '🏁', iconSize: [36, 36], iconAnchor: [18, 18] });
@@ -180,7 +180,7 @@
                 }
                 currentTileLayer = null;
             }
-            var selected = tileProviders[key] || tileProviders['esri_streets'];
+            var selected = tileProviders[key] || tileProviders['esri_clarity'];
             if (Array.isArray(selected)) {
                 selected.forEach(function(l) { l.addTo(map); });
                 currentTileLayer = selected;
@@ -222,13 +222,13 @@
             landmarkLayerGroup.clearLayers();
             var items = (typeof json === 'string') ? JSON.parse(json) : json;
             if (!Array.isArray(items)) return;
-            items.forEach(function(item) {
+            items.slice(0, 16).forEach(function(item) {
                 if (!item || !item.lat || !item.lng) return;
                 var html = '<div class="nav-landmark-chip">' + escapeHtml(item.name || '') + '</div>';
                 L.marker([item.lat, item.lng], {
                     interactive: false,
                     zIndexOffset: 200,
-                    icon: L.divIcon({ className: '', html: html, iconSize: [110, 20], iconAnchor: [55, 10] })
+                    icon: L.divIcon({ className: '', html: html, iconSize: [100, 18], iconAnchor: [50, 9] })
                 }).addTo(landmarkLayerGroup);
             });
         };
@@ -310,8 +310,11 @@
             window.renderRoutes(sLat, sLng, eLat, eLng, [coords], 0, title, true);
         };
 
-        window.updateUserPosition = function(lat, lng, heading) {
+        window.updateUserPosition = function(lat, lng, heading, followCamera) {
             if (userMarker) userMarker.setLatLng([lat, lng]);
+            if (followCamera && map) {
+                map.panTo([lat, lng], { animate: true, duration: 0.3 });
+            }
         };
 
         window.updateSimPosition = function(lat, lng, heading, followCamera) {

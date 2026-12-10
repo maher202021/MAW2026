@@ -208,8 +208,13 @@
                     }
                 };
 
-                map.on('click', function() {
-                    if (window.AndroidBridge) window.AndroidBridge.onMapClicked();
+                map.on('click', function(e) {
+                    if (window.AndroidBridge) {
+                        window.AndroidBridge.onMapClicked();
+                        if (e && e.latlng && window.AndroidBridge.onMapCoordinatesClicked) {
+                            window.AndroidBridge.onMapCoordinatesClicked(e.latlng.lat, e.latlng.lng);
+                        }
+                    }
                 });
 
                 map.on('contextmenu', function(e) {
@@ -483,6 +488,10 @@
             placePinAt(L.latLng(lat, lng), label || '');
         }
         window.focusSearchLocation = focusSearchLocation;
+        window.placePinAtCoords = function(lat, lng, label) {
+            if (!map) return;
+            placePinAt(L.latLng(lat, lng), label || '');
+        };
 
         window.onload = initMap;
     </script>

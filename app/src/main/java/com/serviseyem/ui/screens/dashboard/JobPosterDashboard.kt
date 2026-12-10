@@ -318,6 +318,8 @@ fun JobPosterDashboard(
                             isAvailable = baseStore?.isActive ?: baseProv?.isAvailable ?: true,
                             rating = account.rating.toDouble(),
                             reviewCount = account.numReviews,
+                            latitude = baseStore?.latitude ?: baseProv?.latitude ?: account.latitude,
+                            longitude = baseStore?.longitude ?: baseProv?.longitude ?: account.longitude,
                             themeColors = themeColors,
                             onChangePhoto = if (baseStore != null || baseProv != null) {
                                 { newUrl ->
@@ -329,6 +331,14 @@ fun JobPosterDashboard(
                                 { newUrl ->
                                     val col = if (baseStore != null) "stores" else "providers"
                                     viewModel.updateEntityImages(col, account.id, profileImg = "", coverImg = newUrl)
+                                }
+                            } else null,
+                            onUpdateLocation = if (baseStore != null || baseProv != null) {
+                                { newLat, newLng ->
+                                    when {
+                                        baseStore != null -> viewModel.updateStoreEntity(baseStore.copy(latitude = newLat, longitude = newLng))
+                                        baseProv != null -> viewModel.updateProviderEntity(baseProv.copy(latitude = newLat, longitude = newLng))
+                                    }
                                 }
                             } else null,
                             onSaveProfile = { name, phone, city, desc, hours, available ->

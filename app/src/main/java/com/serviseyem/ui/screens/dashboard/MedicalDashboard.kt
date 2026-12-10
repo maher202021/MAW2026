@@ -309,12 +309,32 @@ fun MedicalDashboard(
                             isAvailable = isAvail,
                             rating = liveStats.averageRating,
                             reviewCount = liveStats.totalReviewsCount,
+                            latitude = if (isProviderBacked) (account.rawProvider?.latitude ?: account.latitude) else (account.rawStore?.latitude ?: account.latitude),
+                            longitude = if (isProviderBacked) (account.rawProvider?.longitude ?: account.longitude) else (account.rawStore?.longitude ?: account.longitude),
                             themeColors = themeColors,
                             onChangePhoto = { newUrl ->
                                 viewModel.updateEntityImages(collection, account.id, profileImg = newUrl, coverImg = "")
                             },
                             onChangeCover = { newUrl ->
                                 viewModel.updateEntityImages(collection, account.id, profileImg = "", coverImg = newUrl)
+                            },
+                            onUpdateLocation = { newLat, newLng ->
+                                if (isProviderBacked) {
+                                    val baseProv = account.rawProvider ?: viewModel.providers.value.find { it.id == account.id }
+                                    if (baseProv != null) {
+                                        viewModel.updateProviderEntity(baseProv.copy(latitude = newLat, longitude = newLng))
+                                    }
+                                } else {
+                                    val currentStore = account.rawStore ?: viewModel.stores.value.find { it.id == account.id }
+                                        ?: com.serviseyem.data.StoreEntity(
+                                            id = account.id,
+                                            sectionId = "medical",
+                                            name = account.name,
+                                            phone = account.phone,
+                                            cityId = account.cityId
+                                        )
+                                    viewModel.updateStoreEntity(currentStore.copy(latitude = newLat, longitude = newLng))
+                                }
                             },
                             onSaveProfile = { name, _, city, desc, hours, available ->
                                 if (isProviderBacked) {

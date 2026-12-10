@@ -61,6 +61,9 @@ fun RealLeafletMapView(
     showPois: Boolean = true,
     onPoiClicked: (name: String, type: String, lat: Double, lng: Double) -> Unit = { _, _, _, _ -> },
     onMapLongPressed: (lat: Double, lng: Double) -> Unit = { _, _ -> },
+    onMapCoordinatesClicked: ((lat: Double, lng: Double) -> Unit)? = null,
+    initialZoom: Int = 14,
+    suppressAutoCityCenter: Boolean = false,
     onProviderSelected: (ProviderEntity) -> Unit,
     onStoreSelected: (StoreEntity) -> Unit,
     onPropertySelected: (PropertyEntity) -> Unit,
@@ -114,13 +117,25 @@ fun RealLeafletMapView(
         }
     }
 
-    // تمركز الخريطة عند تغيير المدينة
+    // تمركز الخريطة عند تغيير المدينة (ما لم يوجد تركيز مخصص على نقطة محددة)
+    var initialCityApplied by remember { mutableStateOf(false) }
     LaunchedEffect(isMapReady, selectedCity) {
         if (isMapReady && webViewRef != null) {
-            val cityCoords = OfflineMapManager.getCityCoordinates(selectedCity)
-            val quotedCity = JSONObject.quote(cityCoords.nameAr)
-            val script = "if (window.setCity) { window.setCity($quotedCity, ${cityCoords.latitude}, ${cityCoords.longitude}, ${cityCoords.defaultZoom}); }"
-            webViewRef?.evaluateJavascript(script, null)
+            if (!initialCityApplied && suppressAutoCityCenter) {
+                initialCityApplied = true
+                return@LaunchedEffect
+            }
+            initialCityApplied = true
+            if (selectedCity == "الكل" && userCoords.first != 0.0 && userCoords.second != 0.0) {
+                val script = "if (window.flyToLocation) { window.flyToLocation(${userCoords.first}, ${userCoords.second}, $initialZoom); }"
+                webViewRef?.evaluateJavascript(script, null)
+            } else {
+                val cityCoords = OfflineMapManager.getCityCoordinates(selectedCity)
+                val quotedCity = JSONObject.quote(cityCoords.nameAr)
+                val zoomToUse = if (selectedCity == "الكل") initialZoom else cityCoords.defaultZoom
+                val script = "if (window.setCity) { window.setCity($quotedCity, ${cityCoords.latitude}, ${cityCoords.longitude}, $zoomToUse); }"
+                webViewRef?.evaluateJavascript(script, null)
+            }
         }
     }
 
@@ -188,6 +203,13 @@ fun RealLeafletMapView(
                             fun onMapClicked() {
                                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                                 onDeselect()
+                            }
+
+                            @JavascriptInterface
+                            fun onMapCoordinatesClicked(lat: Double, lng: Double) {
+                                post {
+                                    onMapCoordinatesClicked?.invoke(lat, lng)
+                                }
                             }
 
                             @JavascriptInterface

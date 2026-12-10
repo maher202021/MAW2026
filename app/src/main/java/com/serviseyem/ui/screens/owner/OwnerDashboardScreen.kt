@@ -92,10 +92,10 @@ fun OwnerDashboardScreen(
         val myBookings = remember(allBookings, account) {
             allBookings.filter { it.providerId == account.id || it.customerPhone == account.phone }
         }
-        val visitorsCount = (myBookings.size * 3 + 12)
+        val completedCount = myBookings.count { it.status == "COMPLETED" }
         val bookingsCount = myBookings.size
-        val ratingVal = if (account.rating > 0.0f) account.rating.toDouble() else 4.8
-        val ratingCount = account.numReviews.coerceAtLeast(myBookings.size)
+        val ratingCount = account.numReviews
+        val ratingVal = if (account.rating > 0.0f) account.rating.toDouble() else 0.0
         val revenueYer = myBookings.filter { it.status == "COMPLETED" || it.status == "ACCEPTED" }
             .sumOf { it.totalAmount }
             .takeIf { it > 0.0 } ?: 0.0
@@ -116,19 +116,19 @@ fun OwnerDashboardScreen(
             Text("📊 الإحصائيات والأداء اليومي:", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Card 1: Visitors
+                // Card 1: Completed Tasks
                 StatCard(
-                    title = "عدد الزوار",
-                    value = "$visitorsCount",
-                    unit = "زائر",
-                    icon = "👥",
+                    title = "الطلبات المكتملة",
+                    value = "$completedCount",
+                    unit = "طلب مكتمل",
+                    icon = "✅",
                     color = Color(0xFF3B82F6),
                     modifier = Modifier.weight(1f)
                 )
 
                 // Card 2: Bookings
                 StatCard(
-                    title = "الحجوزات/الطلبات",
+                    title = "إجمالي الطلبات",
                     value = "$bookingsCount",
                     unit = "طلب مسجل",
                     icon = "📋",
@@ -141,8 +141,8 @@ fun OwnerDashboardScreen(
                 // Card 3: Ratings
                 StatCard(
                     title = "التقييم العام",
-                    value = "%.1f".format(ratingVal),
-                    unit = "/ 5 ($ratingCount تقييم)",
+                    value = if (ratingVal > 0.0) "%.1f".format(ratingVal) else "جديد",
+                    unit = if (ratingCount > 0) "/ 5 ($ratingCount تقييم)" else "بانتظار التقييم",
                     icon = "⭐",
                     color = Color(0xFFF59E0B),
                     modifier = Modifier.weight(1f)

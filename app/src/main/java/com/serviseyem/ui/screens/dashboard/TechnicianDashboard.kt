@@ -300,12 +300,25 @@ fun TechnicianDashboard(
                             isAvailable = baseProv?.isAvailable ?: account.isActive,
                             rating = liveStats.averageRating,
                             reviewCount = liveStats.totalReviewsCount,
+                            latitude = baseProv?.latitude ?: account.latitude,
+                            longitude = baseProv?.longitude ?: account.longitude,
                             themeColors = themeColors,
                             onChangePhoto = { newUrl ->
                                 viewModel.updateEntityImages("providers", account.id, profileImg = newUrl, coverImg = "")
                             },
                             onChangeCover = { newUrl ->
                                 viewModel.updateEntityImages("providers", account.id, profileImg = "", coverImg = newUrl)
+                            },
+                            onUpdateLocation = { newLat, newLng ->
+                                val currentProv = baseProv ?: com.serviseyem.data.ProviderEntity(
+                                    id = account.id,
+                                    name = account.name,
+                                    phone = account.phone,
+                                    cityId = account.cityId
+                                )
+                                viewModel.updateProviderEntity(
+                                    currentProv.copy(latitude = newLat, longitude = newLng)
+                                )
                             },
                             onSaveProfile = { name, _, city, desc, _, available ->
                                 val currentProv = baseProv ?: com.serviseyem.data.ProviderEntity(

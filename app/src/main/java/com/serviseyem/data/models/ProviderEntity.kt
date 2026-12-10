@@ -22,8 +22,8 @@ data class ProviderEntity(
     val coverImage: String = "",
     val profileImage: String = "",
     val previewPrice: Double = 1500.0,
-    val latitude: Double = 15.3694,
-    val longitude: Double = 44.1910,
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0,
     val subscriptionExpiry: Long = System.currentTimeMillis() + (30L * 24 * 60 * 60 * 1000),
     // Legacy Base64 fallback field retained for backward compatibility with older Firestore docs
     val workPhotosBase64: List<String> = emptyList(),

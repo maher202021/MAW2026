@@ -247,7 +247,8 @@ object BespokePremiumSystem {
         priceRange: String,
         onCartClick: () -> Unit,
         onClick: () -> Unit,
-        themeColors: VisualThemePalette? = null
+        themeColors: VisualThemePalette? = null,
+        distanceLabel: String? = null
     ) {
         val surfaceColor = resolveCardSurface(themeColors)
         val titleColor = resolveCardTitle(themeColors)
@@ -283,7 +284,7 @@ object BespokePremiumSystem {
                             Text(rating.toString(), color = titleColor, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
                         Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFF064E3B)) {
-                            Text(priceRange, color = EmeraldAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                            Text(distanceLabel ?: priceRange, color = EmeraldAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                         }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
@@ -312,7 +313,8 @@ object BespokePremiumSystem {
         price: String,
         onClick: () -> Unit,
         onAddClick: () -> Unit,
-        themeColors: VisualThemePalette? = null
+        themeColors: VisualThemePalette? = null,
+        distanceLabel: String? = null
     ) {
         val surfaceColor = resolveCardSurface(themeColors)
         val titleColor = resolveCardTitle(themeColors)
@@ -341,7 +343,7 @@ object BespokePremiumSystem {
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(Icons.Filled.Timer, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(13.dp))
-                        Text(deliveryTime, color = mutedColor, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                        Text(if (distanceLabel != null) "$deliveryTime • $distanceLabel" else deliveryTime, color = mutedColor, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(price, color = WarmOrange, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold)
@@ -369,7 +371,8 @@ object BespokePremiumSystem {
         onBook: () -> Unit,
         onCall: () -> Unit,
         onNav: () -> Unit,
-        themeColors: VisualThemePalette? = null
+        themeColors: VisualThemePalette? = null,
+        distanceLabel: String? = null
     ) {
         val surfaceColor = resolveCardSurface(themeColors)
         val titleColor = resolveCardTitle(themeColors)
@@ -391,7 +394,7 @@ object BespokePremiumSystem {
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(name, color = titleColor, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(specialty, color = mutedColor, fontSize = 11.5.sp)
+                        Text(if (distanceLabel != null) "$specialty • $distanceLabel" else specialty, color = mutedColor, fontSize = 11.5.sp)
                     }
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -497,7 +500,8 @@ object BespokePremiumSystem {
         onShare: () -> Unit,
         onClick: () -> Unit,
         isFavorite: Boolean = false,
-        themeColors: VisualThemePalette? = null
+        themeColors: VisualThemePalette? = null,
+        distanceLabel: String? = null
     ) {
         val surfaceColor = resolveCardSurface(themeColors)
         val titleColor = resolveCardTitle(themeColors)
@@ -528,7 +532,7 @@ object BespokePremiumSystem {
                         Text(price, color = Color(0xFF38BDF8), fontSize = 14.sp, fontWeight = FontWeight.Black)
                     }
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(location, color = mutedColor, fontSize = 11.5.sp)
+                    Text(if (distanceLabel != null) "$location • $distanceLabel" else location, color = mutedColor, fontSize = 11.5.sp)
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Surface(shape = RoundedCornerShape(6.dp), color = pillBg) {

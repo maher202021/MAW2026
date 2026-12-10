@@ -28,7 +28,11 @@ import kotlin.math.sin
  * - Sensor-fused compass heading (GPS bearing if speed > 2 m/s, otherwise rotation-vector + geomagnetic declination).
  * - Dead-reckoning fallback up to 10 seconds when entering tunnels or during GPS loss.
  */
-class LocationEngine(private val context: Context) : SensorEventListener {
+class LocationEngine(
+    private val context: Context,
+    initialLat: Double = 15.3694,
+    initialLon: Double = 44.1910
+) : SensorEventListener {
 
     data class LocationFix(
         val latitude: Double,
@@ -45,13 +49,28 @@ class LocationEngine(private val context: Context) : SensorEventListener {
         LocationServices.getFusedLocationProviderClient(context)
     private val sensorManager =
         context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    private val locationPrefs =
+        context.getSharedPreferences("yemen_location_cache", Context.MODE_PRIVATE)
 
     private val engineScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
+    private val resolvedStartCoords: Pair<Double, Double> = run {
+        val validProvided = initialLat != 0.0 && initialLon != 0.0 &&
+            !initialLat.isNaN() && !initialLon.isNaN()
+        val cachedLat = locationPrefs.getFloat("last_lat", 0f).toDouble()
+        val cachedLon = locationPrefs.getFloat("last_lon", 0f).toDouble()
+        val hasCached = cachedLat != 0.0 && cachedLon != 0.0
+        when {
+            validProvided && !(initialLat == 15.3694 && initialLon == 44.1910 && hasCached) -> initialLat to initialLon
+            hasCached -> cachedLat to cachedLon
+            else -> 15.3694 to 44.1910
+        }
+    }
+
     private val _locationFlow = MutableStateFlow(
         LocationFix(
-            latitude = 15.3694,
-            longitude = 44.1910,
+            latitude = resolvedStartCoords.first,
+            longitude = resolvedStartCoords.second,
             accuracyMeters = 15f,
             speedKmh = 0f,
             bearingDegrees = 0f,
@@ -103,6 +122,7 @@ class LocationEngine(private val context: Context) : SensorEventListener {
     fun startNavigationTracking() {
         if (isTracking) return
         isTracking = true
+        lastFixElapsedTimeNanos = SystemClock.elapsedRealtimeNanos()
 
         registerSensors()
 
@@ -113,6 +133,11 @@ class LocationEngine(private val context: Context) : SensorEventListener {
             .build()
 
         try {
+            fusedClient.lastLocation.addOnSuccessListener { lastLoc ->
+                if (lastLoc != null && kalmanVariance < 0.0 && lastLoc.accuracy in 0.1f..150f) {
+                    processNewLocation(lastLoc, allowInitialCoarse = true)
+                }
+            }
             fusedClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
             startGpsWatchdog()
         } catch (_: SecurityException) {
@@ -149,9 +174,15 @@ class LocationEngine(private val context: Context) : SensorEventListener {
         unregisterSensors()
     }
 
-    private fun processNewLocation(raw: Location) {
+    fun destroy() {
+        stopTracking()
+        engineScope.cancel()
+    }
+
+    private fun processNewLocation(raw: Location, allowInitialCoarse: Boolean = false) {
         // 1. Accuracy filtering
-        if (raw.accuracy <= 0f || raw.accuracy > maxAcceptableAccuracy) return
+        val maxAcc = if (allowInitialCoarse) 150f else maxAcceptableAccuracy
+        if (raw.accuracy <= 0f || raw.accuracy > maxAcc) return
 
         // 2. Unrealistic jump filtering (impossible speed)
         val nowElapsed = SystemClock.elapsedRealtimeNanos()
@@ -185,6 +216,10 @@ class LocationEngine(private val context: Context) : SensorEventListener {
 
         // 3. 1D Coordinates Smoothing via Kalman formulation
         smoothCoordinates(raw.latitude, raw.longitude, raw.accuracy)
+        locationPrefs.edit()
+            .putFloat("last_lat", kalmanLat.toFloat())
+            .putFloat("last_lon", kalmanLon.toFloat())
+            .apply()
 
         // 4. Calculate smoothed speed with deadband
         val rawSpeedKmh = (raw.speed * 3.6f)

@@ -208,44 +208,32 @@ fun MapBottomSheet(
 
                 // Close & Share & Navigation Row
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Share Location
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            try {
-                                val mapUrl = "https://www.google.com/maps/search/?api=1&query=$lat,$lng"
-                                val shareText = "📍 $title\n$subtitle\nالموقع على الخريطة:\n$mapUrl"
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, shareText)
-                                }
-                                context.startActivity(Intent.createChooser(intent, "مشاركة الموقع"))
-                            } catch (e: Exception) {
-                                e.printStackTrace()
-                            }
-                        },
-                        modifier = Modifier.size(32.dp).testTag("share_location_btn")
-                    ) {
-                        Icon(Icons.Default.Share, contentDescription = "مشاركة الموقع", tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
-                    }
-
                     // Internal App Navigation
                     IconButton(
                         onClick = {
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            onDismiss()
-                            onStartNavigation?.invoke(lat, lng, title)
+                            if (com.serviseyem.utils.LandmarkAddress.isValid(lat, lng)) {
+                                onDismiss()
+                                onStartNavigation?.invoke(lat, lng, title)
+                            } else {
+                                android.widget.Toast.makeText(context, "لا تتوفر إحداثيات صالحة لهذه الوجهة", android.widget.Toast.LENGTH_SHORT).show()
+                            }
                         },
-                        modifier = Modifier.size(32.dp).testTag("internal_nav_btn")
+                        modifier = Modifier.size(44.dp).testTag("internal_nav_btn")
                     ) {
-                        Icon(Icons.Default.Navigation, contentDescription = "بدء الملاحة في تطبيقنا", tint = Color(0xFF10B981), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Navigation, contentDescription = "بدء الملاحة في تطبيقنا", tint = Color(0xFF10B981), modifier = Modifier.size(20.dp))
                     }
 
-                    // Share Button (زر مشاركة البيانات)
+                    // Single Clean Share Button
                     IconButton(
                         onClick = {
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                             try {
-                                val shareText = "📍 $title\n🏷️ $subtitle ($categoryLabel)\n📞 الهاتف: $phone\n🗺️ تمت المشاركة عبر تطبيق دليل خدمات اليمن"
+                                val coordsLine = if (com.serviseyem.utils.LandmarkAddress.isValid(lat, lng)) {
+                                    "\n🧭 الإحداثيات: ${String.format(java.util.Locale.US, "%.5f, %.5f", lat, lng)}"
+                                } else ""
+                                val phoneLine = if (phone.isNotBlank()) "\n📞 الهاتف: $phone" else ""
+                                val shareText = "📍 $title\n🏷️ $subtitle ($categoryLabel)$phoneLine$coordsLine\n🗺️ تمت المشاركة عبر تطبيق دليل خدمات اليمن"
                                 val sendIntent = Intent().apply {
                                     action = Intent.ACTION_SEND
                                     putExtra(Intent.EXTRA_TEXT, shareText)
@@ -256,9 +244,9 @@ fun MapBottomSheet(
                                 e.printStackTrace()
                             }
                         },
-                        modifier = Modifier.size(32.dp).testTag("share_entity_btn")
+                        modifier = Modifier.size(44.dp).testTag("share_entity_btn")
                     ) {
-                        Icon(Icons.Default.Share, contentDescription = "مشاركة", tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Share, contentDescription = "مشاركة", tint = Color(0xFF38BDF8), modifier = Modifier.size(19.dp))
                     }
 
                     // Close Button
@@ -267,7 +255,7 @@ fun MapBottomSheet(
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                             onDismiss()
                         },
-                        modifier = Modifier.size(32.dp).testTag("close_bottom_sheet_btn")
+                        modifier = Modifier.size(44.dp).testTag("close_bottom_sheet_btn")
                     ) {
                         Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color(0xFF94A3B8), modifier = Modifier.size(20.dp))
                     }
@@ -472,11 +460,11 @@ fun MapBottomSheet(
                         Text("التفاصيل", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
 
-                    // Aleph Vision Assistant Action
+                    // Street/Landmark Explorer Action
                     Button(
-                        onClick = { 
+                        onClick = {
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            onOpenAleph?.invoke(entity) 
+                            onOpenAleph?.invoke(entity)
                         },
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -486,10 +474,10 @@ fun MapBottomSheet(
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                         modifier = Modifier
                             .weight(0.95f)
-                            .height(40.dp)
+                            .height(44.dp)
                             .testTag("aleph_assistant_action_btn")
                     ) {
-                        Text("👁️ Aleph", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        Text("👁️ المستكشف", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
             }

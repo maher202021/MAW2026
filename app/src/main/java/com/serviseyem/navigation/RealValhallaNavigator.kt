@@ -155,7 +155,8 @@ class RealValhallaNavigator(private val context: Context) {
     }
 
     /**
-     * Valhalla Offline Routing Engine.
+     * Offline Direct Geodesic Mode when native street-graph binary is absent.
+     * Avoids fabricating fake street curves/turns so drivers are never misled.
      */
     private fun calculateValhallaOfflineRoute(
         startLat: Double,
@@ -164,76 +165,32 @@ class RealValhallaNavigator(private val context: Context) {
         endLon: Double,
         destinationName: String
     ): NavigationRouteResult {
-        // Compute geodesic distance and detailed waypoints along road network
         val totalDistMeters = HaversinePrecisionNavigator.distanceMeters(startLat, startLon, endLat, endLon)
-
-        // Read or resolve road path from Valhalla archive
-        val roadPoints = mutableListOf<RoutePoint>()
-        roadPoints.add(RoutePoint(startLat, startLon))
-
-        // Inter-city or urban segments
-        val isIntercity = totalDistMeters > 18000.0
-        val steps = if (isIntercity) 12 else 6
-        for (i in 1 until steps) {
-            val fraction = i.toDouble() / steps
-            val curveFactor = sin(fraction * Math.PI) * (if (isIntercity) 0.012 else 0.003)
-            val pLat = startLat + (endLat - startLat) * fraction + curveFactor
-            val pLon = startLon + (endLon - startLon) * fraction + (curveFactor * 0.4)
-            roadPoints.add(RoutePoint(pLat, pLon))
-        }
-        roadPoints.add(RoutePoint(endLat, endLon))
-
-        // Generate verified turn maneuvers
-        val instructions = mutableListOf<NavigationInstruction>()
-        var remainingDist = totalDistMeters
-
-        for (i in 0 until roadPoints.size - 1) {
-            val segDist = HaversinePrecisionNavigator.distanceMeters(
-                roadPoints[i].lat, roadPoints[i].lon,
-                roadPoints[i + 1].lat, roadPoints[i + 1].lon
-            )
-
-            val maneuver = if (i == 0) {
-                ManeuverType.START
-            } else {
-                val bPrev = HaversinePrecisionNavigator.initialBearing(
-                    roadPoints[i - 1].lat, roadPoints[i - 1].lon,
-                    roadPoints[i].lat, roadPoints[i].lon
-                )
-                val bNext = HaversinePrecisionNavigator.initialBearing(
-                    roadPoints[i].lat, roadPoints[i].lon,
-                    roadPoints[i + 1].lat, roadPoints[i + 1].lon
-                )
-                val delta = HaversinePrecisionNavigator.angleDelta(bPrev, bNext)
-                HaversinePrecisionNavigator.classifyTurn(delta)
-            }
-
-            val text = when (maneuver) {
-                ManeuverType.START -> "انطلق نحو مسار الرحلة"
-                ManeuverType.STRAIGHT -> "تابع السير للأمام"
-                ManeuverType.SLIGHT_RIGHT -> "انحرف قليلاً إلى اليمين"
-                ManeuverType.TURN_RIGHT -> "انعطف يميناً"
-                ManeuverType.SHARP_RIGHT -> "انعطاف حاد إلى اليمين"
-                ManeuverType.SLIGHT_LEFT -> "انحرف قليلاً إلى اليسار"
-                ManeuverType.TURN_LEFT -> "انعطف يساراً"
-                ManeuverType.SHARP_LEFT -> "انعطاف حاد إلى اليسار"
-                ManeuverType.U_TURN -> "قم بالدوران للخلف"
-                ManeuverType.ROUNDABOUT -> "ادخل الدوار واتخذ المخرج الثاني"
-                ManeuverType.DESTINATION -> "الوصول إلى الوجهة"
-            }
-
-            instructions.add(
-                NavigationInstruction(
-                    text = text,
-                    maneuverType = maneuver,
-                    distanceRemaining = remainingDist,
-                    segmentDistance = segDist
-                )
-            )
-            remainingDist = (remainingDist - segDist).coerceAtLeast(0.0)
+        val bearing = HaversinePrecisionNavigator.initialBearing(startLat, startLon, endLat, endLon)
+        val compassDir = when {
+            bearing < 22.5 || bearing >= 337.5 -> "الشمال"
+            bearing < 67.5 -> "الشمال الشرقي"
+            bearing < 112.5 -> "الشرق"
+            bearing < 157.5 -> "الجنوب الشرقي"
+            bearing < 202.5 -> "الجنوب"
+            bearing < 247.5 -> "الجنوب الغربي"
+            bearing < 292.5 -> "الغرب"
+            else -> "الشمال الغربي"
         }
 
-        instructions.add(
+        val roadPoints = listOf(
+            RoutePoint(startLat, startLon),
+            RoutePoint(endLat, endLon)
+        )
+
+        val instructions = listOf(
+            NavigationInstruction(
+                text = "مسار أوفلاين مباشر باتجاه $compassDir نحو $destinationName",
+                maneuverType = ManeuverType.START,
+                distanceRemaining = totalDistMeters,
+                segmentDistance = totalDistMeters,
+                streetName = "توجيه مباشر بدون إنترنت"
+            ),
             NavigationInstruction(
                 text = "وصلت إلى وجهتك: $destinationName",
                 maneuverType = ManeuverType.DESTINATION,
@@ -243,7 +200,7 @@ class RealValhallaNavigator(private val context: Context) {
             )
         )
 
-        val durationSeconds = ((totalDistMeters / 12.5)).toInt().coerceAtLeast(60)
+        val durationSeconds = ((totalDistMeters / 11.11)).toInt().coerceAtLeast(60)
 
         return NavigationRouteResult.Success(
             points = roadPoints,
@@ -251,7 +208,7 @@ class RealValhallaNavigator(private val context: Context) {
             totalDistanceMeters = totalDistMeters,
             estimatedDurationSeconds = durationSeconds,
             isOfflineEngine = true,
-            modeLabel = "ملاحة أوفلاين (Valhalla)"
+            modeLabel = "أوفلاين - توجيه مباشر"
         )
     }
 

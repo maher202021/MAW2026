@@ -371,7 +371,7 @@ fun ProviderDetailsDialog(
                                 DetailRowItem(
                                     icon = Icons.Default.LocationOn,
                                     label = "المنطقة والحي:",
-                                    value = "${provider.area} - ${provider.localNeighborhood.ifBlank { "المركز الرئيسي" }}"
+                                    value = "${provider.area.ifBlank { provider.cityId.ifBlank { "اليمن" } }} - ${provider.localNeighborhood.ifBlank { "المركز الرئيسي" }}"
                                 )
                                 DetailRowItem(icon = Icons.Default.Phone, label = "رقم الهاتف المعتمد:", value = provider.phone)
                                 DetailRowItem(
@@ -384,6 +384,36 @@ fun ProviderDetailsDialog(
                                     label = "النقاط المهنية التراكمية:",
                                     value = "${provider.points} نقطة ثقة"
                                 )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    val resolved = remember(provider) {
+                                        com.serviseyem.ui.screens.map.utils.MapCoordinateResolver.resolveProvider(provider)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            onDismiss()
+                                            viewModel.openInAppMap(resolved.latitude, resolved.longitude, provider.name)
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) {
+                                        Text("🗺️ الخريطة", fontSize = 11.5.sp, color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold)
+                                    }
+                                    Button(
+                                        onClick = {
+                                            onDismiss()
+                                            viewModel.openNavigation(resolved.latitude, resolved.longitude, provider.name)
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF)),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) {
+                                        Text("🧭 بدء الملاحة", fontSize = 11.5.sp, color = Color(0xFF0F172A), fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             }
                         }
 
@@ -595,6 +625,7 @@ private fun AddReviewForm(
     onSubmitted: () -> Unit
 ) {
     val context = LocalContext.current
+    val currentUserName by viewModel.currentUserName.collectAsState()
     var ratingStars by remember { mutableStateOf(5) }
     var honestyStars by remember { mutableStateOf(5) }
     var speedStars by remember { mutableStateOf(5) }
@@ -679,7 +710,7 @@ private fun AddReviewForm(
                         speedRating = speedStars.toFloat(),
                         professionalismRating = honestyStars.toFloat(),
                         comment = commentText.trim(),
-                        userName = "عميل تطبيق دليل اليمن",
+                        userName = currentUserName.ifBlank { "عميل تطبيق دليل اليمن" },
                         timestamp = System.currentTimeMillis()
                     )
                     com.serviseyem.utils.HapticFeedbackHelper.success(context)
@@ -707,6 +738,7 @@ fun ProviderReviewsListDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val currentUserName by viewModel.currentUserName.collectAsState()
     val allRatingsState = viewModel.ratings.collectAsState()
     val providerRatings = remember(allRatingsState.value, provider.id) {
         allRatingsState.value.filter { it.targetId == provider.id }
@@ -822,7 +854,7 @@ fun ProviderReviewsListDialog(
                             targetType = "PROVIDER",
                             rating = selectedRating.toFloat(),
                             comment = reviewComment.trim(),
-                            userName = "عميل تطبيق دليل اليمن",
+                            userName = currentUserName.ifBlank { "عميل تطبيق دليل اليمن" },
                             timestamp = System.currentTimeMillis()
                         )
                         viewModel?.addRating(newRating)

@@ -41,6 +41,8 @@ fun StoresSectionView(
     val allStores by viewModel.stores.collectAsState()
     val currentUserId by viewModel.currentUserId.collectAsState()
     val adminRole by viewModel.adminRole.collectAsState()
+    val userLat by viewModel.userLatitude.collectAsState()
+    val userLng by viewModel.userLongitude.collectAsState()
     val isAdminUser = adminRole.isAdmin()
 
     val commercialStores = remember(allStores, currentUserId, adminRole) {
@@ -174,15 +176,23 @@ fun StoresSectionView(
         chunkedStores.forEach { pair ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 pair.forEach { store ->
+                    val distText = if (
+                        com.serviseyem.utils.LandmarkAddress.isValid(userLat, userLng) &&
+                        com.serviseyem.ui.screens.map.utils.MapCoordinateResolver.hasVerifiedGps(store.latitude, store.longitude, store.cityId)
+                    ) {
+                        val meters = com.serviseyem.ui.screens.map.utils.MapDistanceCalculator.calculateDistanceMeters(userLat, userLng, store.latitude, store.longitude)
+                        "📍 ${com.serviseyem.ui.screens.map.utils.MapDistanceCalculator.formatDistance(meters)}"
+                    } else null
                     Box(modifier = Modifier.weight(1f)) {
                         BespokePremiumSystem.TechHubStoreCard(
                             title = store.name,
                             imageUrl = store.logoImage.ifBlank { store.coverImage },
                             rating = store.rating,
-                            priceRange = "$$$",
+                            priceRange = store.cityId.ifBlank { "اليمن" },
                             onCartClick = { onStoreClick(store) },
                             onClick = { onStoreClick(store) },
-                            themeColors = themeColors
+                            themeColors = themeColors,
+                            distanceLabel = distText
                         )
                     }
                 }

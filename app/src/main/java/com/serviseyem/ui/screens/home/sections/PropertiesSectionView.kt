@@ -44,6 +44,8 @@ fun PropertiesSectionView(
     val currentUserId by viewModel.currentUserId.collectAsState()
     val adminRole by viewModel.adminRole.collectAsState()
     val favoriteIds by viewModel.favoriteIds.collectAsState()
+    val userLat by viewModel.userLatitude.collectAsState()
+    val userLng by viewModel.userLongitude.collectAsState()
     val isAdminUser = adminRole.isAdmin()
 
     val propertiesList = remember(allProperties, currentUserId, adminRole) {
@@ -118,15 +120,23 @@ fun PropertiesSectionView(
         // 3. Luxury Property Cards
         filteredProperties.forEach { prop ->
             val isFav = favoriteIds.contains(prop.id)
+            val distText = if (
+                com.serviseyem.utils.LandmarkAddress.isValid(userLat, userLng) &&
+                com.serviseyem.ui.screens.map.utils.MapCoordinateResolver.hasVerifiedGps(prop.latitude, prop.longitude, prop.cityId)
+            ) {
+                val meters = com.serviseyem.ui.screens.map.utils.MapDistanceCalculator.calculateDistanceMeters(userLat, userLng, prop.latitude, prop.longitude)
+                "📍 ${com.serviseyem.ui.screens.map.utils.MapDistanceCalculator.formatDistance(meters)}"
+            } else null
             BespokePremiumSystem.EstateLuxuryCard(
                 title = prop.title,
                 price = formatPriceWithCurrency(prop.price, prop.currency),
-                location = "${prop.cityId} - ${prop.localNeighborhood}",
+                location = "${prop.cityId.ifBlank { "اليمن" }} - ${prop.localNeighborhood}",
                 rooms = prop.rooms,
                 area = "${prop.areaSqm.toInt()} م²",
                 imageUrl = prop.images.firstOrNull() ?: "",
                 isFavorite = isFav,
                 themeColors = themeColors,
+                distanceLabel = distText,
                 onBookmark = {
                     viewModel.toggleFavorite(prop.id)
                 },

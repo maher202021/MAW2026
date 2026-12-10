@@ -578,8 +578,10 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
         var defaultBaseLayerState by remember {
             mutableStateOf(
                 when (settingsState.defaultMapBaseLayer) {
-                    "osm_ar", "esri_world_imagery", "eox_cloudless", "opentopomap" -> settingsState.defaultMapBaseLayer
-                    else -> "osm_ar"
+                    "esri_clarity", "tactical_light", "esri_streets", "imagery" -> settingsState.defaultMapBaseLayer
+                    "esri_world_imagery" -> "esri_clarity"
+                    "osm_ar", "opentopomap" -> "tactical_light"
+                    else -> "esri_clarity"
                 }
             )
         }
@@ -598,12 +600,17 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("الطبقة الأساسية للخريطة (مجانية ومرخصة 100%):", color = Color.White, fontSize = 13.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val baseOptions = listOf(
-                    "osm_ar" to "شوارع فاتحة (افتراضي)",
-                    "esri_world_imagery" to "أقمار Esri Clarity"
-                )
+            Text("الطبقة الأساسية الافتراضية للخريطة (مجانية 100%):", color = Color.White, fontSize = 13.sp)
+            val baseOptions = listOf(
+                "esri_clarity" to "أقمار Esri Clarity",
+                "tactical_light" to "شوارع OSM العربية",
+                "esri_streets" to "شوارع Esri + معالم",
+                "imagery" to "فضائية نقية"
+            )
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 baseOptions.forEach { (key, label) ->
                     FilterChip(
                         selected = defaultBaseLayerState == key,

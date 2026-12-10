@@ -44,6 +44,8 @@ fun MedicalCentersSectionView(
     val allStores by viewModel.stores.collectAsState()
     val currentUserId by viewModel.currentUserId.collectAsState()
     val adminRole by viewModel.adminRole.collectAsState()
+    val userLat by viewModel.userLatitude.collectAsState()
+    val userLng by viewModel.userLongitude.collectAsState()
     val isAdminUser = adminRole.isAdmin()
 
     val subCategories = listOf("الكل", "مستشفيات", "عيادات تخصصية", "أسنان", "صيدليات", "بصريات", "مختبرات")
@@ -141,6 +143,11 @@ fun MedicalCentersSectionView(
 
         // 4. Medical Cards
         medicalList.forEach { med ->
+            val resolved = com.serviseyem.ui.screens.map.utils.MapCoordinateResolver.resolveStore(med)
+            val distText = if (resolved.isExact && com.serviseyem.utils.LandmarkAddress.isValid(userLat, userLng)) {
+                val meters = com.serviseyem.ui.screens.map.utils.MapDistanceCalculator.calculateDistanceMeters(userLat, userLng, resolved.latitude, resolved.longitude)
+                "📍 ${com.serviseyem.ui.screens.map.utils.MapDistanceCalculator.formatDistance(meters)}"
+            } else null
             BespokePremiumSystem.MedicalClinicalCard(
                 name = med.name,
                 specialty = if (med.categoryId.isNotBlank()) med.categoryId else "مركز طبي متكامل",
@@ -150,20 +157,13 @@ fun MedicalCentersSectionView(
                     try {
                         val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${med.phone}"))
                         context.startActivity(intent)
-                    } catch (e: Exception) {}
+                    } catch (_: Exception) {}
                 },
                 onNav = {
-                    if (med.latitude != 0.0 && med.longitude != 0.0) {
-                        viewModel.openInAppMap(med.latitude, med.longitude, med.name)
-                    } else {
-                        try {
-                            val gmmIntentUri = Uri.parse("geo:0,0?q=" + Uri.encode("${med.name} ${med.localNeighborhood}"))
-                            val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
-                            context.startActivity(mapIntent)
-                        } catch (_: Exception) {}
-                    }
+                    viewModel.openInAppMap(resolved.latitude, resolved.longitude, med.name)
                 },
-                themeColors = themeColors
+                themeColors = themeColors,
+                distanceLabel = distText
             )
         }
 

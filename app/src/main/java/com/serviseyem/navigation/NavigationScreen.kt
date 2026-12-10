@@ -75,7 +75,9 @@ fun NavigationScreen(
     val activity = context as? Activity
     val coroutineScope = rememberCoroutineScope()
 
-    val locationEngine = remember { LocationEngine(context) }
+    val initialSeedLat = viewModel?.userLatitude?.value?.takeIf { it != 0.0 && !it.isNaN() } ?: 15.3694
+    val initialSeedLng = viewModel?.userLongitude?.value?.takeIf { it != 0.0 && !it.isNaN() } ?: 44.1910
+    val locationEngine = remember { LocationEngine(context, initialLat = initialSeedLat, initialLon = initialSeedLng) }
     val locationFix by locationEngine.locationFlow.collectAsState()
     val isGpsWeak by locationEngine.isGpsLostFlow.collectAsState()
 
@@ -89,7 +91,7 @@ fun NavigationScreen(
 
         onDispose {
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            locationEngine.stopTracking()
+            locationEngine.destroy()
             navigationVoice.destroy()
             NavigationForegroundService.stopService(context)
         }
@@ -98,6 +100,9 @@ fun NavigationScreen(
     var targetLat by remember { mutableDoubleStateOf(initialTargetLat) }
     var targetLng by remember { mutableDoubleStateOf(initialTargetLng) }
     var targetName by remember { mutableStateOf(initialTargetName) }
+    var hasAnnouncedArrival by remember { mutableStateOf(false) }
+    var lastVoiceStepIndex by remember { mutableIntStateOf(-1) }
+    var isFollowCameraEnabled by remember { mutableStateOf(true) }
 
     val hasValhallaFiles by remember {
         mutableStateOf(OfflineMapLifecycleManager.getInstance(context).isOfflineDataAvailable())
@@ -118,7 +123,15 @@ fun NavigationScreen(
     var tripProgressFraction by remember { mutableFloatStateOf(0.05f) }
     var selectedTravelMode by remember { mutableStateOf(NavTravelMode.CAR) }
 
-    var navMapLayer by remember { mutableStateOf("esri_streets") }
+    val configuredBaseLayer = remember(viewModel) {
+        when (viewModel?.settings?.value?.defaultMapBaseLayer?.lowercase()) {
+            "tactical_light", "osm_ar", "streets" -> "tactical_light"
+            "esri_streets" -> "esri_streets"
+            "imagery", "esri_world_imagery" -> "imagery"
+            else -> "esri_clarity"
+        }
+    }
+    var navMapLayer by remember { mutableStateOf(configuredBaseLayer) }
     var is3DMode by remember { mutableStateOf(false) }
     var isSimulating by remember { mutableStateOf(false) }
     var isBottomExpanded by remember { mutableStateOf(false) }
@@ -128,6 +141,7 @@ fun NavigationScreen(
 
     var offRouteConsecutiveSeconds by remember { mutableIntStateOf(0) }
     var isRerouting by remember { mutableStateOf(false) }
+    var invalidDestinationNotice by remember { mutableStateOf(false) }
 
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<NavigationSearchResult>>(emptyList()) }
@@ -240,6 +254,18 @@ fun NavigationScreen(
     }
 
     fun recalculateRoute(announce: Boolean = false) {
+        if (!com.serviseyem.utils.LandmarkAddress.isValid(targetLat, targetLng)) {
+            invalidDestinationNotice = true
+            isSearchBarVisible = true
+            currentInstruction = "اختر وجهة صالحة من البحث أعلاه"
+            remainingDistanceText = "--"
+            estimatedTimeText = "--"
+            isRerouting = false
+            return
+        }
+        invalidDestinationNotice = false
+        hasAnnouncedArrival = false
+        lastVoiceStepIndex = -1
         coroutineScope.launch {
             isSimulating = false
             val routes = NavigationRoutingSupport.computeAlternativeRoutes(
@@ -265,9 +291,12 @@ fun NavigationScreen(
         recalculateRoute(announce = true)
     }
 
-    // رسم المسارات والمعالم فور جهوزية nav3d.html
+    // رسم المسارات والمعالم وتطبيق الطبقة المختارة فور جهوزية nav3d.html
     LaunchedEffect(isNavMapReady, alternativeRoutes) {
         if (isNavMapReady) {
+            webViewRef?.post {
+                webViewRef?.evaluateJavascript("if (window.switchNavLayer) { window.switchNavLayer('$navMapLayer'); }", null)
+            }
             pushCorridorLandmarks()
             if (alternativeRoutes.isNotEmpty()) {
                 pushRoutesToWebView(alternativeRoutes, selectedRouteIndex, fitBounds = true)
@@ -363,11 +392,59 @@ fun NavigationScreen(
         }
     }
 
-    // تحديث موقع GPS الحقيقي عندما لا يكون وضع المحاكاة قيد التشغيل
-    LaunchedEffect(locationFix.latitude, locationFix.longitude) {
+    // تحديث موقع GPS الحقيقي وتقدّم الرحلة وتنبيهات الانعطاف وإعادة المسار لجميع المسارات (أونلاين وأوفلاين)
+    LaunchedEffect(locationFix.latitude, locationFix.longitude, selectedRoute) {
         if (isSimulating) return@LaunchedEffect
         val route = selectedRoute
-        if (route != null && route.isOfflineEngine) {
+        if (route != null && com.serviseyem.utils.LandmarkAddress.isValid(targetLat, targetLng)) {
+            val snap = NavigationRoutingSupport.computeRouteProgress(
+                currentLat = locationFix.latitude,
+                currentLon = locationFix.longitude,
+                route = route
+            )
+            tripProgressFraction = snap.progressFraction
+            val remDistMeters = snap.remainingDistanceMeters
+            val ratio = if (route.totalDistanceMeters > 1.0) {
+                (remDistMeters / route.totalDistanceMeters).coerceIn(0.0, 1.0)
+            } else 0.0
+            val remDurSec = (route.estimatedDurationSeconds * selectedTravelMode.durationFactor * ratio).toInt().coerceAtLeast(0)
+
+            remainingDistanceText = HaversinePrecisionNavigator.formatDistanceArabic(remDistMeters)
+            estimatedTimeText = HaversinePrecisionNavigator.formatDurationArabic(remDurSec)
+            val arrivalTimeMillis = System.currentTimeMillis() + (remDurSec * 1000L)
+            val sdf = java.text.SimpleDateFormat("hh:mm a", Locale("ar"))
+            estimatedArrivalClock = sdf.format(java.util.Date(arrivalTimeMillis))
+
+            if (route.instructions.isNotEmpty()) {
+                val idx = snap.activeInstructionIndex.coerceIn(0, route.instructions.lastIndex)
+                val instr = route.instructions[idx]
+                activeInstructionIndex = idx
+                currentInstruction = NavigationRoutingSupport.sanitizeArabicInstruction(instr.text, instr.streetName)
+                nextTurnManeuver = instr.maneuverType
+                currentStreetName = NavigationRoutingSupport.sanitizeRoadName(instr.streetName)
+                nextStepDistanceText = if (snap.distanceToNextManeuverMeters >= 20.0) {
+                    HaversinePrecisionNavigator.formatDistanceArabic(snap.distanceToNextManeuverMeters)
+                } else {
+                    "الآن"
+                }
+                val after = route.instructions.getOrNull(idx + 1)
+                nextAfterInstruction = after?.let {
+                    it.maneuverType to NavigationRoutingSupport.sanitizeArabicInstruction(it.text, it.streetName)
+                }
+                if (!isVoiceMuted && idx > 0 && idx != lastVoiceStepIndex && snap.distanceToNextManeuverMeters <= 120.0) {
+                    lastVoiceStepIndex = idx
+                    navigationVoice.speak(currentInstruction)
+                }
+            }
+
+            NavigationForegroundService.updateNotification(
+                context,
+                currentInstruction,
+                remainingDistanceText,
+                estimatedArrivalClock
+            )
+
+            // كشف الانحراف عن المسار لجميع أنواع المسارات (OSRM + Offline)
             val offRoute = realNavigator.isOffRoute(
                 locationFix.latitude,
                 locationFix.longitude,
@@ -379,7 +456,7 @@ fun NavigationScreen(
                 if (offRouteConsecutiveSeconds >= 5 && !isRerouting) {
                     isRerouting = true
                     currentInstruction = "جارٍ إعادة حساب المسار..."
-                    navigationVoice.announceReroute()
+                    if (!isVoiceMuted) navigationVoice.announceReroute()
                     recalculateRoute(announce = false)
                     offRouteConsecutiveSeconds = 0
                 }
@@ -391,12 +468,18 @@ fun NavigationScreen(
                 locationFix.latitude, locationFix.longitude,
                 targetLat, targetLng
             )
-            if (distToEnd <= 30.0) {
-                navigationVoice.announceArrival(targetName)
+            if (distToEnd <= 35.0 && !hasAnnouncedArrival) {
+                hasAnnouncedArrival = true
+                currentInstruction = "وصلت إلى وجهتك: $targetName"
+                nextTurnManeuver = ManeuverType.DESTINATION
+                nextStepDistanceText = "0 م"
+                remainingDistanceText = "0 م"
+                tripProgressFraction = 1f
+                if (!isVoiceMuted) navigationVoice.announceArrival(targetName)
             }
         }
 
-        val script = "if (window.updateUserPosition) { window.updateUserPosition(${locationFix.latitude}, ${locationFix.longitude}, ${locationFix.bearingDegrees}); }"
+        val script = "if (window.updateUserPosition) { window.updateUserPosition(${locationFix.latitude}, ${locationFix.longitude}, ${locationFix.bearingDegrees}, $isFollowCameraEnabled); }"
         webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
     }
 
@@ -807,6 +890,7 @@ fun NavigationScreen(
             ) {
                 IconButton(
                     onClick = {
+                        isFollowCameraEnabled = true
                         val script = "if (window.centerOnUser) { window.centerOnUser(${locationFix.latitude}, ${locationFix.longitude}); }"
                         webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
                     },

@@ -14,7 +14,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
+import com.serviseyem.ui.components.MapPointPickerDialog
+import com.serviseyem.utils.LandmarkAddress
 import com.serviseyem.utils.VisualThemePalette
+import java.util.Locale
 
 @Composable
 fun UnifiedSettingsSection(
@@ -24,7 +29,10 @@ fun UnifiedSettingsSection(
     description: String,
     workingHours: String = "",
     isAvailable: Boolean = true,
+    latitude: Double = 0.0,
+    longitude: Double = 0.0,
     themeColors: VisualThemePalette,
+    onUpdateLocation: ((lat: Double, lng: Double) -> Unit)? = null,
     onSaveProfile: (name: String, phone: String, cityArea: String, description: String, workingHours: String, isAvailable: Boolean) -> Unit,
     onChangePassword: (oldPass: String, newPass: String) -> Unit
 ) {
@@ -35,6 +43,9 @@ fun UnifiedSettingsSection(
     var descInput by remember(description) { mutableStateOf(description) }
     var hoursInput by remember(workingHours) { mutableStateOf(workingHours) }
     var availableState by remember(isAvailable) { mutableStateOf(isAvailable) }
+    var currentLat by remember(latitude) { mutableDoubleStateOf(latitude) }
+    var currentLng by remember(longitude) { mutableDoubleStateOf(longitude) }
+    var showMapPicker by remember { mutableStateOf(false) }
 
     var oldPasswordInput by remember { mutableStateOf("") }
     var newPasswordInput by remember { mutableStateOf("") }
@@ -120,6 +131,68 @@ fun UnifiedSettingsSection(
                     )
                 }
 
+                if (onUpdateLocation != null) {
+                    val hasValidCoords = LandmarkAddress.isValid(currentLat, currentLng)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF0F172A).copy(alpha = 0.55f),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (hasValidCoords) Color(0xFF10B981).copy(alpha = 0.45f) else Color(0xFFF59E0B).copy(alpha = 0.45f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.LocationOn,
+                                    contentDescription = null,
+                                    tint = if (hasValidCoords) Color(0xFF10B981) else Color(0xFFF59E0B)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (hasValidCoords) "الموقع الجغرافي مسجل على الخريطة" else "لم يتم ضبط موقع GPS دقيق بعد",
+                                        color = Color.White,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (hasValidCoords) {
+                                            "الإحداثيات: ${String.format(Locale.US, "%.5f", currentLat)}, ${String.format(Locale.US, "%.5f", currentLng)}"
+                                        } else {
+                                            "حدّد موقع نشاطك بدقة ليتمكن العملاء من الملاحة إليك"
+                                        },
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { showMapPicker = true },
+                                shape = RoundedCornerShape(10.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, themeColors.accent),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("dashboard_pick_location_button")
+                            ) {
+                                Text(
+                                    text = "تحديد / تعديل الموقع على الخريطة 📍",
+                                    color = themeColors.accent,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Button(
                     onClick = {
                         val trimmedName = nameInput.trim()
@@ -201,5 +274,22 @@ fun UnifiedSettingsSection(
                 }
             }
         }
+    }
+
+    if (showMapPicker && onUpdateLocation != null) {
+        MapPointPickerDialog(
+            initialLat = currentLat,
+            initialLng = currentLng,
+            initialCity = cityAreaInput.ifBlank { "صنعاء" },
+            themeColors = themeColors,
+            onDismiss = { showMapPicker = false },
+            onConfirm = { newLat, newLng ->
+                currentLat = newLat
+                currentLng = newLng
+                showMapPicker = false
+                onUpdateLocation(newLat, newLng)
+                android.widget.Toast.makeText(context, "تم تحديث الموقع الجغرافي وحفظه بنجاح ✓", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        )
     }
 }

@@ -211,7 +211,7 @@ fun ProfileHeader(
                                     color = Color.White
                                 )
                                 Text(
-                                    text = "موقع دقيق على خريطة Vela Map المفتوحة",
+                                    text = "عرض الموقع والمسار على خريطة التطبيق",
                                     fontSize = 9.sp,
                                     color = Color.LightGray
                                 )

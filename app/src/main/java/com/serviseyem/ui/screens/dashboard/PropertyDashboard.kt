@@ -229,12 +229,25 @@ fun PropertyDashboard(
                             isAvailable = baseProperty?.isActive ?: account.isActive,
                             rating = liveStats.averageRating,
                             reviewCount = liveStats.totalReviewsCount,
+                            latitude = baseProperty?.latitude ?: account.latitude,
+                            longitude = baseProperty?.longitude ?: account.longitude,
                             themeColors = themeColors,
                             onChangePhoto = { newUrl ->
                                 viewModel.updateEntityImages("properties", account.id, profileImg = newUrl, coverImg = "")
                             },
                             onChangeCover = { newUrl ->
                                 viewModel.updateEntityImages("properties", account.id, profileImg = "", coverImg = newUrl)
+                            },
+                            onUpdateLocation = { newLat, newLng ->
+                                val currentProp = baseProperty ?: com.serviseyem.data.PropertyEntity(
+                                    id = account.id,
+                                    title = account.name,
+                                    phone = account.phone,
+                                    cityId = account.cityId
+                                )
+                                viewModel.updatePropertyEntity(
+                                    currentProp.copy(latitude = newLat, longitude = newLng)
+                                )
                             },
                             onSaveProfile = { name, _, city, desc, _, available ->
                                 val currentProp = baseProperty ?: com.serviseyem.data.PropertyEntity(

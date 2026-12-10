@@ -71,6 +71,8 @@ fun MapScreenContent(
         }
     }
 
+    val settings by viewModel.settings.collectAsState()
+    val pendingFocus by viewModel.pendingMapFocus.collectAsState()
     var showMapErrorOverlay by remember { mutableStateOf(false) }
     var mapRetryCount by remember { mutableIntStateOf(0) }
     var webViewRef by remember { mutableStateOf<android.webkit.WebView?>(null) }
@@ -79,6 +81,17 @@ fun MapScreenContent(
     var isDownloadingValhalla by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var downloadStatusText by remember { mutableStateOf("") }
+
+    LaunchedEffect(settings.defaultMapBaseLayer) {
+        val mapped = when (settings.defaultMapBaseLayer.lowercase()) {
+            "osm_ar", "tactical_light", "streets" -> "tactical_light"
+            "esri_streets" -> "esri_streets"
+            "imagery" -> "imagery"
+            else -> "esri_clarity"
+        }
+        state.currentMapLayer = mapped
+        webViewRef?.post { webViewRef?.evaluateJavascript("if (window.switchLayer) { window.switchLayer('$mapped'); }", null) }
+    }
 
     LaunchedEffect(webViewRef, pendingSearchFocus) {
         val target = pendingSearchFocus ?: return@LaunchedEffect
@@ -111,6 +124,30 @@ fun MapScreenContent(
 
     val userLatState by viewModel.userLatitude.collectAsState()
     val userLngState by viewModel.userLongitude.collectAsState()
+
+    LaunchedEffect(pendingFocus, providers, stores, properties) {
+        val focus = pendingFocus ?: return@LaunchedEffect
+        state.isRadarMode = false
+        state.longPressedPoint = null
+        val quotedLabel = org.json.JSONObject.quote(focus.label)
+        val script = "if (window.focusSearchLocation) { window.focusSearchLocation(${focus.lat}, ${focus.lng}, 17, $quotedLabel); }"
+        if (webViewRef != null) {
+            webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+        } else {
+            pendingSearchFocus = Triple(focus.lat, focus.lng, focus.label)
+        }
+        val matchedProv = providers.find {
+            kotlin.math.abs(it.latitude - focus.lat) < 0.00025 && kotlin.math.abs(it.longitude - focus.lng) < 0.00025
+        }
+        val matchedStore = stores.find {
+            kotlin.math.abs(it.latitude - focus.lat) < 0.00025 && kotlin.math.abs(it.longitude - focus.lng) < 0.00025
+        }
+        val matchedProp = properties.find {
+            kotlin.math.abs(it.latitude - focus.lat) < 0.00025 && kotlin.math.abs(it.longitude - focus.lng) < 0.00025
+        }
+        state.selectedEntity = matchedProv ?: matchedStore ?: matchedProp
+        viewModel.consumePendingMapFocus()
+    }
 
     // إصلاح 1.1: عند عدم توفر GPS حقيقي نستخدم مركز المدينة المحددة حالياً بدلاً من إحداثيات ثابتة قديمة
     val fallbackCityCoords = remember(state.selectedCity) {
@@ -246,22 +283,6 @@ fun MapScreenContent(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
-            } else if (state.currentMapMode == MapMode.AR_VPS) {
-                // 📷 الوضع 3: كاميرا الواقع المعزز والرؤية الحاسوبية (VPS AR Mode)
-                VpsArCameraView(
-                    userLat = safeUserLat,
-                    userLng = safeUserLng,
-                    nearbyProviders = filteredProviders,
-                    nearbyStores = filteredStores,
-                    nearbyProperties = filteredProperties,
-                    onEntitySelected = { 
-                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                        state.selectedEntity = it 
-                    },
-                    onCloseAR = { state.currentMapMode = MapMode.VELA_3D },
-                    themeColors = themeColors,
-                    modifier = Modifier.fillMaxSize()
-                )
             } else {
                 Box(modifier = Modifier.fillMaxSize()) {
                     RealLeafletMapView(
@@ -280,6 +301,8 @@ fun MapScreenContent(
                         currentMapLayer = state.currentMapLayer,
                         tiltAngle = state.tiltAngle,
                         showPois = state.showPoisLayer,
+                        initialZoom = settings.mapDefaultZoom.toInt().coerceIn(8, 19),
+                        suppressAutoCityCenter = (pendingFocus != null || pendingSearchFocus != null),
                         onPoiClicked = { name, type, lat, lng ->
                             coroutineScope.launch {
                                 val res = snackbarHostState.showSnackbar(
@@ -343,10 +366,6 @@ fun MapScreenContent(
                 }
             }
 
-            androidx.activity.compose.BackHandler(enabled = state.currentMapMode == MapMode.AR_VPS) {
-                state.currentMapMode = MapMode.VELA_3D
-            }
-
             // --- 1. Minimalist Search Bar (Top) ---
             MapFilterBar(
                 selectedCategory = state.selectedCategory,
@@ -363,9 +382,6 @@ fun MapScreenContent(
                 onSearchQueryChange = { state.searchQuery = it },
                 onResultSelected = { result ->
                     state.isRadarMode = false
-                    if (state.currentMapMode == MapMode.AR_VPS) {
-                        state.currentMapMode = MapMode.VELA_3D
-                    }
                     state.searchQuery = result.title
 
                     val quotedLabel = org.json.JSONObject.quote(result.title)
@@ -434,7 +450,6 @@ fun MapScreenContent(
                 currentLayer = state.currentMapLayer,
                 onSwitchLayer = { layerKey ->
                     state.currentMapLayer = layerKey
-                    if (layerKey == "navigation") state.currentMapMode = MapMode.NAVIGATION
                     val script = "if (window.switchLayer) { window.switchLayer('$layerKey'); }"
                     webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
                 },
@@ -469,11 +484,9 @@ fun MapScreenContent(
                 },
                 isGpsActive = viewModel.isGpsTrackingActive.collectAsState().value,
                 onDownloadValhallaClick = {
-                    state.currentMapMode = MapMode.NAVIGATION
-                    state.currentMapLayer = "navigation"
                     showValhallaDialog = true
                 },
-                // Vela Modes
+                // Map Modes
                 currentMode = state.currentMapMode,
                 onModeChange = { mode -> state.currentMapMode = mode },
                 tiltAngle = state.tiltAngle,
@@ -487,43 +500,6 @@ fun MapScreenContent(
                 themeColors = themeColors,
                 modifier = Modifier.fillMaxSize()
             )
-
-            // BackHandler for Navigation mode
-            androidx.activity.compose.BackHandler(enabled = state.currentMapMode == MapMode.NAVIGATION) {
-                state.currentMapMode = MapMode.VELA_3D
-                val script = "if (window.clearRoute) { window.clearRoute(); }"
-                webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
-            }
-
-            // 🧭 Dedicated Smart Navigation Panel (Dual: Inter-City Highways & Urban Street Precision)
-            if (state.currentMapMode == MapMode.NAVIGATION) {
-                com.serviseyem.ui.screens.map.components.SmartNavigationPanel(
-                    userLat = safeUserLat,
-                    userLng = safeUserLng,
-                    themeColors = themeColors,
-                    onDrawRouteOnMap = { lat1, lng1, lat2, lng2, destName ->
-                        val escapedName = destName.replace("'", "\\'")
-                        val script = "if (window.drawRoute) { window.drawRoute($lat1, $lng1, $lat2, $lng2, '#1D4ED8', '$escapedName'); }"
-                        webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
-                    },
-                    onClearRoute = {
-                        val script = "if (window.clearRoute) { window.clearRoute(); }"
-                        webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
-                    },
-                    onCloseNavigation = {
-                        state.currentMapMode = MapMode.VELA_3D
-                        state.currentMapLayer = "esri_clarity"
-                        val script = "if (window.clearRoute) { window.clearRoute(); } if (window.switchLayer) { window.switchLayer('esri_clarity'); }"
-                        webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
-                    },
-                    onPromptDownloadOffline = {
-                        showValhallaDialog = true
-                    },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                )
-            }
 
             // 📍 بطاقة الضغط المطوّل على أي نقطة في الخريطة لإظهار خيار الملاحة المباشرة
             state.longPressedPoint?.let { pt ->
@@ -707,11 +683,6 @@ fun MapScreenContent(
             showPoisLayer = state.showPoisLayer,
             onSelectLayer = { layerKey ->
                 state.currentMapLayer = layerKey
-                if (layerKey == "navigation") {
-                    state.currentMapMode = MapMode.NAVIGATION
-                } else if (state.currentMapMode == MapMode.NAVIGATION) {
-                    state.currentMapMode = MapMode.VELA_3D
-                }
                 val script = "if (window.switchLayer) { window.switchLayer('$layerKey'); }"
                 webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
             },
@@ -802,14 +773,9 @@ fun MapScreenContent(
                     if (isAlreadyDownloaded) {
                         Button(
                             onClick = {
-                                state.currentMapMode = MapMode.NAVIGATION
-                                state.currentMapLayer = "navigation"
-                                val script = "if (window.switchLayer) { window.switchLayer('navigation'); }"
-                                webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
                                 showValhallaDialog = false
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar("🧭 تم فتح شاشة الملاحة الدقيقة أوفلاين بنجاح")
-                                }
+                                val cityTarget = OfflineMapManager.getCityCoordinates(state.selectedCity)
+                                viewModel.openNavigation(cityTarget.latitude, cityTarget.longitude, cityTarget.nameAr)
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
                         ) {
@@ -830,11 +796,7 @@ fun MapScreenContent(
                                     isDownloadingValhalla = false
                                     showValhallaDialog = false
                                     if (success) {
-                                        state.currentMapMode = MapMode.NAVIGATION
-                                        state.currentMapLayer = "navigation"
-                                        val script = "if (window.switchLayer) { window.switchLayer('navigation'); }"
-                                        webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
-                                        snackbarHostState.showSnackbar("تم تحميل وحفظ الملاحة بنجاح ✓ تم فتح شاشة الملاحة")
+                                        snackbarHostState.showSnackbar("تم تحميل وحفظ خرائط الملاحة أوفلاين بنجاح ✓")
                                     } else {
                                         snackbarHostState.showSnackbar("فشل التحميل، يرجى التحقق من الاتصال")
                                     }
@@ -865,10 +827,6 @@ fun MapScreenContent(
                                     isDownloadingValhalla = false
                                     showValhallaDialog = false
                                     if (success) {
-                                        state.currentMapMode = MapMode.NAVIGATION
-                                        state.currentMapLayer = "navigation"
-                                        val script = "if (window.switchLayer) { window.switchLayer('navigation'); }"
-                                        webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
                                         snackbarHostState.showSnackbar("تم تحديث وحفظ خرائط الملاحة بنجاح ✓")
                                     }
                                 }

@@ -39,6 +39,8 @@ fun RestaurantsSectionView(
     val allStores by viewModel.stores.collectAsState()
     val currentUserId by viewModel.currentUserId.collectAsState()
     val adminRole by viewModel.adminRole.collectAsState()
+    val userLat by viewModel.userLatitude.collectAsState()
+    val userLng by viewModel.userLongitude.collectAsState()
     val isAdminUser = adminRole.isAdmin()
 
     val restaurantsList = remember(allStores, currentUserId, adminRole) {
@@ -143,14 +145,22 @@ fun RestaurantsSectionView(
 
         // 4. Restaurant Cards
         filteredRestaurants.forEach { rest ->
+            val distText = if (
+                com.serviseyem.utils.LandmarkAddress.isValid(userLat, userLng) &&
+                com.serviseyem.ui.screens.map.utils.MapCoordinateResolver.hasVerifiedGps(rest.latitude, rest.longitude, rest.cityId)
+            ) {
+                val meters = com.serviseyem.ui.screens.map.utils.MapDistanceCalculator.calculateDistanceMeters(userLat, userLng, rest.latitude, rest.longitude)
+                "📍 ${com.serviseyem.ui.screens.map.utils.MapDistanceCalculator.formatDistance(meters)}"
+            } else null
             BespokePremiumSystem.FoodieRestaurantCard(
                 title = rest.name,
                 imageUrl = rest.logoImage.ifBlank { rest.coverImage },
                 deliveryTime = "30-45 دقيقة",
-                price = "تبدأ من 1500 ريال",
+                price = rest.cityId.ifBlank { "اليمن" },
                 onClick = { onStoreClick(rest) },
                 onAddClick = { onStoreClick(rest) },
-                themeColors = themeColors
+                themeColors = themeColors,
+                distanceLabel = distText
             )
         }
 

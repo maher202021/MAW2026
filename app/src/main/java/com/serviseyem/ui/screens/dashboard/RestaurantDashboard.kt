@@ -237,12 +237,26 @@ fun RestaurantDashboard(
                             isAvailable = baseStore?.isActive ?: account.isActive,
                             rating = liveStats.averageRating,
                             reviewCount = liveStats.totalReviewsCount,
+                            latitude = baseStore?.latitude ?: account.latitude,
+                            longitude = baseStore?.longitude ?: account.longitude,
                             themeColors = themeColors,
                             onChangePhoto = { newUrl ->
                                 viewModel.updateEntityImages("stores", account.id, profileImg = newUrl, coverImg = "")
                             },
                             onChangeCover = { newUrl ->
                                 viewModel.updateEntityImages("stores", account.id, profileImg = "", coverImg = newUrl)
+                            },
+                            onUpdateLocation = { newLat, newLng ->
+                                val currentStore = baseStore ?: com.serviseyem.data.StoreEntity(
+                                    id = account.id,
+                                    sectionId = "restaurants",
+                                    name = account.name,
+                                    phone = account.phone,
+                                    cityId = account.cityId
+                                )
+                                viewModel.updateStoreEntity(
+                                    currentStore.copy(latitude = newLat, longitude = newLng)
+                                )
                             },
                             onSaveProfile = { name, _, city, desc, hours, available ->
                                 val currentStore = baseStore ?: com.serviseyem.data.StoreEntity(

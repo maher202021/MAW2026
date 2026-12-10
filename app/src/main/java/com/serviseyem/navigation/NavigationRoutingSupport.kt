@@ -110,13 +110,13 @@ object NavigationRoutingSupport {
             }
         }
 
-        // مسار بديل أوفلاين من Valhalla أو الوضع المباشر النظيف
+        // مسار بديل أوفلاين بدون تلفيق منعطفات وهمية
         val primary = realNavigator.calculateRoute(startLat, startLon, endLat, endLon, destName)
         if (primary is NavigationRouteResult.Success) {
-            val options = mutableListOf(
+            return@withContext listOf(
                 RouteAlternativeOption(
                     index = 0,
-                    label = if (primary.isOfflineEngine) "الأسرع (أوفلاين)" else "المسار المباشر",
+                    label = if (primary.isOfflineEngine) "أوفلاين مباشر" else "المسار المباشر",
                     points = primary.points,
                     instructions = primary.instructions.map {
                         it.copy(text = sanitizeArabicInstruction(it.text, it.streetName))
@@ -126,32 +126,6 @@ object NavigationRoutingSupport {
                     isOfflineEngine = primary.isOfflineEngine
                 )
             )
-            // إذا كان هناك مسافة كافية ومسار Valhalla أوفلاين متاح، نوفر مساراً ثانياً بديلاً متوازناً
-            if (primary.isOfflineEngine && primary.totalDistanceMeters > 1500.0 && primary.points.size >= 3) {
-                val altPoints = primary.points.mapIndexed { idx, pt ->
-                    if (idx == 0 || idx == primary.points.lastIndex) pt
-                    else {
-                        val factor = kotlin.math.sin((idx.toDouble() / primary.points.lastIndex) * Math.PI)
-                        RoutePoint(pt.lat - factor * 0.004, pt.lon + factor * 0.005)
-                    }
-                }
-                val altDist = primary.totalDistanceMeters * 1.07
-                val altDur = (primary.estimatedDurationSeconds * 1.09).toInt()
-                options.add(
-                    RouteAlternativeOption(
-                        index = 1,
-                        label = "البديل",
-                        points = altPoints,
-                        instructions = primary.instructions.map {
-                            it.copy(text = sanitizeArabicInstruction(it.text, it.streetName))
-                        },
-                        totalDistanceMeters = altDist,
-                        estimatedDurationSeconds = altDur,
-                        isOfflineEngine = true
-                    )
-                )
-            }
-            return@withContext options
         }
 
         emptyList()
@@ -308,6 +282,85 @@ object NavigationRoutingSupport {
             streetOrLandmarkName = streetLabel,
             remainingDistanceText = remText,
             coordinatesText = coordsText
+        )
+    }
+
+    data class RouteProgressSnapshot(
+        val progressFraction: Float,
+        val remainingDistanceMeters: Double,
+        val activeInstructionIndex: Int,
+        val distanceToNextManeuverMeters: Double
+    )
+
+    fun computeRouteProgress(
+        currentLat: Double,
+        currentLon: Double,
+        route: RouteAlternativeOption
+    ): RouteProgressSnapshot {
+        val pts = route.points
+        if (pts.size < 2) {
+            return RouteProgressSnapshot(0f, route.totalDistanceMeters, 0, route.totalDistanceMeters)
+        }
+
+        val cumDist = DoubleArray(pts.size)
+        var totalPolylineDist = 0.0
+        for (i in 0 until pts.lastIndex) {
+            totalPolylineDist += HaversinePrecisionNavigator.distanceMeters(
+                pts[i].lat, pts[i].lon, pts[i + 1].lat, pts[i + 1].lon
+            )
+            cumDist[i + 1] = totalPolylineDist
+        }
+
+        if (totalPolylineDist <= 1.0) {
+            return RouteProgressSnapshot(1f, 0.0, route.instructions.lastIndex.coerceAtLeast(0), 0.0)
+        }
+
+        var bestCrossDist = Double.MAX_VALUE
+        var bestTraveledDist = 0.0
+
+        for (i in 0 until pts.lastIndex) {
+            val a = pts[i]
+            val b = pts[i + 1]
+            val segLen = cumDist[i + 1] - cumDist[i]
+            if (segLen <= 0.1) continue
+
+            val along = HaversinePrecisionNavigator.alongTrackDistance(
+                currentLat, currentLon, a.lat, a.lon, b.lat, b.lon
+            ).coerceIn(0.0, segLen)
+
+            val bearing = HaversinePrecisionNavigator.initialBearing(a.lat, a.lon, b.lat, b.lon)
+            val proj = HaversinePrecisionNavigator.destinationPoint(a.lat, a.lon, bearing, along)
+            val distToSeg = HaversinePrecisionNavigator.distanceMeters(currentLat, currentLon, proj.first, proj.second)
+
+            if (distToSeg < bestCrossDist) {
+                bestCrossDist = distToSeg
+                bestTraveledDist = cumDist[i] + along
+            }
+        }
+
+        val fraction = (bestTraveledDist / totalPolylineDist).toFloat().coerceIn(0f, 1f)
+        val remainingMeters = (totalPolylineDist - bestTraveledDist).coerceAtLeast(0.0)
+
+        var activeIdx = 0
+        var distToNext = remainingMeters
+        if (route.instructions.isNotEmpty()) {
+            var accStepDist = 0.0
+            for (idx in route.instructions.indices) {
+                val seg = route.instructions[idx].segmentDistance.coerceAtLeast(0.0)
+                accStepDist += seg
+                if (bestTraveledDist <= accStepDist || idx == route.instructions.lastIndex) {
+                    activeIdx = idx
+                    distToNext = (accStepDist - bestTraveledDist).coerceAtLeast(0.0)
+                    break
+                }
+            }
+        }
+
+        return RouteProgressSnapshot(
+            progressFraction = fraction,
+            remainingDistanceMeters = remainingMeters,
+            activeInstructionIndex = activeIdx,
+            distanceToNextManeuverMeters = distToNext
         )
     }
 }

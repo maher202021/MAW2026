@@ -202,9 +202,8 @@ data class MapLayerSpec(
 
 object MapLayersCatalog {
     val ALL_LAYERS = listOf(
-        MapLayerSpec("VELA_3D", "طبقة فيلا ثلاثية الأبعاد 3D", "🏔️", "MODES", "تضاريس جبلية ومبانٍ ثلاثية الأبعاد عالية الدقة"),
+        MapLayerSpec("VELA_3D", "الخريطة ثلاثية الأبعاد 3D", "🏔️", "MODES", "تضاريس جبلية ومبانٍ ثلاثية الأبعاد عالية الدقة"),
         MapLayerSpec("AERIAL_OAM", "صور جوية عالية الدقة (OAM)", "✈️", "BASE", "صور جوية وطائرات مسيرة للمدن اليمنية"),
-        MapLayerSpec("AR_VPS", "الواقع المعزز والملاحة البصرية (AR)", "📷", "MODES", "توجيه الأسهم المباشر عبر الكاميرا"),
         MapLayerSpec("NAVIGATION", "الملاحة والتوجيه الذكي بالصوت", "🧭", "MODES", "حساب المسار الأسرع والأكثر أماناً مع بدائل الطرق"),
         MapLayerSpec("ALEPH_AI", "مستكشف الخرائط الذكي (AI)", "🧠", "MODES", "تحليل التغطية والخدمات والكثافة حول الموقع"),
         MapLayerSpec("NASA_GIBS", "أقمار ناسا الحية (VIIRS / MODIS)", "🛰️", "BASE", "صور فضائية حية ومؤشرات حرارية"),

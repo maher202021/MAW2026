@@ -306,9 +306,16 @@ fun DynamicPolymorphicProfileScreen(
                         )
                     }
                     IconButton(onClick = {
-                        val lat = liveStore?.latitude ?: liveProvider?.latitude ?: liveProperty?.latitude ?: 15.3547
-                        val lng = liveStore?.longitude ?: liveProvider?.longitude ?: liveProperty?.longitude ?: 44.2066
-                        viewModel.openNavigation(lat, lng, entityName)
+                        val rawLat = liveStore?.latitude ?: liveProvider?.latitude ?: liveProperty?.latitude ?: 0.0
+                        val rawLng = liveStore?.longitude ?: liveProvider?.longitude ?: liveProperty?.longitude ?: 0.0
+                        val cityHint = liveStore?.cityId ?: liveProvider?.cityId?.ifBlank { liveProvider.area } ?: liveProperty?.cityId ?: liveJob?.cityId ?: entityAddress
+                        if (com.serviseyem.ui.screens.map.utils.MapCoordinateResolver.hasVerifiedGps(rawLat, rawLng, cityHint)) {
+                            viewModel.openNavigation(rawLat, rawLng, entityName)
+                        } else {
+                            val cityCoords = com.serviseyem.ui.screens.map.utils.OfflineMapManager.getCityCoordinates(cityHint)
+                            Toast.makeText(context, "موقع GPS الدقيق غير محدد؛ جاري التوجيه إلى مركز ${cityCoords.nameAr}", Toast.LENGTH_SHORT).show()
+                            viewModel.openNavigation(cityCoords.latitude, cityCoords.longitude, "$entityName (${cityCoords.nameAr})")
+                        }
                     }) {
                         Icon(imageVector = Icons.Default.Navigation, contentDescription = "الملاحة للوجهة", tint = Color(0xFF00E5FF))
                     }
@@ -406,7 +413,18 @@ fun DynamicPolymorphicProfileScreen(
                     themeColors = themeColors,
                     workingHours = workingHours,
                     promoBannerText = promoText,
-                    onMapClick = { viewModel.navigateToScreen(AppScreens.MAP_VIEW) }
+                    onMapClick = {
+                        val rawLat = liveStore?.latitude ?: liveProvider?.latitude ?: liveProperty?.latitude ?: 0.0
+                        val rawLng = liveStore?.longitude ?: liveProvider?.longitude ?: liveProperty?.longitude ?: 0.0
+                        val cityHint = liveStore?.cityId ?: liveProvider?.cityId?.ifBlank { liveProvider.area } ?: liveProperty?.cityId ?: liveJob?.cityId ?: entityAddress
+                        if (com.serviseyem.ui.screens.map.utils.MapCoordinateResolver.hasVerifiedGps(rawLat, rawLng, cityHint)) {
+                            viewModel.openInAppMap(rawLat, rawLng, entityName)
+                        } else {
+                            val cityCoords = com.serviseyem.ui.screens.map.utils.OfflineMapManager.getCityCoordinates(cityHint)
+                            Toast.makeText(context, "موقع GPS الدقيق غير محدد؛ تم الفتح عند مركز ${cityCoords.nameAr}", Toast.LENGTH_SHORT).show()
+                            viewModel.openInAppMap(cityCoords.latitude, cityCoords.longitude, entityName)
+                        }
+                    }
                 )
             }
 

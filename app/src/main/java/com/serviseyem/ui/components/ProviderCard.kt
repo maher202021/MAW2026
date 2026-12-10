@@ -47,6 +47,8 @@ fun ProviderCard(
     val context = LocalContext.current
     val settingsState by viewModel.settings.collectAsState()
     val currentUserIdState by viewModel.currentUserId.collectAsState()
+    val userLat by viewModel.userLatitude.collectAsState()
+    val userLng by viewModel.userLongitude.collectAsState()
 
     var showDetailsDialog by remember { mutableStateOf(false) }
     var showReviewsListDialog by remember { mutableStateOf(false) }
@@ -287,9 +289,18 @@ fun ProviderCard(
                     ) {
                         Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(13.dp))
                         Spacer(modifier = Modifier.width(3.dp))
-                        val locText = if (provider.localNeighborhood.isNotBlank()) "${provider.area} - ${provider.localNeighborhood}" else provider.area.ifBlank { "صنعاء - الجمهورية اليمنية" }
+                        val baseCity = provider.area.ifBlank { provider.cityId }.ifBlank { "اليمن" }
+                        val locBase = if (provider.localNeighborhood.isNotBlank()) "$baseCity - ${provider.localNeighborhood}" else baseCity
+                        val distLabel = remember(userLat, userLng, provider.latitude, provider.longitude, baseCity) {
+                            val userOk = com.serviseyem.utils.LandmarkAddress.isValid(userLat, userLng)
+                            val provOk = com.serviseyem.ui.screens.map.utils.MapCoordinateResolver.hasVerifiedGps(provider.latitude, provider.longitude, baseCity)
+                            if (userOk && provOk) {
+                                val meters = com.serviseyem.ui.screens.map.utils.MapDistanceCalculator.calculateDistanceMeters(userLat, userLng, provider.latitude, provider.longitude)
+                                " • ${com.serviseyem.ui.screens.map.utils.MapDistanceCalculator.formatDistance(meters)}"
+                            } else ""
+                        }
                         Text(
-                            text = locText,
+                            text = locBase + distLabel,
                             fontSize = 10.5.sp,
                             color = Color(0xFFCBD5E1),
                             maxLines = 1,

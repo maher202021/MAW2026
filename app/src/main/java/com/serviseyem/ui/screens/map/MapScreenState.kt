@@ -10,11 +10,9 @@ import com.serviseyem.data.ProviderEntity
 import com.serviseyem.data.StoreEntity
 
 enum class MapMode(val label: String, val icon: String, val hint: String) {
-    VELA_3D("Vela 3D", "🏙️", "خريطة شوارع ومباني ثلاثية الأبعاد تفاعلية"),
-    AERIAL_OAM("الصور الجوية OAM", "🛰️", "صور جوية وأقمار صناعية فائقة الدقة"),
-    AR_VPS("واقع معزز VPS", "📷", "الرؤية الحاسوبية المباشرة عبر الكاميرا"),
-    NAVIGATION("الملاحة الذكية", "🧭", "ملاحة دقيقة خطوة بخطوة ومسارات الشوارع"),
-    ALEPH_AI("المساعد البصري Aleph", "👁️", "استكشاف وتحليل بصري ذكي للمكان")
+    VELA_3D("الخريطة التفاعلية 3D", "🏙️", "خريطة شوارع وأقمار صناعية ثلاثية الأبعاد"),
+    AERIAL_OAM("صور جوية فائقة الدقة", "🛰️", "صور جوية وأقمار صناعية عالية الوضوح"),
+    ALEPH_AI("المستكشف الذكي", "👁️", "استكشاف وتحليل الخدمات القريبة حول المكان")
 }
 
 data class LongPressedMapPoint(

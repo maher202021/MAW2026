@@ -382,11 +382,7 @@ fun MapControls(
                 IconButton(
                     onClick = {
                         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                        if (onOpenNavigationClick != null) {
-                            onOpenNavigationClick()
-                        } else {
-                            onModeChange(MapMode.NAVIGATION)
-                        }
+                        onOpenNavigationClick?.invoke()
                     },
                     modifier = Modifier
                         .fillMaxSize()
