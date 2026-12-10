@@ -425,3 +425,292 @@ exports.floosakWebhook = onRequest((req, res) =>
 exports.oneCashWebhook = onRequest((req, res) =>
   handleVerifiedPaymentWebhook("ONE_CASH", "ONE_CASH_WEBHOOK_SECRET", req, res)
 );
+
+function normalizeYemenPhoneDigits(rawPhone) {
+  const digits = String(rawPhone || "").replace(/\D+/g, "");
+  if (digits.startsWith("00967") && digits.length >= 12) return digits.slice(5);
+  if (digits.startsWith("967") && digits.length >= 10) return digits.slice(3);
+  if (digits.startsWith("0") && digits.length >= 10) return digits.slice(1);
+  return digits;
+}
+
+function buildPhoneVariants(cleanDigits) {
+  if (!cleanDigits) return [];
+  return Array.from(
+    new Set([
+      cleanDigits,
+      `0${cleanDigits}`,
+      `+967${cleanDigits}`,
+      `967${cleanDigits}`,
+      `00967${cleanDigits}`
+    ])
+  ).slice(0, 10);
+}
+
+function isLooksLikeHashFormat(candidate) {
+  const t = String(candidate || "").trim();
+  if (!t) return false;
+  if (t.includes(":")) {
+    const parts = t.split(":");
+    if (parts.length === 2 && parts[0].length >= 10 && parts[1].length >= 20) return true;
+  }
+  if (/^\$2[aby]\$/.test(t) || t.startsWith("pbkdf2:")) return true;
+  if (/^[0-9a-fA-F]{64}$/.test(t)) return true;
+  return false;
+}
+
+function verifyStoredUserPassword(plainInput, storedHash) {
+  const trimmedInput = String(plainInput || "").trim();
+  const trimmedStored = String(storedHash || "").trim();
+  if (!trimmedInput || !trimmedStored || isLooksLikeHashFormat(trimmedInput)) {
+    return false;
+  }
+
+  if (trimmedStored.includes(":")) {
+    const parts = trimmedStored.split(":");
+    if (parts.length === 2 && parts[0] && parts[1]) {
+      try {
+        const salt = Buffer.from(parts[0].trim(), "base64");
+        const expected = Buffer.from(parts[1].trim(), "base64");
+        if (salt.length >= 8 && expected.length >= 16) {
+          for (const iterations of [12000, 10000]) {
+            const derived = crypto.pbkdf2Sync(trimmedInput, salt, iterations, expected.length, "sha256");
+            if (derived.length === expected.length && crypto.timingSafeEqual(derived, expected)) {
+              return true;
+            }
+          }
+          return false;
+        }
+      } catch (_) {
+        return false;
+      }
+    }
+  }
+
+  if (/^[0-9a-fA-F]{64}$/.test(trimmedStored)) {
+    const shaHex = crypto.createHash("sha256").update(trimmedInput, "utf8").digest("hex");
+    return constantTimeEqualsHex(shaHex, trimmedStored);
+  }
+
+  // Legacy plaintext compatibility only when stored value is clearly not a hash
+  if (!isLooksLikeHashFormat(trimmedStored)) {
+    const a = Buffer.from(trimmedInput, "utf8");
+    const b = Buffer.from(trimmedStored, "utf8");
+    return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
+  }
+  return false;
+}
+
+exports.issuePhoneSessionToken = onCall({ enforceAppCheck: true }, async (request) => {
+  const rawPhone = String(request.data?.phone || "").trim();
+  const cleanPhone = normalizeYemenPhoneDigits(rawPhone);
+  const mode = String(request.data?.mode || "LOGIN").toUpperCase().trim();
+  const password = String(request.data?.password || "").trim();
+  const accountId = String(request.data?.accountId || "").trim();
+
+  if (cleanPhone.length < 7) {
+    throw new HttpsError("invalid-argument", "رقم الهاتف غير صالح.");
+  }
+
+  const variants = buildPhoneVariants(cleanPhone);
+  let matchedDoc = null;
+  let matchedCol = "";
+
+  if (mode === "SESSION_REFRESH") {
+    if (!accountId || accountId === "guest" || accountId.startsWith("USR_GUEST_")) {
+      throw new HttpsError("invalid-argument", "معرف الحساب مطلوب لتحديث الجلسة.");
+    }
+    for (const col of ["providers", "stores", "registered_users", "users"]) {
+      const snap = await db.collection(col).doc(accountId).get();
+      if (!snap.exists) continue;
+      const data = snap.data() || {};
+      if (data.isDeleted === true || data.deleted === true) continue;
+      const docPhone = normalizeYemenPhoneDigits(data.phone || "");
+      if (docPhone === cleanPhone) {
+        matchedDoc = snap;
+        matchedCol = col;
+        break;
+      }
+    }
+    if (!matchedDoc) {
+      throw new HttpsError("not-found", "لم يتم العثور على الحساب المطابق.");
+    }
+  } else {
+    if (!password) {
+      throw new HttpsError("invalid-argument", "كلمة المرور مطلوبة.");
+    }
+    const candidateCols = ["registered_users", "users", "providers", "stores"];
+    for (const col of candidateCols) {
+      const qSnap = await db.collection(col).where("phone", "in", variants).limit(5).get();
+      const docs = [...qSnap.docs];
+      if (docs.length === 0) {
+        const directSnap = await db.collection(col).doc(cleanPhone).get();
+        if (directSnap.exists) docs.push(directSnap);
+      }
+      for (const doc of docs) {
+        const d = doc.data() || {};
+        if (d.isDeleted === true || d.deleted === true) continue;
+        const stored = String(d.passwordHash || d.password || "").trim();
+        if (stored && verifyStoredUserPassword(password, stored)) {
+          matchedDoc = doc;
+          matchedCol = col;
+          break;
+        }
+      }
+      if (matchedDoc) break;
+    }
+    if (!matchedDoc) {
+      throw new HttpsError("permission-denied", "بيانات الدخول غير صحيحة.");
+    }
+  }
+
+  const docData = matchedDoc.data() || {};
+  const existingUid = String(docData.uid || "").trim();
+  const uid = existingUid || `phone_${cleanPhone}`;
+  const resolvedRole = matchedCol === "providers"
+    ? "PROVIDER"
+    : matchedCol === "stores"
+      ? "STORE_OWNER"
+      : "CLIENT";
+
+  if (!existingUid) {
+    await matchedDoc.ref.set({ uid }, { merge: true }).catch(() => {});
+  }
+
+  const customToken = await admin.auth().createCustomToken(uid, {
+    role: resolvedRole,
+    phone: cleanPhone,
+    accountId: matchedDoc.id
+  });
+
+  return {
+    ok: true,
+    uid,
+    role: resolvedRole,
+    accountId: matchedDoc.id,
+    customToken
+  };
+});
+
+function packUint16LE(val) {
+  const b = Buffer.allocUnsafe(2);
+  b.writeUInt16LE(val & 0xffff, 0);
+  return b;
+}
+
+function packUint32LE(val) {
+  const b = Buffer.allocUnsafe(4);
+  b.writeUInt32LE(val >>> 0, 0);
+  return b;
+}
+
+function packStringBytes(str) {
+  const buf = Buffer.from(String(str || ""), "utf8");
+  return Buffer.concat([packUint16LE(buf.length), buf]);
+}
+
+function packMapUint32(mapObj) {
+  const keys = Object.keys(mapObj).map(Number).sort((a, b) => a - b);
+  const parts = [packUint16LE(keys.length)];
+  for (const k of keys) {
+    parts.push(packUint16LE(k), packUint32LE(mapObj[k]));
+  }
+  return Buffer.concat(parts);
+}
+
+function crc32Unsigned(buf) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    crc ^= buf[i];
+    for (let j = 0; j < 8; j++) {
+      const mask = -(crc & 1);
+      crc = (crc >>> 1) ^ (0xedb88320 & mask);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function buildAgoraRtcToken006(appId, appCertificate, channelName, uidStr, privilegeExpiredTs) {
+  const salt = crypto.randomInt(1, 0x7fffffff);
+  const ts = Math.floor(Date.now() / 1000) + 24 * 3600;
+  const privileges = {
+    1: privilegeExpiredTs, // kJoinChannel
+    2: privilegeExpiredTs, // kPublishAudioStream
+    3: privilegeExpiredTs, // kPublishVideoStream
+    4: privilegeExpiredTs  // kPublishDataStream
+  };
+  const messageRaw = Buffer.concat([
+    packUint32LE(salt),
+    packUint32LE(ts),
+    packMapUint32(privileges)
+  ]);
+
+  const toSign = Buffer.concat([
+    Buffer.from(appId, "utf8"),
+    Buffer.from(channelName, "utf8"),
+    Buffer.from(uidStr, "utf8"),
+    messageRaw
+  ]);
+  const signature = crypto.createHmac("sha256", appCertificate).update(toSign).digest();
+  const crcChannel = crc32Unsigned(Buffer.from(channelName, "utf8"));
+  const crcUid = crc32Unsigned(Buffer.from(uidStr, "utf8"));
+
+  const content = Buffer.concat([
+    packStringBytes(signature.toString("binary")).slice(0, 0), // no-op guard
+    packUint16LE(signature.length),
+    signature,
+    packUint32LE(crcChannel),
+    packUint32LE(crcUid),
+    packUint16LE(messageRaw.length),
+    messageRaw
+  ]);
+  return `006${appId}${content.toString("base64")}`;
+}
+
+exports.generateAgoraToken = onCall({ enforceAppCheck: true }, async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Authentication required to join voice call.");
+  }
+
+  const channelName = String(request.data?.channelName || "").trim();
+  const uidNum = Number(request.data?.uid || 0);
+  if (!channelName || channelName.length > 64) {
+    throw new HttpsError("invalid-argument", "Invalid Agora channelName.");
+  }
+
+  let appId = String(process.env.AGORA_APP_ID || "").trim();
+  let appCert = String(process.env.AGORA_APP_CERTIFICATE || "").trim();
+
+  if (!appId || !appCert) {
+    const secretsDoc = await db.collection("admin_secrets").doc("api_keys").get().catch(() => null);
+    if (secretsDoc && secretsDoc.exists) {
+      appId = appId || String(secretsDoc.get("agoraAppId") || "").trim();
+      appCert = appCert || String(secretsDoc.get("agoraAppCertificate") || "").trim();
+    }
+  }
+
+  if (!appId || !appCert) {
+    return {
+      ok: false,
+      configured: false,
+      reason: "AGORA_NOT_CONFIGURED",
+      token: "",
+      appId
+    };
+  }
+
+  const expiresAt = Math.floor(Date.now() / 1000) + 900; // 15 minutes
+  const uidStr = Number.isFinite(uidNum) && uidNum > 0 ? String(Math.floor(uidNum)) : "0";
+  const token = buildAgoraRtcToken006(appId, appCert, channelName, uidStr, expiresAt);
+
+  return {
+    ok: true,
+    configured: true,
+    token,
+    appId,
+    channelName,
+    uid: uidStr,
+    expiresAt
+  };
+});
+
