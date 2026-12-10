@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.*
@@ -79,10 +80,13 @@ fun MapScreenContent(
     var downloadStatusText by remember { mutableStateOf("") }
 
     androidx.activity.compose.BackHandler(enabled = true) {
-        if (state.selectedEntity != null) {
-            state.resetSelection()
-        } else {
-            onBackClick()
+        when {
+            state.longPressedPoint != null -> {
+                state.longPressedPoint = null
+                webViewRef?.post { webViewRef?.evaluateJavascript("if (window.clearLongPressPin) { window.clearLongPressPin(); }", null) }
+            }
+            state.selectedEntity != null -> state.resetSelection()
+            else -> onBackClick()
         }
     }
 
@@ -274,19 +278,47 @@ fun MapScreenContent(
                                 }
                             }
                         },
+                        onMapLongPressed = { lat, lng ->
+                            coroutineScope.launch {
+                                val nearest = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                    com.serviseyem.ui.screens.map.utils.OfflineYemenGazetteer.nearestLandmark(context, lat, lng, maxMeters = 5_000.0)
+                                }
+                                val distMeters = com.serviseyem.navigation.HaversinePrecisionNavigator.distanceMeters(
+                                    safeUserLat, safeUserLng, lat, lng
+                                )
+                                val distText = com.serviseyem.navigation.HaversinePrecisionNavigator.formatDistanceArabic(distMeters)
+                                val resolvedName = nearest?.first ?: "نقطة محددة على الخريطة"
+                                state.selectedEntity = null
+                                state.longPressedPoint = LongPressedMapPoint(
+                                    latitude = lat,
+                                    longitude = lng,
+                                    label = resolvedName,
+                                    distanceText = distText
+                                )
+                            }
+                        },
                         onProviderSelected = {
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            state.longPressedPoint = null
                             state.selectedEntity = it
                         },
                         onStoreSelected = {
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            state.longPressedPoint = null
                             state.selectedEntity = it
                         },
                         onPropertySelected = {
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            state.longPressedPoint = null
                             state.selectedEntity = it
                         },
-                        onDeselect = { state.selectedEntity = null },
+                        onDeselect = {
+                            state.selectedEntity = null
+                            if (state.longPressedPoint != null) {
+                                state.longPressedPoint = null
+                                webViewRef?.post { webViewRef?.evaluateJavascript("if (window.clearLongPressPin) { window.clearLongPressPin(); }", null) }
+                            }
+                        },
                         onSwitchToRadar = {
                             showMapErrorOverlay = false
                             state.isRadarMode = true
@@ -379,6 +411,20 @@ fun MapScreenContent(
                     state.zoomScale = 1.0f
                     viewModel.startLocationUpdates()
                 },
+                onOpenNavigationClick = {
+                    val longPt = state.longPressedPoint
+                    val sel = state.selectedEntity
+                    when {
+                        longPt != null -> viewModel.openNavigation(longPt.latitude, longPt.longitude, longPt.label)
+                        sel is ProviderEntity -> viewModel.openNavigation(sel.latitude, sel.longitude, sel.name)
+                        sel is StoreEntity -> viewModel.openNavigation(sel.latitude, sel.longitude, sel.name)
+                        sel is PropertyEntity -> viewModel.openNavigation(sel.latitude, sel.longitude, sel.title)
+                        else -> {
+                            val cityTarget = OfflineMapManager.getCityCoordinates(state.selectedCity)
+                            viewModel.openNavigation(cityTarget.latitude, cityTarget.longitude, cityTarget.nameAr)
+                        }
+                    }
+                },
                 isGpsActive = viewModel.isGpsTrackingActive.collectAsState().value,
                 onDownloadValhallaClick = {
                     state.currentMapMode = MapMode.NAVIGATION
@@ -397,9 +443,7 @@ fun MapScreenContent(
                 showPoisLayer = state.showPoisLayer,
                 onTogglePoisLayer = { state.showPoisLayer = !state.showPoisLayer },
                 themeColors = themeColors,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 12.dp)
+                modifier = Modifier.fillMaxSize()
             )
 
             // BackHandler for Navigation mode
@@ -437,6 +481,95 @@ fun MapScreenContent(
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
                 )
+            }
+
+            // 📍 بطاقة الضغط المطوّل على أي نقطة في الخريطة لإظهار خيار الملاحة المباشرة
+            state.longPressedPoint?.let { pt ->
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color(0xFF0F172A).copy(alpha = 0.96f),
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF2563EB)),
+                    shadowElevation = 18.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(start = 16.dp, end = 74.dp, bottom = 18.dp)
+                        .fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Place,
+                                contentDescription = "موقع محدد",
+                                tint = Color(0xFF38BDF8),
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = pt.label,
+                                    color = Color.White,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2
+                                )
+                                Text(
+                                    text = "يبعد عنك ${pt.distanceText}",
+                                    color = Color(0xFF34D399),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    state.longPressedPoint = null
+                                    webViewRef?.post { webViewRef?.evaluateJavascript("if (window.clearLongPressPin) { window.clearLongPressPin(); }", null) }
+                                },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Default.Close,
+                                    contentDescription = "إغلاق",
+                                    tint = Color.LightGray
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = {
+                                state.longPressedPoint = null
+                                webViewRef?.post { webViewRef?.evaluateJavascript("if (window.clearLongPressPin) { window.clearLongPressPin(); }", null) }
+                                viewModel.openNavigation(pt.latitude, pt.longitude, pt.label)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("long_press_start_navigation_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Navigation,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "بدء الملاحة إلى هذه النقطة",
+                                color = Color.White,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             }
 
             // Bottom Sheet for selected item

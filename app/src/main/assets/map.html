@@ -148,9 +148,82 @@
                 poiLayerGroup = L.layerGroup();
                 if (showPoisEnabled) map.addLayer(poiLayerGroup);
 
+                var longPressMarker = null;
+                var lastLongPressAt = 0;
+                var touchHoldTimer = null;
+                var touchStartPoint = null;
+
+                function triggerLongPress(latlng) {
+                    var now = Date.now();
+                    if (!latlng || now - lastLongPressAt < 650) return;
+                    lastLongPressAt = now;
+                    if (longPressMarker) {
+                        longPressMarker.setLatLng(latlng);
+                    } else {
+                        var pinHtml = '<div style="width:32px;height:32px;border-radius:50%;background:#2563EB;border:3px solid #FFFFFF;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 4px 12px rgba(37,99,235,0.6);">📍</div>';
+                        longPressMarker = L.marker(latlng, {
+                            icon: L.divIcon({ className: '', html: pinHtml, iconSize: [32, 32], iconAnchor: [16, 16] }),
+                            zIndexOffset: 2500
+                        }).addTo(map);
+                    }
+                    if (window.AndroidBridge && window.AndroidBridge.onMapLongPressed) {
+                        window.AndroidBridge.onMapLongPressed(latlng.lat, latlng.lng);
+                    }
+                }
+
+                window.clearLongPressPin = function() {
+                    if (longPressMarker && map) {
+                        map.removeLayer(longPressMarker);
+                        longPressMarker = null;
+                    }
+                };
+
                 map.on('click', function() {
                     if (window.AndroidBridge) window.AndroidBridge.onMapClicked();
                 });
+
+                map.on('contextmenu', function(e) {
+                    if (e && e.latlng) triggerLongPress(e.latlng);
+                });
+
+                var mapContainer = map.getContainer();
+                mapContainer.addEventListener('touchstart', function(ev) {
+                    if (ev.touches && ev.touches.length === 1) {
+                        var t = ev.touches[0];
+                        touchStartPoint = { x: t.clientX, y: t.clientY };
+                        if (touchHoldTimer) clearTimeout(touchHoldTimer);
+                        touchHoldTimer = setTimeout(function() {
+                            if (!touchStartPoint) return;
+                            var rect = mapContainer.getBoundingClientRect();
+                            var pt = L.point(touchStartPoint.x - rect.left, touchStartPoint.y - rect.top);
+                            var latlng = map.containerPointToLatLng(pt);
+                            triggerLongPress(latlng);
+                        }, 500);
+                    } else if (touchHoldTimer) {
+                        clearTimeout(touchHoldTimer);
+                        touchHoldTimer = null;
+                    }
+                }, { passive: true });
+
+                mapContainer.addEventListener('touchmove', function(ev) {
+                    if (!touchStartPoint || !ev.touches || ev.touches.length !== 1) {
+                        if (touchHoldTimer) { clearTimeout(touchHoldTimer); touchHoldTimer = null; }
+                        return;
+                    }
+                    var t = ev.touches[0];
+                    var dx = Math.abs(t.clientX - touchStartPoint.x);
+                    var dy = Math.abs(t.clientY - touchStartPoint.y);
+                    if (dx > 12 || dy > 12) {
+                        if (touchHoldTimer) { clearTimeout(touchHoldTimer); touchHoldTimer = null; }
+                    }
+                }, { passive: true });
+
+                mapContainer.addEventListener('touchend', function() {
+                    if (touchHoldTimer) { clearTimeout(touchHoldTimer); touchHoldTimer = null; }
+                }, { passive: true });
+                mapContainer.addEventListener('touchcancel', function() {
+                    if (touchHoldTimer) { clearTimeout(touchHoldTimer); touchHoldTimer = null; }
+                }, { passive: true });
 
                 map.on('moveend zoomend', scheduleViewportNotify);
                 updateZoomLabelClasses();

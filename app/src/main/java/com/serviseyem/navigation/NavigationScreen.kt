@@ -2,6 +2,7 @@ package com.serviseyem.navigation
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
@@ -13,11 +14,9 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -55,12 +54,10 @@ import java.util.Locale
 
 /**
  * 🧭 NavigationScreen
- * شاشة الملاحة الاحترافية المتكاملة:
- * - محرك nav3d.html محلي فائق السرعة بخلفية #F1F3F4 مضادة للظلام واعتراض OfflineTileInterceptor
- * - خط مسار أزرق عريض بأسهم اتجاه واضحة + حتى 3 مسارات بديلة قابلة للاختيار
- * - وضع تجربة المسار التفاعلي (محاكاة السيارة المتحركة على الخريطة)
- * - زر 2D / 3D الدائري السريع + مبدل طبقات الخريطة السريع
- * - بطاقة معلومات الطريق بالعربية الفصحى عند النقر وتختفي تلقائياً بعد 5 ثوانٍ
+ * شاشة ملاحة نظيفة بأسلوب خرائط جوجل (85%+ خريطة مفتوحة):
+ * - بطاقة توجيه علوية واحدة أنيقة بلون أخضر داكن مع زر القائمة المنسدلة الموحّدة لكل الأدوات
+ * - شريط سفلي مصغّر افتراضياً مع زر تصغير/توسيع لعرض التقدم والمسارات البديلة وتجربة المسار
+ * - رسم مؤكد للمسار الأزرق والأسهم والمعالم المحلية عبر nav3d.html سواء أونلاين أو أوفلاين
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -115,9 +112,12 @@ fun NavigationScreen(
     var estimatedArrivalClock by remember { mutableStateOf("--:--") }
     var tripProgressFraction by remember { mutableFloatStateOf(0.05f) }
 
-    var navMapLayer by remember { mutableStateOf("tactical_light") }
+    var navMapLayer by remember { mutableStateOf("esri_streets") }
     var is3DMode by remember { mutableStateOf(false) }
     var isSimulating by remember { mutableStateOf(false) }
+    var isBottomExpanded by remember { mutableStateOf(false) }
+    var isToolsMenuExpanded by remember { mutableStateOf(false) }
+    var isSearchBarVisible by remember { mutableStateOf(false) }
     var roadTapInfo by remember { mutableStateOf<RoadTapInfo?>(null) }
 
     var offRouteConsecutiveSeconds by remember { mutableIntStateOf(0) }
@@ -155,6 +155,32 @@ fun NavigationScreen(
         val quotedRoutes = JSONObject.quote(allRoutesArr.toString())
         val script = "if (window.renderRoutes) { window.renderRoutes(${locationFix.latitude}, ${locationFix.longitude}, $targetLat, $targetLng, $quotedRoutes, $selectedIdx, $quotedTarget, $fitBounds); }"
         webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+    }
+
+    fun pushCorridorLandmarks() {
+        if (!isNavMapReady || webViewRef == null) return
+        coroutineScope.launch {
+            val landmarksJson = withContext(Dispatchers.Default) {
+                val midLat = (locationFix.latitude + targetLat) / 2.0
+                val midLng = (locationFix.longitude + targetLng) / 2.0
+                val nearby = OfflineYemenGazetteer.getAll(context).filter {
+                    kotlin.math.abs(it.lat - midLat) < 0.08 && kotlin.math.abs(it.lng - midLng) < 0.08
+                }.take(18)
+                val arr = JSONArray()
+                nearby.forEach { entry ->
+                    arr.put(JSONObject().apply {
+                        put("name", entry.name)
+                        put("lat", entry.lat)
+                        put("lng", entry.lng)
+                    })
+                }
+                arr.toString()
+            }
+            val quoted = JSONObject.quote(landmarksJson)
+            webViewRef?.post {
+                webViewRef?.evaluateJavascript("if (window.setNavLandmarks) { window.setNavLandmarks($quoted); }", null)
+            }
+        }
     }
 
     fun applySelectedRoute(index: Int, announce: Boolean = false, fitBounds: Boolean = true) {
@@ -213,10 +239,13 @@ fun NavigationScreen(
         recalculateRoute(announce = true)
     }
 
-    // إعادة رسم المسارات عند جهوزية خريطة nav3d.html
+    // رسم المسارات والمعالم فور جهوزية nav3d.html
     LaunchedEffect(isNavMapReady, alternativeRoutes) {
-        if (isNavMapReady && alternativeRoutes.isNotEmpty()) {
-            pushRoutesToWebView(alternativeRoutes, selectedRouteIndex, fitBounds = true)
+        if (isNavMapReady) {
+            pushCorridorLandmarks()
+            if (alternativeRoutes.isNotEmpty()) {
+                pushRoutesToWebView(alternativeRoutes, selectedRouteIndex, fitBounds = true)
+            }
         }
     }
 
@@ -236,7 +265,6 @@ fun NavigationScreen(
             return@LaunchedEffect
         }
 
-        // توليد نقاط متوسطة ناعمة لحركة السيارة التفاعلية
         val densePoints = buildList {
             for (i in 0 until route.points.lastIndex) {
                 val a = route.points[i]
@@ -385,20 +413,29 @@ fun NavigationScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF1F3F4))
+            .background(Color(0xFFEEF2F6))
     ) {
-        // 1. خريطة nav3d.html المحلية + معترض البلاطات فائق السرعة
+        // 1. خريطة nav3d.html بملء الشاشة
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 WebView(ctx).apply {
                     webViewRef = this
-                    setBackgroundColor(android.graphics.Color.parseColor("#F1F3F4"))
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    setBackgroundColor(android.graphics.Color.parseColor("#EEF2F6"))
                     settings.apply {
                         javaScriptEnabled = true
                         domStorageEnabled = true
                         databaseEnabled = true
                         cacheMode = WebSettings.LOAD_DEFAULT
+                        setSupportZoom(true)
+                        builtInZoomControls = false
+                        displayZoomControls = false
+                        loadWithOverviewMode = true
+                        useWideViewPort = true
                         allowFileAccess = true
                         allowContentAccess = true
                         mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
@@ -410,7 +447,12 @@ fun NavigationScreen(
                         fun onNavMapReady() {
                             post {
                                 isNavMapReady = true
-                                recalculateRoute(announce = false)
+                                pushCorridorLandmarks()
+                                if (alternativeRoutes.isNotEmpty()) {
+                                    pushRoutesToWebView(alternativeRoutes, selectedRouteIndex, fitBounds = true)
+                                } else {
+                                    recalculateRoute(announce = false)
+                                }
                             }
                         }
 
@@ -444,6 +486,10 @@ fun NavigationScreen(
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
                             isNavMapReady = true
+                            pushCorridorLandmarks()
+                            if (alternativeRoutes.isNotEmpty()) {
+                                pushRoutesToWebView(alternativeRoutes, selectedRouteIndex, fitBounds = true)
+                            }
                         }
                     }
 
@@ -453,200 +499,52 @@ fun NavigationScreen(
             update = { view -> webViewRef = view }
         )
 
-        // 2. الشريط العلوي وبطاقة التوجيه المنعطف بمنعطف (100% عربي)
+        // 2. بطاقة التوجيه العلوية الواحدة بأسلوب خرائط جوجل + زر القائمة المنسدلة الموحّدة
         Column(
             modifier = Modifier
+                .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                IconButton(
-                    onClick = onBackClick,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(Color(0xFF0F172A).copy(alpha = 0.92f), RoundedCornerShape(14.dp))
-                        .testTag("nav_back_button")
-                ) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = Color.White)
-                }
-
-                // مبدل سريع لأنماط الخريطة داخل الملاحة
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF0F172A).copy(alpha = 0.92f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        listOf(
-                            "tactical_light" to "شوارع",
-                            "esri_clarity" to "أقمار",
-                            "google_hybrid" to "هجين"
-                        ).forEach { (key, label) ->
-                            val selected = navMapLayer == key
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selected) Color(0xFF0284C7) else Color.Transparent,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable {
-                                        navMapLayer = key
-                                        webViewRef?.post {
-                                            webViewRef?.evaluateJavascript("if (window.switchNavLayer) { window.switchNavLayer('$key'); }", null)
-                                        }
-                                    }
-                                    .testTag("nav_layer_$key")
-                            ) {
-                                Text(
-                                    text = label,
-                                    color = Color.White,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                IconButton(
-                    onClick = { navigationVoice.toggleMute() },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(Color(0xFF0F172A).copy(alpha = 0.92f), RoundedCornerShape(14.dp))
-                        .testTag("nav_voice_toggle_button")
-                ) {
-                    Icon(
-                        imageVector = if (isVoiceMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
-                        contentDescription = "تبديل الصوت التوجيهي",
-                        tint = if (isVoiceMuted) Color.Gray else Color(0xFF38BDF8)
-                    )
-                }
-            }
-
-            AnimatedVisibility(visible = isGpsWeak) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFEF4444).copy(alpha = 0.92f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Default.Warning, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                        Text("إشارة GPS ضعيفة - جاري المتابعة بالتقدير الملاحي", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
-            // شريط تغيير الوجهة
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF0F172A).copy(alpha = 0.94f),
-                border = BorderStroke(1.dp, Color(0xFF2563EB).copy(alpha = 0.4f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("ابحث عن شارع أو معلم لتغيير الوجهة...", color = Color(0xFF94A3B8), fontSize = 12.sp) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث", tint = Color(0xFF38BDF8)) },
-                        trailingIcon = {
-                            if (isSearching) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF38BDF8))
-                            } else if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = "مسح البحث", tint = Color.Gray)
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("nav_destination_search_input")
-                    )
-
-                    if (searchResults.isNotEmpty()) {
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 190.dp)
-                        ) {
-                            items(searchResults) { result ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            targetLat = result.lat
-                                            targetLng = result.lng
-                                            targetName = result.title
-                                            searchQuery = ""
-                                            searchResults = emptyList()
-                                            recalculateRoute(announce = true)
-                                        }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (result.isLocal) Icons.Default.Place else Icons.Default.LocationSearching,
-                                        contentDescription = null,
-                                        tint = if (result.isLocal) Color(0xFF10B981) else Color(0xFF38BDF8),
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(text = result.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(text = result.subtitle, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                                HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
-                            }
-                        }
-                    }
-                }
-            }
-
-            // بطاقة التوجيه المباشر
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF0F172A).copy(alpha = 0.96f),
-                border = BorderStroke(1.dp, Color(0xFF0EA5E9).copy(alpha = 0.55f)),
-                shadowElevation = 8.dp,
+                shape = RoundedCornerShape(22.dp),
+                color = Color.Transparent,
+                shadowElevation = 12.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF0B5D3B), Color(0xFF0F764A))
+                            )
+                        )
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
+                    IconButton(
+                        onClick = onBackClick,
                         modifier = Modifier
                             .size(48.dp)
-                            .background(
-                                Brush.linearGradient(listOf(Color(0xFF1D4ED8), Color(0xFF0EA5E9))),
-                                RoundedCornerShape(14.dp)
-                            ),
+                            .background(Color.Black.copy(alpha = 0.18f), CircleShape)
+                            .testTag("nav_back_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "رجوع",
+                            tint = Color.White
+                        )
+                    }
+
+                    // أيقونة المنعطف القادم
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -664,30 +562,315 @@ fun NavigationScreen(
                         )
                     }
 
+                    // التوجيه + الوجهة في بطاقة واحدة نظيفة
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = currentInstruction,
                             color = Color.White,
-                            fontSize = 14.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
-                            text = "الوجهة: $targetName",
-                            color = Color(0xFF38BDF8),
-                            fontSize = 11.sp,
+                            text = targetName,
+                            color = Color(0xFFD1FAE5),
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+
+                    // أيقونة القائمة المنسدلة الموحّدة لكل الأزرار والأوضاع
+                    Box {
+                        IconButton(
+                            onClick = { isToolsMenuExpanded = true },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(Color.Black.copy(alpha = 0.18f), CircleShape)
+                                .testTag("nav_tools_dropdown_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "خيارات الملاحة",
+                                tint = Color.White
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = isToolsMenuExpanded,
+                            onDismissRequest = { isToolsMenuExpanded = false },
+                            modifier = Modifier
+                                .background(Color(0xFF0F172A))
+                                .widthIn(min = 240.dp)
+                        ) {
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF38BDF8))
+                                },
+                                text = {
+                                    Text(
+                                        text = if (isSearchBarVisible) "إخفاء البحث عن وجهة" else "تغيير الوجهة (بحث)",
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                },
+                                onClick = {
+                                    isToolsMenuExpanded = false
+                                    isSearchBarVisible = !isSearchBarVisible
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isVoiceMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                                        contentDescription = null,
+                                        tint = if (isVoiceMuted) Color.Gray else Color(0xFF34D399)
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        text = if (isVoiceMuted) "تفعيل الصوت التوجيهي" else "كتم الصوت التوجيهي",
+                                        color = Color.White,
+                                        fontSize = 13.sp
+                                    )
+                                },
+                                onClick = {
+                                    isToolsMenuExpanded = false
+                                    navigationVoice.toggleMute()
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.ViewInAr,
+                                        contentDescription = null,
+                                        tint = if (is3DMode) Color(0xFF38BDF8) else Color.White
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        text = if (is3DMode) "التبديل إلى عرض 2D" else "التبديل إلى عرض 3D",
+                                        color = Color.White,
+                                        fontSize = 13.sp
+                                    )
+                                },
+                                onClick = {
+                                    isToolsMenuExpanded = false
+                                    is3DMode = !is3DMode
+                                    webViewRef?.post {
+                                        webViewRef?.evaluateJavascript("if (window.setPerspective3D) { window.setPerspective3D($is3DMode); }", null)
+                                    }
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isSimulating) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                        contentDescription = null,
+                                        tint = if (isSimulating) Color(0xFFEF4444) else Color(0xFF38BDF8)
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        text = if (isSimulating) "إيقاف تجربة المسار" else "تجربة المسار (محاكاة)",
+                                        color = if (isSimulating) Color(0xFFFCA5A5) else Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                },
+                                onClick = {
+                                    isToolsMenuExpanded = false
+                                    isSimulating = !isSimulating
+                                }
+                            )
+
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+
+                            Text(
+                                text = "نمط الخريطة",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                            )
+
+                            listOf(
+                                "esri_streets" to "شوارع الملاحة الواضحة",
+                                "tactical_light" to "خريطة OSM المفتوحة",
+                                "esri_clarity" to "أقمار صناعية عالية الدقة",
+                                "google_hybrid" to "أقمار صناعية + شوارع (هجين)"
+                            ).forEach { (key, label) ->
+                                val selected = navMapLayer == key
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = label,
+                                            color = if (selected) Color(0xFF34D399) else Color.White,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        if (selected) {
+                                            Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(18.dp))
+                                        }
+                                    },
+                                    onClick = {
+                                        isToolsMenuExpanded = false
+                                        navMapLayer = key
+                                        webViewRef?.post {
+                                            webViewRef?.evaluateJavascript("if (window.switchNavLayer) { window.switchNavLayer('$key'); }", null)
+                                        }
+                                    }
+                                )
+                            }
+
+                            if (alternativeRoutes.isNotEmpty()) {
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+                                Text(
+                                    text = "المسارات المتاحة",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                                )
+                                alternativeRoutes.forEachIndexed { idx, opt ->
+                                    val isChosen = idx == selectedRouteIndex
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "${opt.label} (${HaversinePrecisionNavigator.formatDurationArabic(opt.estimatedDurationSeconds)} • ${HaversinePrecisionNavigator.formatDistanceArabic(opt.totalDistanceMeters)})",
+                                                color = if (isChosen) Color(0xFF38BDF8) else Color.White,
+                                                fontSize = 12.sp,
+                                                fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        trailingIcon = {
+                                            if (isChosen) {
+                                                Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
+                                            }
+                                        },
+                                        onClick = {
+                                            isToolsMenuExpanded = false
+                                            isSimulating = false
+                                            applySelectedRoute(idx, announce = false, fitBounds = true)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // شريط البحث يظهر فقط عند طلبه من القائمة المنسدلة
+            AnimatedVisibility(visible = isSearchBarVisible) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFF0F172A).copy(alpha = 0.96f),
+                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text("ابحث عن شارع أو معلم لتغيير الوجهة...", color = Color(0xFF94A3B8), fontSize = 12.sp) },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث", tint = Color(0xFF38BDF8)) },
+                            trailingIcon = {
+                                if (isSearching) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF38BDF8))
+                                } else {
+                                    IconButton(onClick = {
+                                        if (searchQuery.isNotEmpty()) searchQuery = "" else isSearchBarVisible = false
+                                    }) {
+                                        Icon(Icons.Default.Close, contentDescription = "إغلاق البحث", tint = Color.LightGray)
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("nav_destination_search_input")
+                        )
+
+                        if (searchResults.isNotEmpty()) {
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 190.dp)
+                            ) {
+                                items(searchResults) { result ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                targetLat = result.lat
+                                                targetLng = result.lng
+                                                targetName = result.title
+                                                searchQuery = ""
+                                                searchResults = emptyList()
+                                                isSearchBarVisible = false
+                                                recalculateRoute(announce = true)
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (result.isLocal) Icons.Default.Place else Icons.Default.LocationSearching,
+                                            contentDescription = null,
+                                            tint = if (result.isLocal) Color(0xFF10B981) else Color(0xFF38BDF8),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(text = result.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(text = result.subtitle, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                    HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // تحذير إشارة GPS فقط أثناء القيادة الحقيقية وليس أثناء التجربة
+            AnimatedVisibility(visible = isGpsWeak && !isSimulating) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFDC2626).copy(alpha = 0.88f),
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Default.Warning, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                        Text("GPS ضعيف — تقدير ملاحي", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
 
-        // 3. بطاقة معلومات الطريق المنبثقة بالعربية عند النقر على أي طريق (تختفي خلال 5 ثوانٍ)
+        // 3. بطاقة معلومات الطريق المنبثقة عند النقر على طريق (تختفي خلال 5 ثوانٍ)
         AnimatedVisibility(
             visible = roadTapInfo != null,
             enter = fadeIn() + scaleIn(),
@@ -735,77 +918,7 @@ fun NavigationScreen(
             }
         }
 
-        // 4. أزرار الزاوية اليمنى: عداد السرعة + زر 2D/3D الدائري + زر موقعي
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = Color(0xFF0F172A).copy(alpha = 0.92f),
-                border = BorderStroke(1.5.dp, Color(0xFF0EA5E9)),
-                modifier = Modifier.size(52.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "${locationFix.speedKmh.toInt()}",
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                    Text("كم/س", color = Color(0xFF38BDF8), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            // زر 2D / 3D السريع الدائري
-            Surface(
-                shape = CircleShape,
-                color = if (is3DMode) Color(0xFF0284C7) else Color(0xFF0F172A).copy(alpha = 0.92f),
-                border = BorderStroke(1.5.dp, if (is3DMode) Color.White else Color.White.copy(alpha = 0.25f)),
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable {
-                        is3DMode = !is3DMode
-                        webViewRef?.post {
-                            webViewRef?.evaluateJavascript("if (window.setPerspective3D) { window.setPerspective3D($is3DMode); }", null)
-                        }
-                    }
-                    .testTag("nav_2d_3d_toggle")
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = if (is3DMode) "3D" else "2D",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = {
-                    val script = "if (window.centerOnUser) { window.centerOnUser(${locationFix.latitude}, ${locationFix.longitude}); }"
-                    webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
-                },
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(Color(0xFF0F172A).copy(alpha = 0.92f), CircleShape)
-                    .clip(CircleShape)
-                    .testTag("nav_recenter_button")
-            ) {
-                Icon(imageVector = Icons.Default.MyLocation, contentDescription = "العودة لموقعي", tint = Color.White)
-            }
-        }
-
-        // 5. شريط المسارات البديلة + زر تجربة المسار + بطاقة التقدم السفلية
+        // 4. الشريط السفلي بأسلوب خرائط جوجل + شارة السرعة وزر موقعي فوقه مباشرةً
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -813,70 +926,60 @@ fun NavigationScreen(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // شريط اختيار المسارات البديلة وزر تجربة المسار
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
             ) {
-                // زر تجربة المسار التفاعلية
-                Button(
-                    onClick = { isSimulating = !isSimulating },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isSimulating) Color(0xFFDC2626) else Color(0xFF0284C7)
-                    ),
-                    shape = RoundedCornerShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 48.dp)
-                        .testTag("nav_simulate_button")
+                // شارة السرعة البسيطة (بأسلوب جوجل)
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF0F172A).copy(alpha = 0.92f),
+                    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.2f)),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.size(48.dp)
                 ) {
-                    Text(
-                        text = if (isSimulating) "⏹ إيقاف التجربة" else "▶ تجربة المسار",
-                        color = Color.White,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "${locationFix.speedKmh.toInt()}",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                        Text("كم/س", color = Color(0xFF94A3B8), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
 
-                // شرائح المسارات البديلة (حتى 3 مسارات)
-                alternativeRoutes.forEachIndexed { idx, opt ->
-                    val isSelected = idx == selectedRouteIndex
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (isSelected) Color(0xFF1E3A8A) else Color(0xFF0F172A).copy(alpha = 0.92f),
-                        border = BorderStroke(
-                            width = if (isSelected) 1.5.dp else 1.dp,
-                            color = if (isSelected) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.16f)
-                        ),
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 48.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                isSimulating = false
-                                applySelectedRoute(idx, announce = false, fitBounds = false)
-                            }
-                            .testTag("nav_route_option_$idx")
+                // زر إيقاف سريع يظهر فقط أثناء تشغيل التجربة
+                AnimatedVisibility(visible = isSimulating) {
+                    Button(
+                        onClick = { isSimulating = false },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                        shape = RoundedCornerShape(20.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = opt.label,
-                                color = if (isSelected) Color(0xFF38BDF8) else Color.White,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${HaversinePrecisionNavigator.formatDurationArabic(opt.estimatedDurationSeconds)} • ${HaversinePrecisionNavigator.formatDistanceArabic(opt.totalDistanceMeters)}",
-                                color = Color(0xFFCBD5E1),
-                                fontSize = 10.5.sp
-                            )
-                        }
+                        Text("⏹ إيقاف التجربة", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
+                }
+
+                // زر إعادة التمركز على الموقع الحالي
+                IconButton(
+                    onClick = {
+                        val script = "if (window.centerOnUser) { window.centerOnUser(${locationFix.latitude}, ${locationFix.longitude}); }"
+                        webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
+                    },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(Color(0xFF0F172A).copy(alpha = 0.92f), CircleShape)
+                        .clip(CircleShape)
+                        .testTag("nav_recenter_button")
+                ) {
+                    Icon(imageVector = Icons.Default.MyLocation, contentDescription = "موقعي", tint = Color(0xFF38BDF8))
                 }
             }
 
@@ -890,6 +993,16 @@ fun NavigationScreen(
                 currentInstruction = currentInstruction,
                 nextManeuver = nextTurnManeuver,
                 destinationName = targetName,
+                isExpanded = isBottomExpanded,
+                onToggleExpanded = { isBottomExpanded = !isBottomExpanded },
+                alternativeRoutes = alternativeRoutes,
+                selectedRouteIndex = selectedRouteIndex,
+                onSelectRoute = { idx ->
+                    isSimulating = false
+                    applySelectedRoute(idx, announce = false, fitBounds = true)
+                },
+                isSimulating = isSimulating,
+                onToggleSimulate = { isSimulating = !isSimulating },
                 isVoiceMuted = isVoiceMuted,
                 onToggleVoice = { navigationVoice.toggleMute() },
                 onRecenterClick = {

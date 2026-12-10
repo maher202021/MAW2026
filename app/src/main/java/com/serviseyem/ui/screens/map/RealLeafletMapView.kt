@@ -60,6 +60,7 @@ fun RealLeafletMapView(
     tiltAngle: Float = 0f,
     showPois: Boolean = true,
     onPoiClicked: (name: String, type: String, lat: Double, lng: Double) -> Unit = { _, _, _, _ -> },
+    onMapLongPressed: (lat: Double, lng: Double) -> Unit = { _, _ -> },
     onProviderSelected: (ProviderEntity) -> Unit,
     onStoreSelected: (StoreEntity) -> Unit,
     onPropertySelected: (PropertyEntity) -> Unit,
@@ -224,6 +225,14 @@ fun RealLeafletMapView(
                                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                 post {
                                     onPoiClicked(name, type, lat, lng)
+                                }
+                            }
+
+                            @JavascriptInterface
+                            fun onMapLongPressed(lat: Double, lng: Double) {
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                post {
+                                    onMapLongPressed(lat, lng)
                                 }
                             }
 

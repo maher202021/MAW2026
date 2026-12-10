@@ -17,6 +17,13 @@ enum class MapMode(val label: String, val icon: String, val hint: String) {
     ALEPH_AI("المساعد البصري Aleph", "👁️", "استكشاف وتحليل بصري ذكي للمكان")
 }
 
+data class LongPressedMapPoint(
+    val latitude: Double,
+    val longitude: Double,
+    val label: String,
+    val distanceText: String
+)
+
 /**
  * 🗺️ MapScreenState
  * Encapsulates the UI and interaction states for Map, 3D, Satellite, AR VPS, and Radar views.
@@ -49,6 +56,7 @@ class MapScreenState(
     var is3DBuildingsActive by mutableStateOf(false)
 
     var selectedEntity by mutableStateOf<Any?>(null)
+    var longPressedPoint by mutableStateOf<LongPressedMapPoint?>(null)
     var bookingProviderTarget by mutableStateOf<ProviderEntity?>(null)
     var isAlephDialogOpen by mutableStateOf(false)
     var alephSelectedEntity by mutableStateOf<Any?>(null)
@@ -57,6 +65,7 @@ class MapScreenState(
 
     fun resetSelection() {
         selectedEntity = null
+        longPressedPoint = null
         bookingProviderTarget = null
     }
 

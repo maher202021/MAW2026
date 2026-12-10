@@ -10,25 +10,29 @@
         html, body, #map, .leaflet-container {
             width: 100%;
             height: 100%;
-            background-color: #F1F3F4 !important;
+            background-color: #EEF2F6 !important;
+            background-image:
+                linear-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+            background-size: 48px 48px;
             overflow: hidden;
             font-family: sans-serif;
         }
-        #map { height: 100vh; transition: transform 0.35s ease; }
+        #map { width: 100vw; height: 100vh; transition: transform 0.35s ease; }
         .nav-3d-tilted {
-            transform: perspective(900px) rotateX(28deg) scale(1.06);
+            transform: perspective(900px) rotateX(26deg) scale(1.06);
             transform-origin: 50% 78%;
         }
 
         .user-nav-dot {
-            width: 22px; height: 22px;
-            background: #0284C7;
-            border: 3px solid #ffffff;
+            width: 24px; height: 24px;
+            background: #1A73E8;
+            border: 3.5px solid #ffffff;
             border-radius: 50%;
-            box-shadow: 0 0 14px rgba(2, 132, 199, 0.85);
+            box-shadow: 0 0 14px rgba(26, 115, 232, 0.9);
         }
         .sim-car-marker {
-            width: 34px; height: 34px;
+            width: 36px; height: 36px;
             background: #0F172A;
             border: 2.5px solid #38BDF8;
             border-radius: 50%;
@@ -37,22 +41,34 @@
             box-shadow: 0 4px 12px rgba(15, 23, 42, 0.55);
         }
         .dest-nav-pin {
-            width: 34px; height: 34px;
+            width: 36px; height: 36px;
             background: #DC2626;
             border: 3px solid #ffffff;
             border-radius: 50%;
             display: flex; align-items: center; justify-content: center;
             font-size: 16px;
-            box-shadow: 0 4px 14px rgba(220, 38, 38, 0.55);
+            box-shadow: 0 4px 14px rgba(220, 38, 38, 0.65);
         }
         .route-chevron {
             color: #ffffff;
             font-size: 13px;
             font-weight: 900;
-            text-shadow: 0 1px 2px rgba(15, 23, 42, 0.85);
+            text-shadow: 0 1px 3px rgba(15, 23, 42, 0.9);
             pointer-events: none;
             line-height: 16px;
             text-align: center;
+        }
+        .nav-landmark-chip {
+            background: rgba(255, 255, 255, 0.9);
+            color: #1E293B;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 10px;
+            border: 1px solid rgba(15, 23, 42, 0.16);
+            white-space: nowrap;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+            direction: rtl;
         }
         .leaflet-control-zoom, .leaflet-control-attribution { display: none !important; }
     </style>
@@ -68,6 +84,8 @@
         var destMarker = null;
         var routeLayerGroup = null;
         var arrowLayerGroup = null;
+        var landmarkLayerGroup = null;
+        var lastBounds = null;
 
         function escapeHtml(text) {
             if (text === null || text === undefined) return '';
@@ -82,8 +100,8 @@
         function buildProviders() {
             var baseOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: false, keepBuffer: 3 };
             return {
-                'tactical_light': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', baseOpts),
                 'esri_streets': L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', baseOpts),
+                'tactical_light': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', baseOpts),
                 'esri_clarity': [
                     L.tileLayer('https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', baseOpts),
                     L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', Object.assign({}, baseOpts, { opacity: 0.85 })),
@@ -102,7 +120,7 @@
                 zoom: 14,
                 zoomControl: false,
                 attributionControl: false,
-                preferCanvas: true,
+                preferCanvas: false,
                 fadeAnimation: false,
                 minZoom: 0,
                 maxZoom: 22,
@@ -110,13 +128,14 @@
                 zoomDelta: 0.5
             });
 
+            landmarkLayerGroup = L.layerGroup().addTo(map);
             routeLayerGroup = L.layerGroup().addTo(map);
             arrowLayerGroup = L.layerGroup().addTo(map);
 
-            switchNavLayer('tactical_light');
+            switchNavLayer('esri_streets');
 
-            var userIcon = L.divIcon({ className: 'user-nav-dot', iconSize: [22, 22], iconAnchor: [11, 11] });
-            var destIcon = L.divIcon({ className: 'dest-nav-pin', html: '🏁', iconSize: [34, 34], iconAnchor: [17, 17] });
+            var userIcon = L.divIcon({ className: 'user-nav-dot', iconSize: [24, 24], iconAnchor: [12, 12] });
+            var destIcon = L.divIcon({ className: 'dest-nav-pin', html: '🏁', iconSize: [36, 36], iconAnchor: [18, 18] });
             userMarker = L.marker([15.3694, 44.1910], { icon: userIcon, zIndexOffset: 1000 }).addTo(map);
             destMarker = L.marker([15.3547, 44.2066], { icon: destIcon, zIndexOffset: 900 }).addTo(map);
 
@@ -125,6 +144,14 @@
                     window.AndroidBridge.onRoadTapped(e.latlng.lat, e.latlng.lng);
                 }
             });
+
+            window.addEventListener('resize', function() {
+                if (map) map.invalidateSize(true);
+            });
+
+            setTimeout(function() {
+                if (map) map.invalidateSize(true);
+            }, 150);
 
             if (window.AndroidBridge && window.AndroidBridge.onNavMapReady) {
                 window.AndroidBridge.onNavMapReady();
@@ -141,7 +168,7 @@
                 }
                 currentTileLayer = null;
             }
-            var selected = tileProviders[key] || tileProviders['tactical_light'];
+            var selected = tileProviders[key] || tileProviders['esri_streets'];
             if (Array.isArray(selected)) {
                 selected.forEach(function(l) { l.addTo(map); });
                 currentTileLayer = selected;
@@ -162,7 +189,7 @@
         function drawRouteArrows(latlngs) {
             arrowLayerGroup.clearLayers();
             if (!latlngs || latlngs.length < 2) return;
-            var step = Math.max(1, Math.floor(latlngs.length / 18));
+            var step = Math.max(1, Math.floor(latlngs.length / 16));
             for (var i = 0; i < latlngs.length - 1; i += step) {
                 var p1 = latlngs[i];
                 var p2 = latlngs[Math.min(i + 1, latlngs.length - 1)];
@@ -178,24 +205,44 @@
             }
         }
 
+        window.setNavLandmarks = function(json) {
+            if (!map || !landmarkLayerGroup) return;
+            landmarkLayerGroup.clearLayers();
+            var items = (typeof json === 'string') ? JSON.parse(json) : json;
+            if (!Array.isArray(items)) return;
+            items.forEach(function(item) {
+                if (!item || !item.lat || !item.lng) return;
+                var html = '<div class="nav-landmark-chip">' + escapeHtml(item.name || '') + '</div>';
+                L.marker([item.lat, item.lng], {
+                    interactive: false,
+                    zIndexOffset: 200,
+                    icon: L.divIcon({ className: '', html: html, iconSize: [110, 20], iconAnchor: [55, 10] })
+                }).addTo(landmarkLayerGroup);
+            });
+        };
+
         /**
-         * يرسم حتى 3 مسارات: المسارات البديلة بالرمادي الشفاف القابل للنقر، والمسار المختار بالأزرق العريض + أسهم الاتجاه
+         * يرسم المسارات مع ضمان إعادة ضبط حجم الخريطة (invalidateSize) وتمركز المسار في المنطقة المفتوحة
          */
         window.renderRoutes = function(sLat, sLng, eLat, eLng, routesListJson, selectedIndex, title, fitBounds) {
             if (!map || !routeLayerGroup) return;
+            map.invalidateSize(true);
             routeLayerGroup.clearLayers();
             arrowLayerGroup.clearLayers();
 
             userMarker.setLatLng([sLat, sLng]);
             destMarker.setLatLng([eLat, eLng]);
-            destMarker.bindPopup(escapeHtml(title || 'الوجهة'));
+            if (title) destMarker.bindPopup(escapeHtml(title));
 
             var routes = (typeof routesListJson === 'string') ? JSON.parse(routesListJson) : routesListJson;
-            if (!Array.isArray(routes) || routes.length === 0) return;
+            if (!Array.isArray(routes) || routes.length === 0) {
+                var fallbackBounds = L.latLngBounds([[sLat, sLng], [eLat, eLng]]);
+                map.fitBounds(fallbackBounds, { paddingTopLeft: [32, 130], paddingBottomRight: [32, 130], maxZoom: 17 });
+                return;
+            }
 
             var activeBounds = null;
 
-            // 1. رسم المسارات البديلة أولاً بالرمادي الشفاف القابل للنقر
             routes.forEach(function(pts, idx) {
                 if (idx === selectedIndex || !Array.isArray(pts) || pts.length < 2) return;
                 var altLine = L.polyline(pts, {
@@ -213,20 +260,19 @@
                 });
             });
 
-            // 2. رسم المسار المختار بالأزرق العريض (Casing + Bright Core + White Chevrons)
             var activePts = routes[selectedIndex] || routes[0];
             if (Array.isArray(activePts) && activePts.length >= 2) {
                 L.polyline(activePts, {
-                    color: '#1D4ED8',
-                    weight: 10,
+                    color: '#1E40AF',
+                    weight: 11,
                     opacity: 0.95,
                     lineJoin: 'round',
                     lineCap: 'round'
                 }).addTo(routeLayerGroup);
 
                 var coreLine = L.polyline(activePts, {
-                    color: '#0EA5E9',
-                    weight: 6,
+                    color: '#3B82F6',
+                    weight: 7,
                     opacity: 1.0,
                     lineJoin: 'round',
                     lineCap: 'round'
@@ -234,14 +280,20 @@
 
                 drawRouteArrows(activePts);
                 activeBounds = coreLine.getBounds();
+                lastBounds = activeBounds;
+            } else {
+                activeBounds = L.latLngBounds([[sLat, sLng], [eLat, eLng]]);
             }
 
             if (fitBounds && activeBounds) {
-                map.fitBounds(activeBounds, { padding: [70, 70], maxZoom: 17 });
+                map.fitBounds(activeBounds, {
+                    paddingTopLeft: [32, 130],
+                    paddingBottomRight: [32, 130],
+                    maxZoom: 17
+                });
             }
         };
 
-        // توافق خلفي مع الدالة السابقة
         window.renderNavigationRoute = function(sLat, sLng, eLat, eLng, coords, title) {
             window.renderRoutes(sLat, sLng, eLat, eLng, [coords], 0, title, true);
         };
@@ -256,8 +308,8 @@
                 var carIcon = L.divIcon({
                     className: 'sim-car-marker',
                     html: '🚗',
-                    iconSize: [34, 34],
-                    iconAnchor: [17, 17]
+                    iconSize: [36, 36],
+                    iconAnchor: [18, 18]
                 });
                 simCarMarker = L.marker([lat, lng], { icon: carIcon, zIndexOffset: 2200 }).addTo(map);
             } else {
@@ -276,7 +328,10 @@
         };
 
         window.centerOnUser = function(lat, lng) {
-            if (map) map.setView([lat, lng], 16, { animate: true });
+            if (map) {
+                map.invalidateSize(true);
+                map.setView([lat, lng], 16, { animate: true });
+            }
         };
 
         window.setPerspective3D = function(enabled) {
@@ -284,6 +339,7 @@
             if (!el) return;
             if (enabled) el.classList.add('nav-3d-tilted');
             else el.classList.remove('nav-3d-tilted');
+            if (map) setTimeout(function() { map.invalidateSize(true); }, 360);
         };
 
         window.switchNavLayer = switchNavLayer;
