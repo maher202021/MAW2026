@@ -22,16 +22,9 @@ class ChatRepository(
 
     private val channelsCollection = firestore.collection("chat_channels")
     private val presenceCollection = firestore.collection("user_presence")
-    private val realtimeDb: com.google.firebase.database.FirebaseDatabase? by lazy {
-        try {
-            com.google.firebase.database.FirebaseDatabase.getInstance()
-        } catch (_: Exception) {
-            null
-        }
-    }
 
     private val channelDelegate = ChatChannelDelegate(context, firestore, channelsCollection)
-    private val messageDelegate = ChatMessageDelegate(firestore, channelsCollection)
+    private val messageDelegate = ChatMessageDelegate(context, firestore, channelsCollection)
     private val presenceDelegate = ChatPresenceDelegate(channelsCollection, presenceCollection)
 
     companion object {
@@ -94,7 +87,8 @@ class ChatRepository(
         audioWaveform = audioWaveform
     )
 
-    override suspend fun retryPendingMessages(currentUserId: String): AppResult<Int> = AppResult.Success(0)
+    override suspend fun retryPendingMessages(currentUserId: String): AppResult<Int> =
+        messageDelegate.retryPendingMessages(currentUserId)
 
     override suspend fun markChannelAsRead(channelId: String, currentUserId: String): AppResult<Unit> =
         messageDelegate.markChannelAsRead(channelId, currentUserId)
@@ -153,5 +147,6 @@ class ChatRepository(
     override fun getTypingStatus(channelId: String, userId: String): Flow<Boolean> =
         presenceDelegate.getTypingStatus(channelId, userId)
 
-    override suspend fun syncChannelDelta(channelId: String): AppResult<Int> = AppResult.Success(0)
+    override suspend fun syncChannelDelta(channelId: String): AppResult<Int> =
+        messageDelegate.syncChannelDelta(channelId)
 }

@@ -71,6 +71,8 @@ fun ChatBubbleItem(
     onLongClick: () -> Unit,
     onReactionClick: ((emoji: String) -> Unit)? = null,
     onRetryClick: ((String) -> Unit)? = null,
+    onOpenLocationInApp: ((lat: Double, lng: Double, label: String) -> Unit)? = null,
+    onNavigateToLocationInApp: ((lat: Double, lng: Double, label: String) -> Unit)? = null,
     themeColors: VisualThemePalette? = null
 ) {
     val hapticFeedback = LocalHapticFeedback.current
@@ -451,6 +453,11 @@ fun ChatBubbleItem(
                     }
                     MediaType.LOCATION -> {
                         val context = LocalContext.current
+                        val parsedCoords = remember(message.mediaUrl, message.message) {
+                            com.serviseyem.data.models.ChatLocationParser.parseCoordinates(message.mediaUrl)
+                                ?: com.serviseyem.data.models.ChatLocationParser.parseCoordinates(message.message)
+                        }
+                        val locationLabel = message.message.ifBlank { "الموقع المشترك" }
                         Surface(
                             color = Color.Black.copy(alpha = 0.35f),
                             shape = RoundedCornerShape(12.dp),
@@ -459,17 +466,21 @@ fun ChatBubbleItem(
                                 .fillMaxWidth()
                                 .padding(bottom = 6.dp)
                                 .clickable {
-                                    try {
-                                        val uri = if (message.mediaUrl.startsWith("geo:") || message.mediaUrl.startsWith("http")) {
-                                            Uri.parse(message.mediaUrl)
-                                        } else {
-                                            Uri.parse("https://maps.google.com/?q=${message.mediaUrl}")
+                                    if (parsedCoords != null && onOpenLocationInApp != null) {
+                                        onOpenLocationInApp(parsedCoords.first, parsedCoords.second, locationLabel)
+                                    } else {
+                                        try {
+                                            val fallbackUri = if (parsedCoords != null) {
+                                                Uri.parse("geo:${parsedCoords.first},${parsedCoords.second}?q=${parsedCoords.first},${parsedCoords.second}")
+                                            } else {
+                                                Uri.parse(message.mediaUrl)
+                                            }
+                                            val mapIntent = Intent(Intent.ACTION_VIEW, fallbackUri)
+                                            mapIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            context.startActivity(mapIntent)
+                                        } catch (e: Exception) {
+                                            Toast.makeText(context, "تعذر فتح الموقع على الخريطة", Toast.LENGTH_SHORT).show()
                                         }
-                                        val mapIntent = Intent(Intent.ACTION_VIEW, uri)
-                                        mapIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        context.startActivity(mapIntent)
-                                    } catch (e: Exception) {
-                                        Toast.makeText(context, "تعذر فتح تطبيق الخرائط", Toast.LENGTH_SHORT).show()
                                     }
                                 }
                         ) {
@@ -477,13 +488,13 @@ fun ChatBubbleItem(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(110.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(Color(0xFF1E3A8A), Color(0xFF0F172A))
-                                        )
-                                    ),
+                                        .height(106.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFF1E3A8A), Color(0xFF0F172A))
+                                            )
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Column(
@@ -504,7 +515,11 @@ fun ChatBubbleItem(
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "اضغط لعرض الموقع وتتبع المسار",
+                                            text = if (parsedCoords != null) {
+                                                String.format(java.util.Locale.US, "%.5f, %.5f", parsedCoords.first, parsedCoords.second)
+                                            } else {
+                                                "اضغط لعرض الموقع على الخريطة"
+                                            },
                                             color = Color(0xFF93C5FD),
                                             fontSize = 10.sp
                                         )
@@ -517,16 +532,35 @@ fun ChatBubbleItem(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "🗺️ فتح الموقع بالخريطة",
+                                        text = "🗺️ عرض على خريطة التطبيق",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Color(0xFF60A5FA)
                                     )
-                                    Text(
-                                        text = "Google Maps ↗",
-                                        fontSize = 10.sp,
-                                        color = Color.LightGray
-                                    )
+                                    if (parsedCoords != null && onNavigateToLocationInApp != null) {
+                                        Surface(
+                                            color = Color(0xFF0EA5E9).copy(alpha = 0.22f),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.55f)),
+                                            modifier = Modifier.clickable {
+                                                onNavigateToLocationInApp(parsedCoords.first, parsedCoords.second, locationLabel)
+                                            }
+                                        ) {
+                                            Text(
+                                                text = "🧭 ملاحة",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF7DD3FC),
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    } else {
+                                        Text(
+                                            text = "خريطة التطبيق",
+                                            fontSize = 10.sp,
+                                            color = Color.LightGray
+                                        )
+                                    }
                                 }
                             }
                         }

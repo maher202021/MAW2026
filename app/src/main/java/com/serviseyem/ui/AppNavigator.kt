@@ -339,6 +339,9 @@ fun AppNavigator(
                 )
                 AppScreens.CHAT_DIRECT, AppScreens.CHAT_SUPPORT -> {
                     val isSupport = currentScreen == AppScreens.CHAT_SUPPORT
+                    val userLat by viewModel.userLatitude.collectAsState()
+                    val userLng by viewModel.userLongitude.collectAsState()
+                    val userResidence by viewModel.currentUserResidence.collectAsState()
                     ChatScreen(
                         currentUserId = currentUserId,
                         currentUserName = currentUserName,
@@ -350,6 +353,15 @@ fun AppNavigator(
                         relatedEntityId = viewModel.targetChatRelatedEntityId,
                         relatedEntityType = if (isSupport) "SUPPORT" else viewModel.targetChatRelatedEntityType,
                         showClientIdentityToProviders = viewModel.settings.value.showClientIdentityToProviders,
+                        userLatitude = userLat,
+                        userLongitude = userLng,
+                        userCity = userResidence.ifBlank { "صنعاء" },
+                        onOpenLocationOnMap = { lat, lng, label ->
+                            viewModel.openInAppMap(lat, lng, label)
+                        },
+                        onNavigateToLocation = { lat, lng, label ->
+                            viewModel.openNavigation(lat, lng, label)
+                        },
                         onBackClick = {
                             viewModel.targetChatChannelId = null
                             viewModel.targetChatUserId = null

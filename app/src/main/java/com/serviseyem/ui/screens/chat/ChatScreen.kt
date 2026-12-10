@@ -63,6 +63,11 @@ fun ChatScreen(
     relatedEntityId: String? = null,
     relatedEntityType: String? = null,
     showClientIdentityToProviders: Boolean = true,
+    userLatitude: Double = 0.0,
+    userLongitude: Double = 0.0,
+    userCity: String = "صنعاء",
+    onOpenLocationOnMap: ((lat: Double, lng: Double, label: String) -> Unit)? = null,
+    onNavigateToLocation: ((lat: Double, lng: Double, label: String) -> Unit)? = null,
     themeColors: VisualThemePalette,
     chatViewModel: ChatViewModel = hiltViewModel(),
     onBackClick: () -> Unit
@@ -457,6 +462,8 @@ fun ChatScreen(
                                 onLongClick = { selectedMessageForAction = msg },
                                 onReactionClick = { emoji -> chatViewModel.toggleReaction(msg.id, emoji) },
                                 onRetryClick = { chatViewModel.resendMessage(msg.id) },
+                                onOpenLocationInApp = onOpenLocationOnMap,
+                                onNavigateToLocationInApp = onNavigateToLocation,
                                 themeColors = themeColors
                             )
                         }
@@ -602,6 +609,9 @@ fun ChatScreen(
                     channelId = activeChannel?.id ?: channelId ?: "direct_chat",
                     replyingTo = replyingTo,
                     editingMessage = editingMessage,
+                    userLatitude = userLatitude,
+                    userLongitude = userLongitude,
+                    userCity = userCity,
                     onCancelReply = { chatViewModel.setReplyingTo(null) },
                     onCancelEdit = { editingMessage = null },
                     onSendMessage = { text, mediaType, mediaUrl ->

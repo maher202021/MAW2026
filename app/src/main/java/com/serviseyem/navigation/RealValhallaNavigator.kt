@@ -67,7 +67,7 @@ class RealValhallaNavigator(private val context: Context) {
             val marker = File(valhallaDir, OfflineMapLifecycleManager.MARKER_FILE)
             val archive = File(valhallaDir, OfflineMapLifecycleManager.TILES_ARCHIVE)
 
-            if (marker.exists() && archive.exists() && archive.length() > 0) {
+            if (marker.exists() && archive.exists() && archive.length() > OfflineMapLifecycleManager.MIN_VALID_ARCHIVE_BYTES) {
                 Log.d(TAG, "Valhalla tile archive verified at: ${archive.absolutePath} (${archive.length()} bytes)")
                 isEngineInitialized = true
             } else {
@@ -240,41 +240,6 @@ class RealValhallaNavigator(private val context: Context) {
         }
 
         return minCrossTrack > threshold
-    }
-}
-
-class MockValhallaNavigator {
-    fun calculateRoute(
-        startLat: Double,
-        startLon: Double,
-        endLat: Double,
-        endLon: Double,
-        destinationName: String = "الوجهة"
-    ): NavigationRouteResult {
-        val dist = HaversinePrecisionNavigator.distanceMeters(startLat, startLon, endLat, endLon)
-        val pts = listOf(RoutePoint(startLat, startLon), RoutePoint(endLat, endLon))
-        val instrs = listOf(
-            NavigationInstruction(
-                text = "تقريبي - مسافة مباشرة نحو $destinationName",
-                maneuverType = ManeuverType.START,
-                distanceRemaining = dist,
-                segmentDistance = dist
-            ),
-            NavigationInstruction(
-                text = "الوصول إلى $destinationName",
-                maneuverType = ManeuverType.DESTINATION,
-                distanceRemaining = 0.0,
-                segmentDistance = 0.0
-            )
-        )
-        return NavigationRouteResult.Success(
-            points = pts,
-            instructions = instrs,
-            totalDistanceMeters = dist,
-            estimatedDurationSeconds = (dist / 11.0).toInt().coerceAtLeast(60),
-            isOfflineEngine = false,
-            modeLabel = "تقريبي - مسافة مباشرة"
-        )
     }
 }
 

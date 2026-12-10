@@ -6,9 +6,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import com.serviseyem.data.AdminSettingsEntity
 import com.serviseyem.data.BookingEntity
+import com.serviseyem.data.models.ChatLocationParser
 import com.serviseyem.data.models.Transaction
 import com.serviseyem.data.models.TransactionStatus
 import com.serviseyem.data.models.TransactionType
+import com.serviseyem.navigation.OfflineMapLifecycleManager
 import com.serviseyem.ui.components.isDiamondCrownTier
 import com.serviseyem.ui.dialogs.DailyChallengeManager
 import com.serviseyem.utils.BookingExportHelper
@@ -17,8 +19,10 @@ import com.serviseyem.utils.BuiltInThemeRegistry
 import com.serviseyem.utils.QrMatrixEncoder
 import com.serviseyem.utils.resolveThemePalette
 import com.serviseyem.widget.YemenServicesWidgetProvider
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -113,13 +117,20 @@ class RoadmapFeaturesTest {
     }
 
     @Test
-    fun `resolveThemePalette supports built-in themes and EMERALD_YEMEN default`() {
-        val defaultSettings = AdminSettingsEntity() // defaults to EMERALD_YEMEN
+    fun `resolveThemePalette supports built-in themes and royal_burgundy_gold default`() {
+        val defaultSettings = AdminSettingsEntity() // defaults to royal_burgundy_gold
         val defaultPalette = resolveThemePalette(defaultSettings)
-        assertEquals("EMERALD_YEMEN", defaultPalette.activeId)
-        assertEquals(Color(0xFF10B981), defaultPalette.primary)
-        assertEquals(Color(0xFF061812), defaultPalette.background)
+        assertEquals("royal_burgundy_gold", defaultPalette.activeId)
+        assertEquals(Color(0xFFE5B769), defaultPalette.primary)
+        assertEquals(Color(0xFF2B0410), defaultPalette.background)
         assertTrue(defaultPalette.isDark)
+
+        val emeraldSettings = AdminSettingsEntity(activeThemeId = "EMERALD_YEMEN")
+        val emeraldPalette = resolveThemePalette(emeraldSettings)
+        assertEquals("EMERALD_YEMEN", emeraldPalette.activeId)
+        assertEquals(Color(0xFF10B981), emeraldPalette.primary)
+        assertEquals(Color(0xFF061812), emeraldPalette.background)
+        assertTrue(emeraldPalette.isDark)
 
         val royalBlue = resolveThemePalette(defaultSettings, "royal_blue")
         assertEquals("royal_blue", royalBlue.activeId)
@@ -164,8 +175,8 @@ class RoadmapFeaturesTest {
         val forcedResult = resolveThemePalette(forcedSettings, "royal_blue")
         assertEquals("gold_black", forcedResult.activeId) // User override overridden by forceAdminTheme
 
-        // New 5 themes added from user screenshots (preserving all previous themes)
-        assertEquals(17, BuiltInThemeRegistry.size)
+        // Built-in themes registry includes all 28 themes
+        assertEquals(28, BuiltInThemeRegistry.size)
 
         val mintBreeze = resolveThemePalette(defaultSettings, "mint_breeze")
         assertEquals("mint_breeze", mintBreeze.activeId)
@@ -248,5 +259,47 @@ class RoadmapFeaturesTest {
         assertTrue(isDiamondCrownTier(4.9f, 10, isVip = true))
         assertTrue(isDiamondCrownTier(4.9f, 6, isVip = false))
         assertFalse(isDiamondCrownTier(4.2f, 1, isVip = false))
+    }
+
+    @Test
+    fun `chat location parser parses valid coordinates and rejects zero or invalid payloads`() {
+        val geo = ChatLocationParser.parseCoordinates("geo:15.369400,44.191000")
+        assertEquals(15.3694, geo!!.first, 0.0001)
+        assertEquals(44.1910, geo.second, 0.0001)
+
+        val mapsUrl = ChatLocationParser.parseCoordinates("https://maps.google.com/?q=12.7855,45.0187")
+        assertEquals(12.7855, mapsUrl!!.first, 0.0001)
+        assertEquals(45.0187, mapsUrl.second, 0.0001)
+
+        val rawPair = ChatLocationParser.parseCoordinates("14.5425, 49.1242")
+        assertEquals(14.5425, rawPair!!.first, 0.0001)
+        assertEquals(49.1242, rawPair.second, 0.0001)
+
+        assertNull(ChatLocationParser.parseCoordinates("geo:0.0000,0.0000"))
+        assertNull(ChatLocationParser.parseCoordinates("95.1234,44.1910"))
+        assertNull(ChatLocationParser.parseCoordinates("not a coordinate"))
+        assertEquals("geo:15.369400,44.191000", ChatLocationParser.formatGeoUri(15.3694, 44.1910))
+    }
+
+    @Test
+    fun `offline map lifecycle manager rejects zero-byte archive and accepts valid tiles archive`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val valhallaDir = File(context.filesDir, OfflineMapLifecycleManager.VALHALLA_DIR).apply { mkdirs() }
+        val marker = File(valhallaDir, OfflineMapLifecycleManager.MARKER_FILE)
+        val archive = File(valhallaDir, OfflineMapLifecycleManager.TILES_ARCHIVE)
+
+        // 0-byte archive + marker must NOT report offline data available
+        marker.writeText("FALLBACK_LOCAL_STORED")
+        archive.writeBytes(ByteArray(0))
+        val manager = OfflineMapLifecycleManager.getInstance(context)
+        assertFalse(manager.isOfflineDataAvailable())
+
+        // Archive larger than MIN_VALID_ARCHIVE_BYTES + marker MUST report available
+        archive.writeBytes(ByteArray(2048) { 1 })
+        assertTrue(manager.isOfflineDataAvailable())
+
+        // Cleanup
+        archive.delete()
+        marker.delete()
     }
 }

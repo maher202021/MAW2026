@@ -1,8 +1,12 @@
 package com.serviseyem.data.repositories
 
 import android.content.Context
+import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
 import com.serviseyem.data.BookingEntity
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,14 +19,29 @@ import kotlinx.coroutines.launch
 /**
  * 📦 BookingRepository
  * Offline-First repository implementation for bookings.
- * Coordinates local memory caching and delegates streaming, creation, and lifecycle transitions.
+ * Coordinates local memory & disk caching and delegates streaming, creation, and lifecycle transitions.
  */
 class BookingRepository(
     private val context: Context,
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : IBookingRepository {
 
+    companion object {
+        private const val PREFS_BOOKINGS_CACHE = "yemen_bookings_disk_cache"
+        private const val KEY_BOOKINGS_JSON = "cached_bookings_json"
+        private const val MAX_DISK_CACHED_BOOKINGS = 200
+    }
+
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val cacheLock = Any()
+
+    private val moshi: Moshi by lazy {
+        Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+    }
+    private val listAdapter by lazy {
+        val type = Types.newParameterizedType(List::class.java, BookingEntity::class.java)
+        moshi.adapter<List<BookingEntity>>(type)
+    }
 
     private val _cachedBookings = MutableStateFlow<List<BookingEntity>>(emptyList())
     override val cachedBookings: StateFlow<List<BookingEntity>> = _cachedBookings.asStateFlow()
@@ -56,17 +75,61 @@ class BookingRepository(
 
     private fun loadFromCache(): List<BookingEntity> {
         val now = System.currentTimeMillis()
-        return _cachedBookings.value.map { booking ->
+        val sourceList = synchronized(cacheLock) {
+            val memoryList = _cachedBookings.value
+            if (memoryList.isNotEmpty()) {
+                memoryList
+            } else {
+                val diskList = readFromDiskCache()
+                if (diskList.isNotEmpty()) {
+                    _cachedBookings.value = diskList
+                }
+                diskList
+            }
+        }
+
+        val unlocked = sourceList.map { booking ->
             if (booking.isLocked && booking.lockedUntil != null && now > booking.lockedUntil) {
                 booking.copy(isLocked = false, lockedUntil = null)
             } else {
                 booking
             }
         }
+        if (unlocked != _cachedBookings.value) {
+            _cachedBookings.value = unlocked
+        }
+        return unlocked
     }
 
     private fun saveToCache(list: List<BookingEntity>) {
-        _cachedBookings.value = list
+        val capped = list.sortedByDescending { it.createdAt }.take(MAX_DISK_CACHED_BOOKINGS)
+        synchronized(cacheLock) {
+            _cachedBookings.value = capped
+            writeToDiskCache(capped)
+        }
+    }
+
+    private fun readFromDiskCache(): List<BookingEntity> {
+        return try {
+            val raw = context.getSharedPreferences(PREFS_BOOKINGS_CACHE, Context.MODE_PRIVATE)
+                .getString(KEY_BOOKINGS_JSON, null)
+            if (raw.isNullOrBlank()) emptyList() else (listAdapter.fromJson(raw) ?: emptyList())
+        } catch (e: Exception) {
+            Log.w("BookingRepository", "Failed reading disk cache: ${e.message}")
+            emptyList()
+        }
+    }
+
+    private fun writeToDiskCache(list: List<BookingEntity>) {
+        try {
+            val json = listAdapter.toJson(list)
+            context.getSharedPreferences(PREFS_BOOKINGS_CACHE, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_BOOKINGS_JSON, json)
+                .apply()
+        } catch (e: Exception) {
+            Log.w("BookingRepository", "Failed writing disk cache: ${e.message}")
+        }
     }
 
     /**

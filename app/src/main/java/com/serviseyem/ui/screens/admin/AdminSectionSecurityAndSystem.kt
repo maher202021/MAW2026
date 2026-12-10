@@ -902,8 +902,8 @@ internal fun LazyListScope.adminSecurityAndSystemSections(
                             Text(String.format("%.2f KB", sizeEst), fontSize = 11.sp, color = Color.White)
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("تردد نبض الاتصال:", fontSize = 11.sp, color = Color.White)
-                            Text("كل 10 ثوانٍ (ذكي تلقائي)", fontSize = 11.sp, color = themeColors.accent)
+                            Text("نظام المزامنة:", fontSize = 11.sp, color = Color.White)
+                            Text("مزامنة دلتا ذكية (دورية كل ساعتين + فوري)", fontSize = 11.sp, color = themeColors.accent)
                         }
 
                         Spacer(modifier = Modifier.height(4.dp))

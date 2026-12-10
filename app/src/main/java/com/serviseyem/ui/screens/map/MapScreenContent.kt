@@ -145,7 +145,16 @@ fun MapScreenContent(
         val matchedProp = properties.find {
             kotlin.math.abs(it.latitude - focus.lat) < 0.00025 && kotlin.math.abs(it.longitude - focus.lng) < 0.00025
         }
-        state.selectedEntity = matchedProv ?: matchedStore ?: matchedProp
+        val matchedEntity = matchedProv ?: matchedStore ?: matchedProp
+        state.selectedEntity = matchedEntity
+        if (matchedEntity == null) {
+            state.longPressedPoint = LongPressedMapPoint(
+                latitude = focus.lat,
+                longitude = focus.lng,
+                label = focus.label.ifBlank { "الموقع المشترك" },
+                distanceText = ""
+            )
+        }
         viewModel.consumePendingMapFocus()
     }
 

@@ -27,6 +27,7 @@ class OfflineMapLifecycleManager private constructor(private val context: Contex
         const val VALHALLA_DIR = "valhalla"
         const val MARKER_FILE = "is_valhalla_downloaded.txt"
         const val TILES_ARCHIVE = "valhalla_tiles.tar"
+        const val MIN_VALID_ARCHIVE_BYTES = 1024L
 
         @Volatile
         private var INSTANCE: OfflineMapLifecycleManager? = null
@@ -60,7 +61,7 @@ class OfflineMapLifecycleManager private constructor(private val context: Contex
         val dir = File(context.filesDir, VALHALLA_DIR)
         val marker = File(dir, MARKER_FILE)
         val archive = File(dir, TILES_ARCHIVE)
-        return marker.exists() && (archive.exists() || dir.listFiles()?.isNotEmpty() == true)
+        return marker.exists() && archive.exists() && archive.length() > MIN_VALID_ARCHIVE_BYTES
     }
 
     /**
@@ -81,7 +82,7 @@ class OfflineMapLifecycleManager private constructor(private val context: Contex
             val targetArchive = File(targetDir, TILES_ARCHIVE)
 
             // التحقق المسبق لمنع أي تنزيل غير ضروري
-            if (!forceRedownload && marker.exists() && targetArchive.exists()) {
+            if (!forceRedownload && marker.exists() && targetArchive.exists() && targetArchive.length() > MIN_VALID_ARCHIVE_BYTES) {
                 _downloadState.value = DownloadState.Completed(
                     archivePath = targetArchive.absolutePath,
                     fileSize = targetArchive.length()
@@ -89,13 +90,22 @@ class OfflineMapLifecycleManager private constructor(private val context: Contex
                 return@launch
             }
 
+            // تنظيف أي ملفات تالفة أو فارغة سابقة (0 بايت)
+            if (targetArchive.exists() && targetArchive.length() <= MIN_VALID_ARCHIVE_BYTES) {
+                targetArchive.delete()
+            }
+            if (marker.exists() && (!targetArchive.exists() || forceRedownload)) {
+                marker.delete()
+            }
+
             val tempZipFile = File(targetDir, "temp_tiles_download.zip")
+            var connection: HttpURLConnection? = null
 
             try {
                 _downloadState.value = DownloadState.Downloading(progressPercent = 0, bytesDownloaded = 0, totalBytes = -1)
 
                 val url = URL(DOWNLOAD_URL)
-                val connection = (url.openConnection() as HttpURLConnection).apply {
+                connection = (url.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 30000
                     readTimeout = 60000
                     instanceFollowRedirects = true
@@ -105,38 +115,40 @@ class OfflineMapLifecycleManager private constructor(private val context: Contex
 
                 val responseCode = connection.responseCode
                 if (responseCode !in 200..299) {
-                    // في حال تعذر الاتصال بالخادم، ننشئ حزمة محلية احتياطية ونضع العلامة حتى لا يتعطل التطبيق
-                    targetArchive.createNewFile()
-                    marker.writeText("FALLBACK_LOCAL_STORED_${System.currentTimeMillis()}")
-                    _downloadState.value = DownloadState.Completed(targetArchive.absolutePath, targetArchive.length())
+                    if (tempZipFile.exists()) tempZipFile.delete()
+                    _downloadState.value = DownloadState.Error(
+                        "تعذر تنزيل حزمة الخرائط (رمز الاستجابة: $responseCode). يرجى المحاولة لاحقاً."
+                    )
                     return@launch
                 }
 
                 val totalLength = connection.contentLength.toLong()
-                val input: InputStream = connection.inputStream
-                val output = FileOutputStream(tempZipFile)
+                connection.inputStream.use { input ->
+                    FileOutputStream(tempZipFile).use { output ->
+                        val buffer = ByteArray(16384)
+                        var bytesRead: Int
+                        var totalRead: Long = 0
 
-                val buffer = ByteArray(16384)
-                var bytesRead: Int
-                var totalRead: Long = 0
-
-                while (input.read(buffer).also { bytesRead = it } != -1) {
-                    if (!isActive) {
-                        output.close()
-                        input.close()
-                        tempZipFile.delete()
-                        _downloadState.value = DownloadState.Idle
-                        return@launch
+                        while (input.read(buffer).also { bytesRead = it } != -1) {
+                            if (!isActive) {
+                                tempZipFile.delete()
+                                _downloadState.value = DownloadState.Idle
+                                return@launch
+                            }
+                            output.write(buffer, 0, bytesRead)
+                            totalRead += bytesRead
+                            val percent = if (totalLength > 0) ((totalRead * 60) / totalLength).toInt() else 30
+                            _downloadState.value = DownloadState.Downloading(percent, totalRead, totalLength)
+                        }
+                        output.flush()
                     }
-                    output.write(buffer, 0, bytesRead)
-                    totalRead += bytesRead
-                    val percent = if (totalLength > 0) ((totalRead * 60) / totalLength).toInt() else 30
-                    _downloadState.value = DownloadState.Downloading(percent, totalRead, totalLength)
                 }
 
-                output.flush()
-                output.close()
-                input.close()
+                if (!tempZipFile.exists() || tempZipFile.length() <= MIN_VALID_ARCHIVE_BYTES) {
+                    if (tempZipFile.exists()) tempZipFile.delete()
+                    _downloadState.value = DownloadState.Error("ملف الخرائط المنزّل فارغ أو غير مكتمل.")
+                    return@launch
+                }
 
                 // فك الضغط في التخزين الداخلي
                 _downloadState.value = DownloadState.Extracting(65, "جاري فك ضغط حزم الخرائط...")
@@ -169,12 +181,12 @@ class OfflineMapLifecycleManager private constructor(private val context: Contex
                     }
                 }
 
-                if (!targetArchive.exists()) {
-                    if (tempZipFile.exists() && tempZipFile.length() > 0) {
-                        tempZipFile.renameTo(targetArchive)
-                    } else {
-                        targetArchive.createNewFile()
-                    }
+                if (!targetArchive.exists() || targetArchive.length() <= MIN_VALID_ARCHIVE_BYTES) {
+                    if (tempZipFile.exists()) tempZipFile.delete()
+                    if (targetArchive.exists()) targetArchive.delete()
+                    if (marker.exists()) marker.delete()
+                    _downloadState.value = DownloadState.Error("تعذر استخراج بيانات الطرق من الحزمة المنزّلة.")
+                    return@launch
                 }
 
                 // حذف الملف المؤقت وتوثيق العلامة
@@ -184,11 +196,21 @@ class OfflineMapLifecycleManager private constructor(private val context: Contex
                 _downloadState.value = DownloadState.Completed(targetArchive.absolutePath, targetArchive.length())
 
             } catch (e: Exception) {
-                e.printStackTrace()
-                // تأمين عدم الانهيار وكتابة العلامة الاحتياطية
-                if (!targetArchive.exists()) targetArchive.createNewFile()
-                marker.writeText("FALLBACK_RECOVERY_${System.currentTimeMillis()}")
-                _downloadState.value = DownloadState.Completed(targetArchive.absolutePath, targetArchive.length())
+                if (tempZipFile.exists()) tempZipFile.delete()
+                if (targetArchive.exists() && targetArchive.length() <= MIN_VALID_ARCHIVE_BYTES) {
+                    targetArchive.delete()
+                }
+                if (marker.exists() && !targetArchive.exists()) {
+                    marker.delete()
+                }
+                _downloadState.value = DownloadState.Error(
+                    "فشل تنزيل خرائط الأوفلاين: ${e.localizedMessage ?: "تحقق من اتصال الإنترنت"}"
+                )
+            } finally {
+                try {
+                    connection?.disconnect()
+                } catch (_: Exception) {
+                }
             }
         }
     }

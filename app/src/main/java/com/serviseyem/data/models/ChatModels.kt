@@ -312,3 +312,29 @@ data class ChatSyncState(
     val lastMessageCount: Int = 0,
     val isSyncing: Boolean = false
 ) : Serializable
+
+object ChatLocationParser {
+    private val COORD_PAIR_REGEX = Regex("""(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})""")
+
+    fun parseCoordinates(raw: String?): Pair<Double, Double>? {
+        val input = raw?.trim().orEmpty()
+        if (input.isBlank()) return null
+        val match = COORD_PAIR_REGEX.find(input) ?: return null
+        val lat = match.groupValues[1].toDoubleOrNull() ?: return null
+        val lng = match.groupValues[2].toDoubleOrNull() ?: return null
+        if (!isValidCoordinate(lat, lng)) return null
+        return lat to lng
+    }
+
+    fun isValidCoordinate(lat: Double, lng: Double): Boolean {
+        if (lat.isNaN() || lng.isNaN() || lat.isInfinite() || lng.isInfinite()) return false
+        if (lat < -85.0 || lat > 85.0 || lng < -180.0 || lng > 180.0) return false
+        if (kotlin.math.abs(lat) < 0.0001 && kotlin.math.abs(lng) < 0.0001) return false
+        return true
+    }
+
+    fun formatGeoUri(lat: Double, lng: Double): String {
+        return String.format(java.util.Locale.US, "geo:%.6f,%.6f", lat, lng)
+    }
+}
+

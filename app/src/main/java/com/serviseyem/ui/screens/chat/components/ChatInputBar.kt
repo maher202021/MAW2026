@@ -64,6 +64,9 @@ fun ChatInputBar(
     channelId: String = "direct_chat",
     replyingTo: ChatMessage? = null,
     editingMessage: ChatMessage? = null,
+    userLatitude: Double = 0.0,
+    userLongitude: Double = 0.0,
+    userCity: String = "صنعاء",
     onCancelReply: () -> Unit = {},
     onCancelEdit: () -> Unit = {},
     onSendMessage: (text: String, mediaType: MediaType, mediaUrl: String) -> Unit,
@@ -105,6 +108,7 @@ fun ChatInputBar(
     // Temporary camera capture storage
     var pendingCameraFile by remember { mutableStateOf<File?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var showLocationPickerDialog by remember { mutableStateOf(false) }
 
     // Cleanup on dispose
     DisposableEffect(Unit) {
@@ -241,9 +245,19 @@ fun ChatInputBar(
         val fineGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] ?: false
         val coarseGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] ?: false
         if (fineGranted || coarseGranted) {
-            sendCurrentLocation(context, onSendMessage)
+            sendCurrentLocation(
+                context = context,
+                fallbackLat = userLatitude,
+                fallbackLng = userLongitude,
+                onSendMessage = onSendMessage,
+                onRequireManualPicker = {
+                    Toast.makeText(context, "تعذر التقاط إشارة GPS حالياً — حدد موقعك على الخريطة", Toast.LENGTH_SHORT).show()
+                    showLocationPickerDialog = true
+                }
+            )
         } else {
-            Toast.makeText(context, "⚠️ يلزم منح إذن الموقع لمشاركة موقعك الحالي", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "⚠️ يمكنك تفعيل إذن الموقع أو تحديد نقطة من الخريطة", Toast.LENGTH_SHORT).show()
+            showLocationPickerDialog = true
         }
     }
 
@@ -702,7 +716,16 @@ fun ChatInputBar(
                                 val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                                 val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                                 if (hasFine || hasCoarse) {
-                                    sendCurrentLocation(context, onSendMessage)
+                                    sendCurrentLocation(
+                                        context = context,
+                                        fallbackLat = userLatitude,
+                                        fallbackLng = userLongitude,
+                                        onSendMessage = onSendMessage,
+                                        onRequireManualPicker = {
+                                            Toast.makeText(context, "تعذر التقاط إشارة GPS حالياً — حدد موقعك على الخريطة", Toast.LENGTH_SHORT).show()
+                                            showLocationPickerDialog = true
+                                        }
+                                    )
                                 } else {
                                     locationPermissionLauncher.launch(
                                         arrayOf(
@@ -713,6 +736,14 @@ fun ChatInputBar(
                                 }
                             },
                             leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color(0xFFEF4444)) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("🗺️ تحديد موقع من الخريطة", color = textPrimary, fontSize = 13.sp) },
+                            onClick = {
+                                showAttachmentMenu = false
+                                showLocationPickerDialog = true
+                            },
+                            leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color(0xFF38BDF8)) }
                         )
                     }
                 }
@@ -1092,22 +1123,39 @@ fun ChatInputBar(
             containerColor = surfaceColor
         )
     }
+
+    if (showLocationPickerDialog && themeColors != null) {
+        com.serviseyem.ui.components.MapPointPickerDialog(
+            initialLat = userLatitude,
+            initialLng = userLongitude,
+            initialCity = userCity.ifBlank { "صنعاء" },
+            themeColors = themeColors,
+            onDismiss = { showLocationPickerDialog = false },
+            onConfirm = { pickedLat, pickedLng ->
+                showLocationPickerDialog = false
+                val geoUri = com.serviseyem.data.models.ChatLocationParser.formatGeoUri(pickedLat, pickedLng)
+                val formattedCoords = String.format(java.util.Locale.US, "%.5f, %.5f", pickedLat, pickedLng)
+                onSendMessage("📍 موقع جغرافي محدد ($formattedCoords)", MediaType.LOCATION, geoUri)
+                Toast.makeText(context, "تم إرسال الموقع المحدد بنجاح", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
 }
 
 private fun sendCurrentLocation(
     context: Context,
-    onSendMessage: (text: String, mediaType: MediaType, mediaUrl: String) -> Unit
+    fallbackLat: Double,
+    fallbackLng: Double,
+    onSendMessage: (text: String, mediaType: MediaType, mediaUrl: String) -> Unit,
+    onRequireManualPicker: () -> Unit
 ) {
     try {
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-        if (locationManager == null) {
-            Toast.makeText(context, "خدمة تحديد الموقع غير متوفرة", Toast.LENGTH_SHORT).show()
-            return
-        }
-
         var location: Location? = null
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (locationManager != null && (
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                )
         ) {
             val providers = locationManager.getProviders(true)
             for (provider in providers) {
@@ -1118,19 +1166,28 @@ private fun sendCurrentLocation(
             }
         }
 
-        if (location != null) {
-            val lat = location.latitude
-            val lng = location.longitude
-            onSendMessage("📍 موقعي الجغرافي", MediaType.LOCATION, "https://maps.google.com/?q=$lat,$lng")
+        val resolvedLat = when {
+            location != null && com.serviseyem.data.models.ChatLocationParser.isValidCoordinate(location.latitude, location.longitude) -> location.latitude
+            com.serviseyem.data.models.ChatLocationParser.isValidCoordinate(fallbackLat, fallbackLng) -> fallbackLat
+            else -> null
+        }
+        val resolvedLng = when {
+            location != null && com.serviseyem.data.models.ChatLocationParser.isValidCoordinate(location.latitude, location.longitude) -> location.longitude
+            com.serviseyem.data.models.ChatLocationParser.isValidCoordinate(fallbackLat, fallbackLng) -> fallbackLng
+            else -> null
+        }
+
+        if (resolvedLat != null && resolvedLng != null) {
+            val geoUri = com.serviseyem.data.models.ChatLocationParser.formatGeoUri(resolvedLat, resolvedLng)
+            val formattedCoords = String.format(java.util.Locale.US, "%.5f, %.5f", resolvedLat, resolvedLng)
+            onSendMessage("📍 موقعي الجغرافي ($formattedCoords)", MediaType.LOCATION, geoUri)
             Toast.makeText(context, "تم إرسال موقعك بنجاح", Toast.LENGTH_SHORT).show()
         } else {
-            val lat = 15.3694
-            val lng = 44.1910
-            onSendMessage("📍 موقعي الجغرافي", MediaType.LOCATION, "https://maps.google.com/?q=$lat,$lng")
-            Toast.makeText(context, "تم إرسال الموقع الجغرافي", Toast.LENGTH_SHORT).show()
+            onRequireManualPicker()
         }
     } catch (e: Exception) {
         android.util.Log.w("ChatInputBar", "Chat input operation failed: ${e.message}", e)
-        Toast.makeText(context, "تعذر مشاركة الموقع: ${e.message}", Toast.LENGTH_SHORT).show()
+        onRequireManualPicker()
     }
 }
+

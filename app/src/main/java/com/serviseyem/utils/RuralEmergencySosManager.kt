@@ -4,14 +4,15 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * 🚨 RuralEmergencySosManager
- * 🥉 الفكرة الثالثة: "خريطة تعمل بدون هواتف - وضع الطوارئ الريفية"
- * عندما يكون المستخدم خارج نطاق المدن أو بدون إنترنت، يوفر هذا النظام:
- * 1. عرض آخر موقع GPS معروف بدقة الإحداثيات.
- * 2. إرسال استغاثة SOS مشفرة ومباشرة عبر الرسائل النصية SMS بدلاً من الإنترنت.
- * 3. حصر أقرب مركز نجدة أو فني طوارئ مسجل في الريف.
+ * وضع الطوارئ الريفية عبر SMS بدون إنترنت:
+ * 1. عرض آخر موقع GPS معروف بدقة 6 منازل عشرية.
+ * 2. إرسال استغاثة SOS مباشرة عبر الرسائل النصية SMS بدلاً من الإنترنت.
  */
 object RuralEmergencySosManager {
 
@@ -25,16 +26,39 @@ object RuralEmergencySosManager {
 
     fun sendEmergencySms(
         context: Context,
-        emergencyNumber: String = "199", // أو رقم طوارئ يمني / قريب
+        emergencyNumber: String = "199",
         packet: EmergencyPacket,
         onSuccess: () -> Unit = {}
     ) {
-        val googleMapsLink = "https://maps.google.com/?q=${packet.latitude},${packet.longitude}"
-        val message = "🚨 بلاغ نجدة طارئ (تطبيق خدمات اليمن):\n" +
-                "موقعي الحالي: ${packet.latitude}, ${packet.longitude}\n" +
-                "أقرب منطقة: ${packet.nearestTown}\n" +
-                "رابط الخريطة: $googleMapsLink\n" +
-                "يرجى النجدة العاجلة، الهاتف خارج تغطية الإنترنت."
+        val hasCoords = packet.latitude in -90.0..90.0 &&
+            packet.longitude in -180.0..180.0 &&
+            !(packet.latitude == 0.0 && packet.longitude == 0.0)
+
+        val formattedCoords = if (hasCoords) {
+            String.format(Locale.US, "%.6f, %.6f", packet.latitude, packet.longitude)
+        } else {
+            "غير متوفرة (GPS قيد التحديد)"
+        }
+
+        val timeText = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(packet.timestamp))
+        val cleanTown = packet.nearestTown.trim().ifBlank { "غير محددة" }
+        val cleanPhone = packet.userPhone.trim()
+
+        val message = buildString {
+            appendLine("🚨 بلاغ نجدة طارئ (تطبيق خدمات اليمن)")
+            appendLine("الإحداثيات (تعمل بدون إنترنت): $formattedCoords")
+            appendLine("أقرب منطقة: $cleanTown")
+            if (cleanPhone.isNotEmpty()) {
+                appendLine("هاتف المبلّغ: $cleanPhone")
+            }
+            if (hasCoords) {
+                val latStr = String.format(Locale.US, "%.6f", packet.latitude)
+                val lngStr = String.format(Locale.US, "%.6f", packet.longitude)
+                appendLine("رابط الخريطة: https://maps.google.com/?q=$latStr,$lngStr")
+            }
+            appendLine("الوقت: $timeText")
+            append("يرجى النجدة العاجلة، الهاتف خارج تغطية الإنترنت.")
+        }
 
         try {
             val smsIntent = Intent(Intent.ACTION_VIEW).apply {
