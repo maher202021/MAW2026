@@ -395,9 +395,9 @@ fun MapScreenContent(
 
                     val quotedLabel = org.json.JSONObject.quote(result.title)
                     val script = "if (window.focusSearchLocation) { window.focusSearchLocation(${result.latitude}, ${result.longitude}, 17, $quotedLabel); }"
-                    if (webViewRef != null) {
-                        webViewRef?.post { webViewRef?.evaluateJavascript(script, null) }
-                    } else {
+                    webViewRef?.let { wv ->
+                        wv.post { wv.evaluateJavascript(script, null) }
+                    } ?: run {
                         pendingSearchFocus = Triple(result.latitude, result.longitude, result.title)
                     }
 

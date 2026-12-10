@@ -288,6 +288,22 @@ data class ChatMessage(
      * التحقق مما إذا تم حذف الرسالة للمستخدم المحدد
      */
     fun isHiddenFor(userId: String): Boolean = isDeleted || deletedForUsers.contains(userId)
+
+    /**
+     * فك تشفير نص الرسالة إذا كانت مشفرة بواسطة ChatCryptoManager
+     */
+    fun getDecryptedMessage(roomKey: String? = null): String {
+        val targetKey = roomKey ?: channelId
+        return if (message.startsWith("enc::")) {
+            try {
+                com.serviseyem.utils.ChatCryptoManager.decrypt(message, targetKey)
+            } catch (_: Exception) {
+                message
+            }
+        } else {
+            message
+        }
+    }
 }
 
 /**

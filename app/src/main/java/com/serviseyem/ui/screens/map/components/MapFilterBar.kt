@@ -64,10 +64,24 @@ fun MapFilterBar(
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val focusManager = LocalFocusManager.current
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     LaunchedEffect(Unit) {
         com.serviseyem.ui.screens.map.utils.OfflineYemenGazetteer.warmUp(context)
+    }
+
+    LaunchedEffect(searchQuery) {
+        if (System.currentTimeMillis() - lastResultSelectionMs < 3000L) {
+            suppressDropdown = true
+        }
+    }
+
+    androidx.activity.compose.BackHandler(enabled = !suppressDropdown && searchQuery.isNotBlank()) {
+        suppressDropdown = true
+        isSearchFocused = false
+        focusManager.clearFocus()
+        keyboardController?.hide()
     }
 
     val smartResults = remember(searchQuery, providers, stores, properties) {
@@ -306,7 +320,8 @@ fun MapFilterBar(
                                     lastResultSelectionMs = System.currentTimeMillis()
                                     suppressDropdown = true
                                     isSearchFocused = false
-                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus(force = true)
                                     onResultSelected(res)
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp)

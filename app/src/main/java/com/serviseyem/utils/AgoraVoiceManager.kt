@@ -59,6 +59,9 @@ class AgoraVoiceManager(private val context: Context) {
     private val _callDuration = MutableStateFlow(0)
     val callDuration: StateFlow<Int> = _callDuration
 
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage
+
     private var currentSession: CallSession? = null
     private val handler = Handler(Looper.getMainLooper())
     private var durationRunnable: Runnable? = null
@@ -115,6 +118,14 @@ class AgoraVoiceManager(private val context: Context) {
     ) {
         if (AGORA_APP_ID.isBlank()) {
             Log.w("AgoraVoiceManager", "Cannot start call: Agora App ID is empty or not configured.")
+            _errorMessage.value = "مفتاح Agora RTC غير مهيأ في إعدادات التطبيق — يُرجى استخدام الاتصال الهاتفي المباشر المتاح في بطاقة الفني أو المتجر."
+            _callState.value = CallState.ERROR
+            return
+        }
+
+        if (rtcToken.isBlank()) {
+            Log.w("AgoraVoiceManager", "Cannot start call: RTC token is empty.")
+            _errorMessage.value = "تعذر توليد رمز الاتصال المشفر (RTC Token) — يُرجى التحقق من اتصال الإنترنت أو استخدام الاتصال المباشر."
             _callState.value = CallState.ERROR
             return
         }
@@ -135,13 +146,27 @@ class AgoraVoiceManager(private val context: Context) {
         )
 
         _callState.value = CallState.CONNECTING
+        _errorMessage.value = null
 
-        // Simulate secure join & establish channel connection
-        handler.postDelayed({
-            _callState.value = CallState.IN_CALL
-            configureAudioRouting(true)
-            startDurationTimer(maxDurationSec)
-        }, 1200)
+        // Join channel via RTC engine reflection if available, or fail-closed cleanly
+        if (rtcEngine != null) {
+            try {
+                val joinMethod = rtcEngine?.javaClass?.getMethod("joinChannel", String::class.java, String::class.java, String::class.java, Int::class.javaPrimitiveType)
+                joinMethod?.invoke(rtcEngine, rtcToken, channel, "", 0)
+                _callState.value = CallState.IN_CALL
+                configureAudioRouting(true)
+                startDurationTimer(maxDurationSec)
+            } catch (e: Exception) {
+                Log.e("AgoraVoiceManager", "Failed to join Agora channel via reflection", e)
+                _errorMessage.value = "فشل الانضمام لقناة الصوت المشفرة: ${e.message ?: "خطأ في الاتصال"}"
+                _callState.value = CallState.ERROR
+            }
+        } else {
+            // When Agora native libraries are not linked into client APK, never spoof fake active call
+            Log.w("AgoraVoiceManager", "Agora native RTC SDK binary not bundled. Direct phone call is recommended.")
+            _errorMessage.value = "خدمة الاتصال الصوتي عبر الإنترنت تتطلب تفعيل خادم Agora — يمكنك استخدام زر الاتصال الهاتفي المباشر مجاناً."
+            _callState.value = CallState.ERROR
+        }
     }
 
     /**

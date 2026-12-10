@@ -287,6 +287,9 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
                             putString("user_residence", com.serviseyem.utils.SecurityCryptoUtils.encrypt(prov.area))
                             apply()
                         }
+                        if (auth.currentUser == null) {
+                            refreshFirebaseCustomToken(phone = prov.phone, accountId = prov.id)
+                        }
                     }
                 } else {
                     db.collection("stores").whereEqualTo("phone", phoneToLookup).limit(5).get().addOnSuccessListener { sSnap ->
@@ -326,6 +329,9 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
                                     putString("user_phone", com.serviseyem.utils.SecurityCryptoUtils.encrypt(st.phone))
                                     putString("user_residence", com.serviseyem.utils.SecurityCryptoUtils.encrypt(st.cityId))
                                     apply()
+                                }
+                                if (auth.currentUser == null) {
+                                    refreshFirebaseCustomToken(phone = st.phone, accountId = st.id)
                                 }
                             }
                         } else {
@@ -573,6 +579,7 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
                             _adminRole.value = "GUEST"
                         }
                         triggerToast("✅ تم تسجيل الدخول بنجاح")
+                        authenticateFirebaseCustomToken(finalPhone, cleanPassword, targetDoc.id)
                     } else {
                         triggerToast("❌ كلمة المرور غير صحيحة")
                     }
@@ -581,6 +588,62 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
                 }
             } catch (e: Exception) {
                 triggerToast("❌ حدث خطأ أثناء التحقق: ${e.message}")
+            }
+        }
+    }
+
+    private fun authenticateFirebaseCustomToken(phone: String, password: String, accountId: String) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val cleanPhone = com.serviseyem.domain.usecases.ValidatePhoneUseCase.normalizePhone(phone).filter { it.isDigit() }
+                val payload = mapOf(
+                    "phone" to cleanPhone,
+                    "password" to password,
+                    "accountId" to accountId,
+                    "mode" to "LOGIN"
+                )
+                val callResult = kotlinx.coroutines.withTimeoutOrNull(5000L) {
+                    com.google.firebase.functions.FirebaseFunctions.getInstance()
+                        .getHttpsCallable("issuePhoneSessionToken")
+                        .call(payload)
+                        .await()
+                }
+                val data = callResult?.data as? Map<*, *>
+                val customToken = data?.get("customToken") as? String
+                if (!customToken.isNullOrBlank()) {
+                    auth.signInWithCustomToken(customToken).await()
+                    android.util.Log.d("AuthViewModel", "FirebaseAuth session established: ${auth.currentUser?.uid}")
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("AuthViewModel", "Custom token session error: ${e.message}")
+            }
+        }
+    }
+
+    private fun refreshFirebaseCustomToken(phone: String, accountId: String) {
+        if (phone.isBlank() || accountId.isBlank()) return
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val cleanPhone = com.serviseyem.domain.usecases.ValidatePhoneUseCase.normalizePhone(phone).filter { it.isDigit() }
+                val payload = mapOf(
+                    "phone" to cleanPhone,
+                    "accountId" to accountId,
+                    "mode" to "SESSION_REFRESH"
+                )
+                val callResult = kotlinx.coroutines.withTimeoutOrNull(5000L) {
+                    com.google.firebase.functions.FirebaseFunctions.getInstance()
+                        .getHttpsCallable("issuePhoneSessionToken")
+                        .call(payload)
+                        .await()
+                }
+                val data = callResult?.data as? Map<*, *>
+                val customToken = data?.get("customToken") as? String
+                if (!customToken.isNullOrBlank()) {
+                    auth.signInWithCustomToken(customToken).await()
+                    android.util.Log.d("AuthViewModel", "FirebaseAuth session refreshed: ${auth.currentUser?.uid}")
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("AuthViewModel", "Silent token refresh error: ${e.message}")
             }
         }
     }

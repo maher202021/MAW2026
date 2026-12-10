@@ -407,7 +407,7 @@ internal class ChatMessageDelegate(
             if (message == null || message.senderId != resolvedUserId) {
                 return@withContext AppResult.Error(AppError.ValidationError("senderId", "غير مصرح لك بتعديل هذه الرسالة (ليست من إرسالك)"))
             }
-            val encryptedText = com.serviseyem.utils.ChatCryptoManager.encrypt(newText.trim())
+            val encryptedText = com.serviseyem.utils.ChatCryptoManager.encrypt(newText.trim(), roomKey = channelId)
             msgRef.update(
                 mapOf(
                     "message" to encryptedText,

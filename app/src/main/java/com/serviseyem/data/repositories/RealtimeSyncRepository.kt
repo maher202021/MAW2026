@@ -17,8 +17,10 @@ sealed class RealtimeSyncEvent {
     data class NewItemAdded(val title: String, val category: String) : RealtimeSyncEvent()
 }
 
-class RealtimeSyncRepository(context: Context? = null) {
+class RealtimeSyncRepository(
+    context: Context? = null,
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+) {
 
     fun observeProvidersRealtime(onNewItemDetected: ((String) -> Unit)? = null): Flow<List<ProviderEntity>> = callbackFlow {
         var previousCount = -1

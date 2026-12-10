@@ -138,113 +138,124 @@ object NavigationRoutingSupport {
         endLon: Double,
         destName: String
     ): List<RouteAlternativeOption> {
-        var conn: HttpURLConnection? = null
-        return try {
-            val url = URL(
-                "https://router.project-osrm.org/route/v1/driving/" +
-                    "$startLon,$startLat;$endLon,$endLat" +
-                    "?overview=full&geometries=geojson&steps=true&alternatives=3"
-            )
-            conn = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 3_500
-                readTimeout = 4_500
-                setRequestProperty("User-Agent", "AlYemenServicesApp/1.3 (Android)")
-            }
-            if (conn.responseCode !in 200..299) return emptyList()
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val json = JSONObject(body)
-            val routesArr = json.optJSONArray("routes") ?: return emptyList()
-            if (routesArr.length() == 0) return emptyList()
+        val mirrors = listOf(
+            com.serviseyem.utils.NavConfig.ROUTING_PRIMARY_URL,
+            com.serviseyem.utils.NavConfig.ROUTING_FALLBACK_URL
+        )
 
-            val parsed = mutableListOf<RouteAlternativeOption>()
-            val count = minOf(3, routesArr.length())
-            for (i in 0 until count) {
-                val rObj = routesArr.getJSONObject(i)
-                val distance = rObj.optDouble("distance", 0.0)
-                val duration = rObj.optDouble("duration", 60.0).toInt().coerceAtLeast(30)
-                val geom = rObj.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
-                val points = ArrayList<RoutePoint>(geom.length())
-                for (pIdx in 0 until geom.length()) {
-                    val coord = geom.getJSONArray(pIdx)
-                    points.add(RoutePoint(coord.getDouble(1), coord.getDouble(0)))
+        for (baseUrl in mirrors) {
+            var conn: HttpURLConnection? = null
+            try {
+                val cleanBase = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
+                val url = URL(
+                    cleanBase +
+                        "$startLon,$startLat;$endLon,$endLat" +
+                        "?overview=full&geometries=geojson&steps=true&alternatives=3"
+                )
+                conn = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 3_000
+                    readTimeout = 4_000
+                    setRequestProperty("User-Agent", "AlYemenServicesApp/1.3 (Android)")
                 }
-                if (points.size < 2) continue
+                if (conn.responseCode !in 200..299) continue
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = JSONObject(body)
+                val routesArr = json.optJSONArray("routes") ?: continue
+                if (routesArr.length() == 0) continue
 
-                val instructions = mutableListOf<NavigationInstruction>()
-                val legs = rObj.optJSONArray("legs")
-                var remDist = distance
-                if (legs != null && legs.length() > 0) {
-                    val steps = legs.getJSONObject(0).optJSONArray("steps")
-                    if (steps != null) {
-                        for (sIdx in 0 until steps.length()) {
-                            val st = steps.getJSONObject(sIdx)
-                            val stDist = st.optDouble("distance", 0.0)
-                            val roadName = st.optString("name", "")
-                            val maneuver = st.optJSONObject("maneuver")
-                            val mType = maneuver?.optString("type", "") ?: ""
-                            val mMod = maneuver?.optString("modifier", "") ?: ""
-                            val (maneuverEnum, arAction) = translateOsrmManeuver(mType, mMod, destName)
-                            val fullText = sanitizeArabicInstruction(arAction, roadName)
-                            instructions.add(
-                                NavigationInstruction(
-                                    text = fullText,
-                                    maneuverType = maneuverEnum,
-                                    distanceRemaining = remDist.coerceAtLeast(0.0),
-                                    segmentDistance = stDist,
-                                    streetName = sanitizeRoadName(roadName)
+                val parsed = mutableListOf<RouteAlternativeOption>()
+                val count = minOf(3, routesArr.length())
+                for (i in 0 until count) {
+                    val rObj = routesArr.getJSONObject(i)
+                    val distance = rObj.optDouble("distance", 0.0)
+                    val duration = rObj.optDouble("duration", 60.0).toInt().coerceAtLeast(30)
+                    val geom = rObj.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
+                    val points = ArrayList<RoutePoint>(geom.length())
+                    for (pIdx in 0 until geom.length()) {
+                        val coord = geom.getJSONArray(pIdx)
+                        points.add(RoutePoint(coord.getDouble(1), coord.getDouble(0)))
+                    }
+                    if (points.size < 2) continue
+
+                    val instructions = mutableListOf<NavigationInstruction>()
+                    val legs = rObj.optJSONArray("legs")
+                    var remDist = distance
+                    if (legs != null && legs.length() > 0) {
+                        val steps = legs.getJSONObject(0).optJSONArray("steps")
+                        if (steps != null) {
+                            for (sIdx in 0 until steps.length()) {
+                                val st = steps.getJSONObject(sIdx)
+                                val stDist = st.optDouble("distance", 0.0)
+                                val roadName = st.optString("name", "")
+                                val maneuver = st.optJSONObject("maneuver")
+                                val mType = maneuver?.optString("type", "") ?: ""
+                                val mMod = maneuver?.optString("modifier", "") ?: ""
+                                val (maneuverEnum, arAction) = translateOsrmManeuver(mType, mMod, destName)
+                                val fullText = sanitizeArabicInstruction(arAction, roadName)
+                                instructions.add(
+                                    NavigationInstruction(
+                                        text = fullText,
+                                        maneuverType = maneuverEnum,
+                                        distanceRemaining = remDist.coerceAtLeast(0.0),
+                                        segmentDistance = stDist,
+                                        streetName = sanitizeRoadName(roadName)
+                                    )
                                 )
-                            )
-                            remDist = (remDist - stDist).coerceAtLeast(0.0)
+                                remDist = (remDist - stDist).coerceAtLeast(0.0)
+                            }
                         }
                     }
-                }
-                if (instructions.isEmpty()) {
-                    instructions.add(
-                        NavigationInstruction(
-                            text = "انطلق نحو $destName",
-                            maneuverType = ManeuverType.START,
-                            distanceRemaining = distance,
-                            segmentDistance = distance
+                    if (instructions.isEmpty()) {
+                        instructions.add(
+                            NavigationInstruction(
+                                text = "انطلق نحو $destName",
+                                maneuverType = ManeuverType.START,
+                                distanceRemaining = distance,
+                                segmentDistance = distance
+                            )
+                        )
+                    }
+
+                    parsed.add(
+                        RouteAlternativeOption(
+                            index = i,
+                            label = when (i) {
+                                0 -> "الأسرع"
+                                1 -> "الأقصر"
+                                else -> "البديل"
+                            },
+                            points = points,
+                            instructions = instructions,
+                            totalDistanceMeters = distance,
+                            estimatedDurationSeconds = duration,
+                            isOfflineEngine = false
                         )
                     )
                 }
 
-                parsed.add(
-                    RouteAlternativeOption(
-                        index = i,
-                        label = when (i) {
-                            0 -> "الأسرع"
-                            1 -> "الأقصر"
-                            else -> "البديل"
-                        },
-                        points = points,
-                        instructions = instructions,
-                        totalDistanceMeters = distance,
-                        estimatedDurationSeconds = duration,
-                        isOfflineEngine = false
-                    )
-                )
-            }
-
-            // ضبط تسمية "الأقصر" إذا كان أحد البدائل أقصر مسافة بوضوح
-            if (parsed.size >= 2) {
-                val shortestIdx = parsed.indices.minByOrNull { parsed[it].totalDistanceMeters } ?: 0
-                if (shortestIdx != 0) {
-                    return parsed.mapIndexed { idx, opt ->
-                        when {
-                            idx == 0 -> opt.copy(label = "الأسرع")
-                            idx == shortestIdx -> opt.copy(label = "الأقصر")
-                            else -> opt.copy(label = "البديل")
+                // ضبط تسمية "الأقصر" إذا كان أحد البدائل أقصر مسافة بوضوح
+                if (parsed.size >= 2) {
+                    val shortestIdx = parsed.indices.minByOrNull { parsed[it].totalDistanceMeters } ?: 0
+                    if (shortestIdx != 0) {
+                        return parsed.mapIndexed { idx, opt ->
+                            when {
+                                idx == 0 -> opt.copy(label = "الأسرع")
+                                idx == shortestIdx -> opt.copy(label = "الأقصر")
+                                else -> opt.copy(label = "البديل")
+                            }
                         }
                     }
                 }
+                if (parsed.isNotEmpty()) {
+                    return parsed
+                }
+            } catch (_: Exception) {
+                // Try fallback mirror
+            } finally {
+                runCatching { conn?.disconnect() }
             }
-            parsed
-        } catch (_: Exception) {
-            emptyList()
-        } finally {
-            runCatching { conn?.disconnect() }
         }
+        return emptyList()
     }
 
     private fun translateOsrmManeuver(type: String, modifier: String, destName: String): Pair<ManeuverType, String> {

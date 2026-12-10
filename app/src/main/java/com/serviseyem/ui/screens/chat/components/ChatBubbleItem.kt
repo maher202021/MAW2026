@@ -78,17 +78,20 @@ fun ChatBubbleItem(
     val hapticFeedback = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val formattedTime = DateFormatter.formatTime(message.timestamp)
+    val displayMessage = remember(message.message, message.channelId) {
+        message.getDecryptedMessage()
+    }
 
     // =========================================================================
     // 1. SYSTEM / CONTEXTUAL MESSAGES (الرسائل السياقية التلقائية الذكية)
     // =========================================================================
     val isSystem = message.senderId == "system" ||
             message.senderName == "النظام" ||
-            message.message.startsWith("[SYSTEM]") ||
-            message.message.startsWith("[نظام]")
+            displayMessage.startsWith("[SYSTEM]") ||
+            displayMessage.startsWith("[نظام]")
 
     if (isSystem) {
-        val cleanText = message.message
+        val cleanText = displayMessage
             .removePrefix("[SYSTEM]")
             .removePrefix("[نظام]")
             .trim()
@@ -664,9 +667,9 @@ fun ChatBubbleItem(
                 }
 
                 // Message text
-                if (message.message.isNotBlank() && message.mediaType != MediaType.FILE && message.mediaType != MediaType.LOCATION && message.mediaType != MediaType.AUDIO) {
+                if (displayMessage.isNotBlank() && message.mediaType != MediaType.FILE && message.mediaType != MediaType.LOCATION && message.mediaType != MediaType.AUDIO) {
                     Text(
-                        text = message.message,
+                        text = displayMessage,
                         color = textPrimaryColor,
                         fontSize = 13.5.sp,
                         lineHeight = 18.sp

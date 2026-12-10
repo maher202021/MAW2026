@@ -302,4 +302,49 @@ class RoadmapFeaturesTest {
         archive.delete()
         marker.delete()
     }
+
+    @Test
+    fun `agora voice manager fails closed with error when app id or token is missing and does not spoof active call`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val voiceManager = com.serviseyem.utils.AgoraVoiceManager(context)
+
+        // Starting call with empty token or unconfigured ID must enter ERROR state and set informative Arabic error message
+        voiceManager.startCall(
+            callerUid = "user_123",
+            providerId = "provider_456",
+            rtcToken = ""
+        )
+        assertEquals(com.serviseyem.utils.CallState.ERROR, voiceManager.callState.value)
+        assertTrue(voiceManager.errorMessage.value?.isNotBlank() == true)
+
+        voiceManager.destroy()
+        assertEquals(com.serviseyem.utils.CallState.ENDED, voiceManager.callState.value)
+    }
+
+    @Test
+    fun `chat crypto manager round trip encryption and decryption with room key succeeds across devices`() {
+        val testMessage = "السلام عليكم ورحمة الله، أريد طلب صيانة طاقة شمسية في صنعاء"
+        val roomKey = "channel_user123_prov456"
+
+        val encrypted = com.serviseyem.utils.ChatCryptoManager.encrypt(testMessage, roomKey = roomKey)
+        assertTrue(encrypted.startsWith("enc::gcm2:"))
+
+        val decrypted = com.serviseyem.utils.ChatCryptoManager.decrypt(encrypted, roomKey = roomKey)
+        assertEquals(testMessage, decrypted)
+
+        // ChatMessage model getDecryptedMessage helper correctly decrypts
+        val chatMsg = com.serviseyem.data.models.ChatMessage(
+            id = "msg_001",
+            channelId = roomKey,
+            senderId = "user123",
+            message = encrypted
+        )
+        assertEquals(testMessage, chatMsg.getDecryptedMessage())
+    }
+
+    @Test
+    fun `navigation routing mirror endpoints are valid https urls`() {
+        assertTrue(com.serviseyem.utils.NavConfig.ROUTING_PRIMARY_URL.startsWith("https://"))
+        assertTrue(com.serviseyem.utils.NavConfig.ROUTING_FALLBACK_URL.startsWith("https://"))
+    }
 }

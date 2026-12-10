@@ -138,7 +138,7 @@ object OfflineTileInterceptor {
     private val indexLock = Any()
     private val dbLock = Any()
 
-    private val ramTileCache = object : android.util.LruCache<String, Pair<String, ByteArray>>(24 * 1024 * 1024) {
+    private val ramTileCache = object : android.util.LruCache<String, Pair<String, ByteArray>>(36 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Pair<String, ByteArray>): Int = value.second.size.coerceAtLeast(1)
     }
 

@@ -18,4 +18,8 @@ object NavConfig {
 
     // خادم الخرائط المتجهة الحرة (OpenFreeMap) — لا يعتمد على openstreetmap.org المحظور
     const val OPENFREEMAP_LIBERTY_STYLE = "https://tiles.openfreemap.org/styles/liberty"
+
+    // خوادم مسارات OSRM متعددة المرايا (Primary + Fallback Mirror) لضمان عدم توقف المسارات
+    const val ROUTING_PRIMARY_URL = "https://router.project-osrm.org/route/v1/driving/"
+    const val ROUTING_FALLBACK_URL = "https://routing.openstreetmap.de/routed-car/route/v1/driving/"
 }
