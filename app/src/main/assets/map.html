@@ -36,7 +36,16 @@
         .user-pulse { width: 42px; height: 42px; background: rgba(14, 165, 233, 0.35); border-radius: 50%; position: absolute; top: -7px; left: -7px; animation: userPulsing 2.2s infinite ease-out; z-index: 1; }
         @keyframes userPulsing { 0% { transform: scale(0.45); opacity: 0.9; } 100% { transform: scale(1.85); opacity: 0; } }
 
-        .leaflet-control-zoom, .leaflet-control-attribution { display: none !important; }
+        .leaflet-control-zoom { display: none !important; }
+        .leaflet-control-attribution {
+            font-size: 9px !important;
+            background: rgba(255, 255, 255, 0.72) !important;
+            color: #334155 !important;
+            padding: 1px 6px !important;
+            border-radius: 6px !important;
+            margin: 4px !important;
+            direction: ltr;
+        }
     </style>
 </head>
 <body>
@@ -67,20 +76,17 @@
         function buildProviders() {
             var baseOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: false, keepBuffer: 3 };
             return {
-                // أنماط عالمية مجانية 100% ومفتوحة
-                'tactical_light': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', Object.assign({}, baseOpts, { attribution: 'OSM' })),
-                'esri_streets': L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', Object.assign({}, baseOpts, { attribution: 'Esri' })),
+                // أنماط عالمية مجانية ومفتوحة 100% متوافقة مع سياسات المتجر
+                'tactical_light': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', Object.assign({}, baseOpts, { attribution: '© OpenStreetMap' })),
+                'esri_streets': L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', Object.assign({}, baseOpts, { attribution: '© Esri, OSM' })),
                 'esri_clarity': [
-                    L.tileLayer('https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', Object.assign({}, baseOpts, { attribution: 'Esri Clarity' })),
+                    L.tileLayer('https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', Object.assign({}, baseOpts, { attribution: '© Esri Clarity' })),
                     L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', Object.assign({}, baseOpts, { opacity: 0.85 })),
                     L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', Object.assign({}, baseOpts, { opacity: 0.95 }))
                 ],
-                // الحفاظ على جميع الطبقات الموجودة مسبقاً
-                'google_hybrid': L.tileLayer('https://mt1.google.com/vt/lyrs=y&hl=ar&x={x}&y={y}&z={z}', { maxZoom: 22, updateWhenIdle: false, keepBuffer: 2, attribution: 'Google' }),
-                'google_streets': L.tileLayer('https://mt1.google.com/vt/lyrs=m&hl=ar&x={x}&y={y}&z={z}', { maxZoom: 22, updateWhenIdle: false, keepBuffer: 2, attribution: 'Google' }),
-                'imagery': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', baseOpts),
-                'osm_ar': L.tileLayer('https://tile.openstreetmap.be/osmfr/{z}/{x}/{y}.png', baseOpts),
-                'navigation': L.tileLayer('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', baseOpts)
+                'imagery': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', Object.assign({}, baseOpts, { attribution: '© Esri' })),
+                'osm_ar': L.tileLayer('https://a.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', Object.assign({}, baseOpts, { attribution: '© OpenStreetMap' })),
+                'navigation': L.tileLayer('https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', Object.assign({}, baseOpts, { attribution: '© OpenStreetMap HOT' }))
             };
         }
 
@@ -122,7 +128,7 @@
                     center: [userLat, userLng],
                     zoom: 14,
                     zoomControl: false,
-                    attributionControl: false,
+                    attributionControl: true,
                     preferCanvas: true,
                     fadeAnimation: false,
                     zoomAnimation: true,
@@ -249,12 +255,11 @@
                 currentTileLayer = null;
             }
 
-            var targetKey = key || 'tactical_light';
-            if (key === 'google_satellite' || key === 'hybrid') targetKey = 'google_hybrid';
-            if (key === 'streets') targetKey = 'google_streets';
-            if (key === 'osm') targetKey = 'tactical_light';
+            var targetKey = key || 'esri_clarity';
+            if (key === 'streets' || key === 'osm') targetKey = 'tactical_light';
+            if (key === 'hybrid') targetKey = 'esri_clarity';
 
-            var selected = tileProviders[targetKey] || tileProviders['tactical_light'];
+            var selected = tileProviders[targetKey] || tileProviders['esri_clarity'];
             if (Array.isArray(selected)) {
                 selected.forEach(function(layer) { layer.addTo(map); });
                 currentTileLayer = selected;

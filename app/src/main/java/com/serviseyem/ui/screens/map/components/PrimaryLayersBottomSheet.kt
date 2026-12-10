@@ -85,56 +85,38 @@ fun PrimaryLayersBottomSheet(
 
     val classicLayers = listOf(
         MapLayerOption(
-            key = "google_hybrid",
-            title = "قمر صناعي هجين (Google Hybrid)",
-            subtitle = "صور جوية مدمجة بالأسماء العربية للشوارع",
-            badge = "كلاسيكي",
-            accentColor = Color(0xFF10B981),
-            icon = Icons.Default.Public,
-            isRecommendedFree = false
-        ),
-        MapLayerOption(
-            key = "google_streets",
-            title = "شوارع جوجل بالعربية",
-            subtitle = "خريطة شوارع تفصيلية باللغة العربية",
-            badge = "كلاسيكي",
-            accentColor = Color(0xFF3B82F6),
-            icon = Icons.Default.AddRoad,
-            isRecommendedFree = false
-        ),
-        MapLayerOption(
             key = "imagery",
             title = "صور فضائية نقية (Esri Imagery)",
-            subtitle = "عرض جوي بدون طبقات كتابة إضافية",
-            badge = "كلاسيكي",
+            subtitle = "عرض جوي نقي بدون طبقات كتابة إضافية",
+            badge = "مجاني • جوي",
             accentColor = Color(0xFF0EA5E9),
             icon = Icons.Default.Terrain,
-            isRecommendedFree = false
+            isRecommendedFree = true
         ),
         MapLayerOption(
             key = "osm_ar",
-            title = "خريطة OSM البديلة",
-            subtitle = "خادم OpenStreetMap البديل للتصفح الاحتياطي",
-            badge = "كلاسيكي",
+            title = "خريطة OSM التفصيلية",
+            subtitle = "خادم OpenStreetMap البديل للتصفح المفتوح",
+            badge = "مجاني • مفتوح",
             accentColor = Color(0xFFF59E0B),
             icon = Icons.Default.Layers,
-            isRecommendedFree = false
+            isRecommendedFree = true
         ),
         MapLayerOption(
             key = "navigation",
-            title = "طبقة الملاحة والقيادة",
-            subtitle = "تخطيط واضح لتوجيه السائق والطرق الرئيسية",
-            badge = "ملاحة",
+            title = "طبقة الملاحة والطرق الرئيسية",
+            subtitle = "تخطيط واضح لتوجيه السائق والطرق السريعة (OSM HOT)",
+            badge = "مجاني • ملاحة",
             accentColor = Color(0xFF14B8A6),
             icon = Icons.Default.Navigation,
-            isRecommendedFree = false
+            isRecommendedFree = true
         )
     )
 
     val normalizedActive = when (currentLayer) {
-        "google_satellite", "hybrid" -> "google_hybrid"
-        "streets" -> "google_streets"
-        "osm" -> "tactical_light"
+        "streets", "osm" -> "tactical_light"
+        "hybrid", "google_hybrid", "google_satellite" -> "esri_clarity"
+        "google_streets" -> "esri_streets"
         else -> currentLayer
     }
 
@@ -202,7 +184,7 @@ fun PrimaryLayersBottomSheet(
             HorizontalDivider(color = Color.White.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 4.dp))
 
             Text(
-                text = "الطبقات الكلاسيكية المتوفرة",
+                text = "طبقات إضافية مفتوحة المصدر",
                 color = Color(0xFF94A3B8),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold

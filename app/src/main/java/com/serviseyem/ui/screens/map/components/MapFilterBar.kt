@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardActions
@@ -58,8 +59,10 @@ fun MapFilterBar(
 ) {
     var showFiltersSheet by remember { mutableStateOf(false) }
     var isSearchFocused by remember { mutableStateOf(false) }
+    var suppressDropdown by remember { mutableStateOf(false) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
+    val focusManager = LocalFocusManager.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     LaunchedEffect(Unit) {
@@ -83,7 +86,10 @@ fun MapFilterBar(
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val data = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            data?.firstOrNull()?.let { onSearchQueryChange(it) }
+            data?.firstOrNull()?.let {
+                suppressDropdown = false
+                onSearchQueryChange(it)
+            }
         }
     }
 
@@ -144,7 +150,10 @@ fun MapFilterBar(
 
                     TextField(
                         value = searchQuery,
-                        onValueChange = onSearchQueryChange,
+                        onValueChange = {
+                            suppressDropdown = false
+                            onSearchQueryChange(it)
+                        },
                         placeholder = {
                             Text(
                                 text = "ابحث عن شارع، محل، فني، أو شخص...",
@@ -168,11 +177,18 @@ fun MapFilterBar(
                             imeAction = ImeAction.Search
                         ),
                         keyboardActions = KeyboardActions(
-                            onSearch = { isSearchFocused = false }
+                            onSearch = {
+                                suppressDropdown = true
+                                isSearchFocused = false
+                                focusManager.clearFocus()
+                            }
                         ),
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { onSearchQueryChange("") }) {
+                                IconButton(onClick = {
+                                    suppressDropdown = false
+                                    onSearchQueryChange("")
+                                }) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "مسح",
@@ -229,7 +245,7 @@ fun MapFilterBar(
 
         // 🧠 Smart Autocomplete Results (Floating Layer)
         AnimatedVisibility(
-            visible = (smartResults.isNotEmpty() || (searchQuery.length > 2 && isSearchFocused)),
+            visible = !suppressDropdown && searchQuery.isNotBlank() && (smartResults.isNotEmpty() || (searchQuery.length > 2 && isSearchFocused)),
             enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
             exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
         ) {
@@ -280,8 +296,10 @@ fun MapFilterBar(
                                 .fillMaxWidth()
                                 .clickable { 
                                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                    onResultSelected(res)
+                                    suppressDropdown = true
                                     isSearchFocused = false
+                                    focusManager.clearFocus()
+                                    onResultSelected(res)
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp)
                         ) {

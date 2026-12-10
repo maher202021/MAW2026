@@ -78,10 +78,9 @@ fun MapControls(
                             onOpenLayersSheet()
                         } else {
                             val nextLayer = when (currentLayer) {
-                                "esri_clarity" -> "tactical_light"
-                                "tactical_light" -> "esri_streets"
-                                "esri_streets" -> "google_hybrid"
-                                "google_hybrid", "google_satellite" -> "google_streets"
+                                "esri_clarity" -> "esri_streets"
+                                "esri_streets" -> "tactical_light"
+                                "tactical_light" -> "imagery"
                                 else -> "esri_clarity"
                             }
                             onSwitchLayer(nextLayer)

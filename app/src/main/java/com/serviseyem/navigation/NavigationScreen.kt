@@ -164,8 +164,8 @@ fun NavigationScreen(
                 val midLat = (locationFix.latitude + targetLat) / 2.0
                 val midLng = (locationFix.longitude + targetLng) / 2.0
                 val nearby = OfflineYemenGazetteer.getAll(context).filter {
-                    kotlin.math.abs(it.lat - midLat) < 0.08 && kotlin.math.abs(it.lng - midLng) < 0.08
-                }.take(18)
+                    kotlin.math.abs(it.lat - midLat) < 0.09 && kotlin.math.abs(it.lng - midLng) < 0.09
+                }.take(35)
                 val arr = JSONArray()
                 nearby.forEach { entry ->
                     arr.put(JSONObject().apply {
@@ -701,10 +701,10 @@ fun NavigationScreen(
                             )
 
                             listOf(
-                                "esri_streets" to "شوارع الملاحة الواضحة",
-                                "tactical_light" to "خريطة OSM المفتوحة",
+                                "esri_streets" to "شوارع الملاحة + المعالم العربية",
+                                "tactical_light" to "خريطة OSM العربية المفتوحة",
                                 "esri_clarity" to "أقمار صناعية عالية الدقة",
-                                "google_hybrid" to "أقمار صناعية + شوارع (هجين)"
+                                "imagery" to "صور فضائية نقية"
                             ).forEach { (key, label) ->
                                 val selected = navMapLayer == key
                                 DropdownMenuItem(
