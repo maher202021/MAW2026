@@ -19,6 +19,7 @@ class StoreRepository @Inject constructor(
 
         storesListener = db.collection("stores")
             .whereEqualTo("isDeleted", false)
+            .limit(250)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     android.util.Log.e("StoreRepository", "Error syncing stores: ${error.message}")

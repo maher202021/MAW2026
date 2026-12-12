@@ -1,4 +1,5 @@
 const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
+const { onDocumentCreated } = require("firebase-functions/v2/firestore");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 
@@ -234,11 +235,71 @@ exports.walletOperation = onCall({ enforceAppCheck: true }, async (request) => {
           createdAt: now
         };
 
-    if (!isStaffUser && current.userId !== request.auth.uid && walletId !== `wallet_${request.auth.uid}`) {
+    const tokenUid = String(request.auth.uid || "").trim();
+    const tokenAccountId = String(request.auth.token?.accountId || "").trim();
+    const tokenPhone = normalizeYemenPhoneDigits(request.auth.token?.phone || "");
+    const currentUserIdClean = String(current.userId || "").trim();
+    const walletSuffix = walletId.replace(/^wallet_/, "");
+    const ownsWallet =
+      currentUserIdClean === tokenUid ||
+      walletId === `wallet_${tokenUid}` ||
+      (tokenAccountId && (currentUserIdClean === tokenAccountId || walletSuffix === tokenAccountId)) ||
+      (tokenPhone && (
+        normalizeYemenPhoneDigits(currentUserIdClean) === tokenPhone ||
+        normalizeYemenPhoneDigits(walletSuffix) === tokenPhone
+      ));
+
+    if (!isStaffUser && !ownsWallet) {
       throw new HttpsError("permission-denied", "Wallet ownership mismatch.");
     }
     if (current.status === "FROZEN") {
       throw new HttpsError("failed-precondition", "Wallet is frozen.");
+    }
+
+    let holdDocToUpdate = null;
+    if (op === "CAPTURE_HOLD" || (op === "RELEASE_HOLD" && referenceNumber)) {
+      let holdSnap = null;
+      if (referenceNumber) {
+        const directHoldRef = db.collection("wallet_transactions").document(referenceNumber);
+        const directSnap = await tx.get(directHoldRef);
+        if (directSnap.exists) {
+          holdSnap = directSnap;
+        } else {
+          const querySnap = await tx.get(
+            db.collection("wallet_transactions")
+              .where("referenceNumber", "==", referenceNumber)
+              .where("type", "==", "AUTHORIZE_HOLD")
+              .where("status", "==", "PENDING_HOLD")
+              .limit(1)
+          );
+          if (!querySnap.empty) {
+            holdSnap = querySnap.docs[0];
+          }
+        }
+      }
+      if (op === "CAPTURE_HOLD") {
+        if (!holdSnap || !holdSnap.exists) {
+          throw new HttpsError("failed-precondition", "No pending authorization hold found for capture.");
+        }
+        const holdData = holdSnap.data() || {};
+        if (
+          holdData.status !== "PENDING_HOLD" ||
+          holdData.type !== "AUTHORIZE_HOLD" ||
+          String(holdData.walletId || "") !== walletId ||
+          String(holdData.currency || "YER").toUpperCase() !== currency ||
+          Number(holdData.amount || 0) < amount
+        ) {
+          throw new HttpsError("failed-precondition", "Authorization hold mismatch or already captured.");
+        }
+        holdDocToUpdate = { ref: holdSnap.ref, nextStatus: "CAPTURED" };
+      } else if (op === "RELEASE_HOLD" && holdSnap && holdSnap.exists) {
+        const holdData = holdSnap.data() || {};
+        if (holdData.status === "PENDING_HOLD") {
+          holdDocToUpdate = { ref: holdSnap.ref, nextStatus: "RELEASED" };
+        } else if (holdData.status === "RELEASED" || holdData.status === "CAPTURED") {
+          throw new HttpsError("failed-precondition", "Authorization hold has already been settled.");
+        }
+      }
     }
 
     let receiverSnap = null;
@@ -266,6 +327,13 @@ exports.walletOperation = onCall({ enforceAppCheck: true }, async (request) => {
 
     if (op !== "CAPTURE_HOLD") {
       tx.set(walletRef, updatedSender, { merge: true });
+    }
+    if (holdDocToUpdate) {
+      tx.set(
+        holdDocToUpdate.ref,
+        { status: holdDocToUpdate.nextStatus, settledAt: now },
+        { merge: true }
+      );
     }
 
     if ((op === "TRANSFER" || op === "CAPTURE_HOLD") && receiverRef) {
@@ -507,6 +575,7 @@ exports.issuePhoneSessionToken = onCall({ enforceAppCheck: true }, async (reques
   const mode = String(request.data?.mode || "LOGIN").toUpperCase().trim();
   const password = String(request.data?.password || "").trim();
   const accountId = String(request.data?.accountId || "").trim();
+  const sessionSecret = String(request.data?.sessionSecret || "").trim();
 
   if (cleanPhone.length < 7) {
     throw new HttpsError("invalid-argument", "رقم الهاتف غير صالح.");
@@ -520,6 +589,49 @@ exports.issuePhoneSessionToken = onCall({ enforceAppCheck: true }, async (reques
     if (!accountId || accountId === "guest" || accountId.startsWith("USR_GUEST_")) {
       throw new HttpsError("invalid-argument", "معرف الحساب مطلوب لتحديث الجلسة.");
     }
+
+    const authUid = String(request.auth?.uid || "").trim();
+    const authPhone = normalizeYemenPhoneDigits(request.auth?.token?.phone || "");
+    const authAccountId = String(request.auth?.token?.accountId || "").trim();
+    const hasMatchingAuth = Boolean(
+      request.auth &&
+      (
+        isPrivilegedAuth(request.auth) ||
+        authAccountId === accountId ||
+        (authPhone && authPhone === cleanPhone) ||
+        authUid === `phone_${cleanPhone}`
+      )
+    );
+
+    let hasValidSecret = false;
+    if (!hasMatchingAuth) {
+      if (!sessionSecret || sessionSecret.length < 32) {
+        throw new HttpsError("permission-denied", "مطلوب مصادقة أو رمز جلسة صالح لتحديث التوكن.");
+      }
+      const secretDoc = await db.collection("user_session_secrets").doc(accountId).get();
+      if (!secretDoc.exists) {
+        throw new HttpsError("permission-denied", "لا توجد جلسة موثوقة مسجلة لهذا الحساب.");
+      }
+      const secretData = secretDoc.data() || {};
+      const storedHash = String(secretData.secretHash || "");
+      const storedPhone = normalizeYemenPhoneDigits(secretData.phone || "");
+      const expiresAt = Number(secretData.expiresAt || 0);
+      const presentedHash = crypto.createHash("sha256").update(sessionSecret, "utf8").digest("hex");
+      if (
+        !storedHash ||
+        storedPhone !== cleanPhone ||
+        Date.now() > expiresAt ||
+        !constantTimeEqualsHex(presentedHash, storedHash)
+      ) {
+        throw new HttpsError("permission-denied", "رمز الجلسة منتهي الصلاحية أو غير صالح.");
+      }
+      hasValidSecret = true;
+    }
+
+    if (!hasMatchingAuth && !hasValidSecret) {
+      throw new HttpsError("permission-denied", "فشل التحقق من هوية الجلسة.");
+    }
+
     for (const col of ["providers", "stores", "registered_users", "users"]) {
       const snap = await db.collection(col).doc(accountId).get();
       if (!snap.exists) continue;
@@ -577,9 +689,24 @@ exports.issuePhoneSessionToken = onCall({ enforceAppCheck: true }, async (reques
     await matchedDoc.ref.set({ uid }, { merge: true }).catch(() => {});
   }
 
+  let newSessionSecret = "";
+  if (mode !== "SESSION_REFRESH") {
+    newSessionSecret = crypto.randomBytes(32).toString("hex");
+    const secretHash = crypto.createHash("sha256").update(newSessionSecret, "utf8").digest("hex");
+    await db.collection("user_session_secrets").doc(matchedDoc.id).set({
+      accountId: matchedDoc.id,
+      phone: cleanPhone,
+      uid,
+      secretHash,
+      updatedAt: Date.now(),
+      expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000
+    });
+  }
+
   const customToken = await admin.auth().createCustomToken(uid, {
     role: resolvedRole,
     phone: cleanPhone,
+    shortPhone: cleanPhone.slice(-6),
     accountId: matchedDoc.id
   });
 
@@ -588,7 +715,8 @@ exports.issuePhoneSessionToken = onCall({ enforceAppCheck: true }, async (reques
     uid,
     role: resolvedRole,
     accountId: matchedDoc.id,
-    customToken
+    customToken,
+    ...(newSessionSecret ? { sessionSecret: newSessionSecret } : {})
   };
 });
 
@@ -712,5 +840,161 @@ exports.generateAgoraToken = onCall({ enforceAppCheck: true }, async (request) =
     uid: uidStr,
     expiresAt
   };
+});
+
+function authMatchesAnyParticipant(auth, candidates) {
+  if (!auth) return false;
+  const uid = String(auth.uid || "").trim();
+  const accountId = String(auth.token?.accountId || "").trim();
+  const phone = normalizeYemenPhoneDigits(auth.token?.phone || "");
+  const shortPhone = String(auth.token?.shortPhone || "").trim();
+  const set = new Set((candidates || []).map((v) => String(v || "").trim()).filter(Boolean));
+  if (uid && set.has(uid)) return true;
+  if (accountId && set.has(accountId)) return true;
+  if (phone) {
+    for (const candidate of [phone, `user_${phone}`, `usr_${phone}`, `phone_${phone}`]) {
+      if (set.has(candidate)) return true;
+    }
+  }
+  if (shortPhone && (set.has(`user_${shortPhone}`) || set.has(`USR-${shortPhone}`))) return true;
+  return false;
+}
+
+exports.deleteChatChannel = onCall({ enforceAppCheck: true }, async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Authentication required.");
+  }
+  const channelId = String(request.data?.channelId || "").trim();
+  if (!channelId) {
+    throw new HttpsError("invalid-argument", "channelId is required.");
+  }
+
+  const channelRef = db.collection("chat_channels").document(channelId);
+  const channelSnap = await channelRef.get();
+  if (!channelSnap.exists) {
+    return { ok: true, deletedMessages: 0 };
+  }
+
+  const data = channelSnap.data() || {};
+  const participants = Array.isArray(data.participants) ? [...data.participants] : [];
+  if (data.userId) participants.push(data.userId);
+  if (data.providerId) participants.push(data.providerId);
+
+  if (!isPrivilegedAuth(request.auth) && !authMatchesAnyParticipant(request.auth, participants)) {
+    throw new HttpsError("permission-denied", "Only channel participants or staff can delete a chat channel.");
+  }
+
+  let deletedMessages = 0;
+  const messagesCol = channelRef.collection("messages");
+  while (true) {
+    const snap = await messagesCol.limit(400).get();
+    if (snap.empty) break;
+    const batch = db.batch();
+    snap.docs.forEach((doc) => batch.delete(doc.ref));
+    await batch.commit();
+    deletedMessages += snap.size;
+    if (snap.size < 400) break;
+  }
+
+  await channelRef.delete();
+  return { ok: true, deletedMessages };
+});
+
+function isPlainFcmToken(value) {
+  const s = String(value || "").trim();
+  return s.length >= 40 && !s.startsWith("gcm:") && !s.startsWith("gcmx:") && !s.startsWith("enc::");
+}
+
+exports.onNotificationCreated = onDocumentCreated("notifications/{notifId}", async (event) => {
+  const snap = event.data;
+  if (!snap) return;
+  const data = snap.data() || {};
+  if (data.fcmSent === true) return;
+
+  const title = String(data.title || "إشعار جديد").trim().slice(0, 120);
+  const body = String(data.message || data.body || "").trim().slice(0, 400);
+  const targetType = String(data.targetType || "").toUpperCase().trim();
+  const targetValue = String(data.targetValue || "").trim();
+  const customerPhone = String(data.customerPhone || "").trim();
+  const notifType = String(data.notificationType || "SYSTEM").trim();
+
+  const tokenSet = new Set();
+
+  async function collectTokensFromDoc(docSnap) {
+    if (!docSnap || !docSnap.exists) return;
+    const d = docSnap.data() || {};
+    if (isPlainFcmToken(d.token)) tokenSet.add(String(d.token).trim());
+    if (isPlainFcmToken(d.fcmToken)) tokenSet.add(String(d.fcmToken).trim());
+  }
+
+  try {
+    const targetIds = [targetValue, data.targetUid, data.targetUserId, data.userId]
+      .map((v) => String(v || "").trim())
+      .filter((v) => v && v !== "ALL");
+
+    for (const tid of targetIds) {
+      await collectTokensFromDoc(await db.collection("fcm_tokens").document(tid).get().catch(() => null));
+      const devicesSnap = await db.collection("fcm_tokens").document(tid).collection("devices").limit(5).get().catch(() => null);
+      if (devicesSnap) {
+        devicesSnap.docs.forEach((d) => {
+          const t = d.get("token");
+          if (isPlainFcmToken(t)) tokenSet.add(String(t).trim());
+        });
+      }
+    }
+
+    const phoneClean = normalizeYemenPhoneDigits(customerPhone || targetValue);
+    if (phoneClean.length >= 7) {
+      const variants = buildPhoneVariants(phoneClean);
+      for (const col of ["registered_users", "providers", "stores"]) {
+        const qSnap = await db.collection(col).where("phone", "in", variants).limit(5).get().catch(() => null);
+        if (qSnap) {
+          for (const d of qSnap.docs) {
+            await collectTokensFromDoc(d);
+            if (d.get("uid")) {
+              await collectTokensFromDoc(await db.collection("fcm_tokens").document(String(d.get("uid"))).get().catch(() => null));
+            }
+          }
+        }
+      }
+    }
+
+    if (targetType === "ADMIN_ONLY" || targetType === "ADMIN" || targetType === "SUPERVISOR") {
+      const staffTokens = await db.collection("fcm_tokens")
+        .where("role", "in", ["OWNER", "ADMIN", "SUPERVISOR"])
+        .limit(20)
+        .get()
+        .catch(() => null);
+      if (staffTokens) {
+        for (const d of staffTokens.docs) await collectTokensFromDoc(d);
+      }
+    }
+
+    const tokens = Array.from(tokenSet).slice(0, 50);
+    if (tokens.length > 0) {
+      await admin.messaging().sendEachForMulticast({
+        tokens,
+        notification: { title, body },
+        data: {
+          title,
+          body,
+          notificationType: notifType,
+          type: notifType === "PASSWORD_RECOVERY" ? "PASSWORD_RECOVERY" : notifType === "URGENT_REQUEST" ? "URGENT" : notifType,
+          requestId: String(data.relatedRequestId || ""),
+          requestCode: String(data.requestCode || ""),
+          notifId: snap.id
+        },
+        android: { priority: "high" }
+      });
+    }
+
+    await snap.ref.set({
+      fcmSent: true,
+      fcmDispatchedAt: Date.now(),
+      fcmTargetCount: tokens.length
+    }, { merge: true });
+  } catch (err) {
+    console.error("onNotificationCreated error:", err);
+  }
 });
 

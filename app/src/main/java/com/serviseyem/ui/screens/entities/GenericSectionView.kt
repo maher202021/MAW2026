@@ -117,7 +117,7 @@ fun <T : Any> GenericSectionView(
                     )
                 )
             }
-            items(cities) { city ->
+            items(cities, key = { it.id }) { city ->
                 FilterChip(
                     selected = selectedCityId == city.id,
                     onClick = { 
@@ -166,7 +166,7 @@ fun <T : Any> GenericSectionView(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                items(categories) { cat ->
+                items(categories, key = { it }) { cat ->
                     val isSelected = selectedCategory == cat
                     Surface(
                         color = if (isSelected) themeColors.accent else themeColors.surface,
@@ -217,7 +217,7 @@ fun <T : Any> GenericSectionView(
                     contentPadding = PaddingValues(bottom = 110.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(6) {
+                    items(6, key = { it }) {
                         SkeletonCard(height = 140.dp, themeColors = themeColors)
                     }
                 }

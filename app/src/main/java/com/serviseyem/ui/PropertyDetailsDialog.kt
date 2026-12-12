@@ -192,7 +192,7 @@ fun PropertyDetailsDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth().height(120.dp)
                         ) {
-                            items(property.images.size) { index ->
+                            items(property.images.size, key = { it }) { index ->
                                 val bMap = rememberBase64Bitmap(property.images[index])
                                 if (bMap != null) {
                                     Image(

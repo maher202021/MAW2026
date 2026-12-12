@@ -136,7 +136,9 @@ internal class BookingCreationDelegate(
 
         try {
             BookingNotificationManager(context, firestore).notifyBookingCreated(finalBooking)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            android.util.Log.w("BookingCreation", "Local booking notification failed: ${e.message}")
+        }
 
         val adminNotifId = "notif_admin_NEW_BOOKING_${finalBooking.id}"
         val adminNotif = mapOf(

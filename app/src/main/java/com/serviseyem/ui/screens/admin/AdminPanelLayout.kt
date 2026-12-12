@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -64,7 +65,24 @@ private fun AdminPanelLayoutContent(viewModel: MainViewModel, themeColors: Visua
         return
     }
 
+    androidx.activity.compose.BackHandler {
+        viewModel.goBack()
+    }
+
     val customTabsListState by viewModel.customProfileTabs.collectAsState()
+    val isCurrentTabAuthorized = remember(adminRole, state.activeSubTab, supervisorPermissions, adminPermissionsMatrix) {
+        val tabId = state.activeSubTab
+        if (tabId == "BACKDOOR") {
+            com.serviseyem.utils.AdminSecurityManager.hasOwnerPermission(adminRole)
+        } else {
+            com.serviseyem.utils.PermissionGuard.hasTabAccess(
+                roleStr = adminRole,
+                tabId = tabId,
+                supervisorPermissions = supervisorPermissions,
+                adminMatrix = adminPermissionsMatrix
+            )
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -93,86 +111,92 @@ private fun AdminPanelLayoutContent(viewModel: MainViewModel, themeColors: Visua
 
         // ------------------ MODULAR SUB-SCREENS RENDERING ------------------
 
-        adminCustomizationSections(
-            activeSubTab = state.activeSubTab,
-            viewModel = viewModel,
-            themeColors = themeColors,
-            context = context,
-            state = state,
-            settingsState = settingsState,
-            customTabsListState = customTabsListState
-        )
+        if (!isCurrentTabAuthorized) {
+            item {
+                com.serviseyem.utils.PermissionGuard.UnauthorizedView()
+            }
+        } else {
+            adminCustomizationSections(
+                activeSubTab = state.activeSubTab,
+                viewModel = viewModel,
+                themeColors = themeColors,
+                context = context,
+                state = state,
+                settingsState = settingsState,
+                customTabsListState = customTabsListState
+            )
 
-        adminEntitiesAndCreationSections(
-            activeSubTab = state.activeSubTab,
-            viewModel = viewModel,
-            themeColors = themeColors,
-            context = context,
-            state = state,
-            categories = categories,
-            citiesList = citiesList,
-            activatedProviders = activatedProviders
-        )
+            adminEntitiesAndCreationSections(
+                activeSubTab = state.activeSubTab,
+                viewModel = viewModel,
+                themeColors = themeColors,
+                context = context,
+                state = state,
+                categories = categories,
+                citiesList = citiesList,
+                activatedProviders = activatedProviders
+            )
 
-        adminOperationsSections(
-            activeSubTab = state.activeSubTab,
-            viewModel = viewModel,
-            themeColors = themeColors,
-            context = context,
-            state = state,
-            settingsState = settingsState,
-            bookings = bookings,
-            notifications = notifications,
-            activatedProviders = activatedProviders,
-            supervisorsList = supervisorsList
-        )
+            adminOperationsSections(
+                activeSubTab = state.activeSubTab,
+                viewModel = viewModel,
+                themeColors = themeColors,
+                context = context,
+                state = state,
+                settingsState = settingsState,
+                bookings = bookings,
+                notifications = notifications,
+                activatedProviders = activatedProviders,
+                supervisorsList = supervisorsList
+            )
 
-        adminCommsAndEngagementSections(
-            activeSubTab = state.activeSubTab,
-            viewModel = viewModel,
-            themeColors = themeColors,
-            context = context,
-            state = state,
-            settingsState = settingsState,
-            chatChannels = chatChannels,
-            bannersList = bannersList,
-            categories = categories,
-            activatedProviders = activatedProviders,
-            callsLog = callsLog,
-            couponsList = couponsList
-        )
+            adminCommsAndEngagementSections(
+                activeSubTab = state.activeSubTab,
+                viewModel = viewModel,
+                themeColors = themeColors,
+                context = context,
+                state = state,
+                settingsState = settingsState,
+                chatChannels = chatChannels,
+                bannersList = bannersList,
+                categories = categories,
+                activatedProviders = activatedProviders,
+                callsLog = callsLog,
+                couponsList = couponsList
+            )
 
-        adminPaymentsAndWalletsSection(
-            activeSubTab = state.activeSubTab,
-            viewModel = viewModel,
-            themeColors = themeColors,
-            state = state,
-            settingsState = settingsState,
-            internalWallets = internalWallets,
-            paymentWallets = paymentWallets,
-            paymentsList = paymentsList
-        )
+            adminPaymentsAndWalletsSection(
+                activeSubTab = state.activeSubTab,
+                viewModel = viewModel,
+                themeColors = themeColors,
+                state = state,
+                settingsState = settingsState,
+                internalWallets = internalWallets,
+                paymentWallets = paymentWallets,
+                paymentsList = paymentsList
+            )
 
-        adminSecurityAndSystemSections(
-            activeSubTab = state.activeSubTab,
-            adminRole = adminRole,
-            viewModel = viewModel,
-            themeColors = themeColors,
-            context = context,
-            state = state,
-            settingsState = settingsState,
-            activatedProviders = activatedProviders,
-            deletedList = deletedList,
-            stores = stores,
-            properties = properties,
-            jobs = jobs,
-            categories = categories,
-            bookings = bookings,
-            reports = reports,
-            supervisorsList = supervisorsList,
-            colorPalettesList = colorPalettesList,
-            passwordRecoveryRequests = passwordRecoveryRequests
-        )
+            adminSecurityAndSystemSections(
+                activeSubTab = state.activeSubTab,
+                adminRole = adminRole,
+                viewModel = viewModel,
+                themeColors = themeColors,
+                context = context,
+                state = state,
+                settingsState = settingsState,
+                activatedProviders = activatedProviders,
+                deletedList = deletedList,
+                stores = stores,
+                properties = properties,
+                jobs = jobs,
+                categories = categories,
+                bookings = bookings,
+                reports = reports,
+                supervisorsList = supervisorsList,
+                colorPalettesList = colorPalettesList,
+                passwordRecoveryRequests = passwordRecoveryRequests
+            )
+        }
     }
 
     // ------------------ POPUP CONFIRMATION CONTEXT DIALOGS ------------------

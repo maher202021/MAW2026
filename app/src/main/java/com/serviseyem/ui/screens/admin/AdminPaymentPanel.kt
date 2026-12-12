@@ -103,6 +103,12 @@ fun AdminPaymentPanel(
             "updatedAt" to System.currentTimeMillis()
         )
         viewModel?.db?.collection("settings")?.document("payment_config")?.set(data)
+            ?.addOnSuccessListener {
+                viewModel?.db?.let { db -> com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "settings") }
+            }
+            ?.addOnFailureListener { e ->
+                Toast.makeText(context, "❌ تعذر حفظ إعدادات الدفع سحابياً: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+            }
     }
 
     Column(
@@ -343,9 +349,9 @@ fun AdminPaymentPanel(
                                 IconButton(
                                     onClick = {
                                         editingGateway = gateway
-                                        editApiKey = if (gateway.apiKey.startsWith("gcm:")) com.serviseyem.utils.SecurityCryptoUtils.decryptCrossDevice(gateway.apiKey) else gateway.apiKey
-                                        editMerchantId = if (gateway.merchantId.startsWith("gcm:")) com.serviseyem.utils.SecurityCryptoUtils.decryptCrossDevice(gateway.merchantId) else gateway.merchantId
-                                        editSecret = if (gateway.secret.startsWith("gcm:")) com.serviseyem.utils.SecurityCryptoUtils.decryptCrossDevice(gateway.secret) else gateway.secret
+                                        editApiKey = if (gateway.apiKey.startsWith("gcm:") || gateway.apiKey.startsWith("gcmx:") || gateway.apiKey.startsWith("enc::")) com.serviseyem.utils.SecurityCryptoUtils.decrypt(gateway.apiKey) else gateway.apiKey
+                                        editMerchantId = if (gateway.merchantId.startsWith("gcm:") || gateway.merchantId.startsWith("gcmx:") || gateway.merchantId.startsWith("enc::")) com.serviseyem.utils.SecurityCryptoUtils.decrypt(gateway.merchantId) else gateway.merchantId
+                                        editSecret = if (gateway.secret.startsWith("gcm:") || gateway.secret.startsWith("gcmx:") || gateway.secret.startsWith("enc::")) com.serviseyem.utils.SecurityCryptoUtils.decrypt(gateway.secret) else gateway.secret
                                         editEndpoint = gateway.endpoint
                                         showEditGatewayDialog = true
                                     },
@@ -455,9 +461,20 @@ fun AdminPaymentPanel(
             confirmButton = {
                 Button(
                     onClick = {
-                        val amt = overrideAmount.toDoubleOrNull() ?: 0.0
-                        onAdminOverride?.invoke(overrideTargetId, amt)
+                        val cleanTarget = overrideTargetId.trim()
+                        val amt = overrideAmount.trim().toDoubleOrNull()
+                        if (cleanTarget.isBlank()) {
+                            Toast.makeText(context, "⚠️ يرجى إدخال معرف المستخدم أو رقم الهاتف أولاً", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        if (amt == null || !amt.isFinite() || amt == 0.0) {
+                            Toast.makeText(context, "⚠️ يرجى إدخال مبلغ صحيح غير صفري", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        onAdminOverride?.invoke(cleanTarget, amt)
                         Toast.makeText(context, "تم تسجيل التعديل الإداري بنجاح: $amt ر.ي", Toast.LENGTH_SHORT).show()
+                        overrideTargetId = ""
+                        overrideAmount = ""
                         showOverrideDialog = false
                     }
                 ) {
@@ -512,7 +529,7 @@ fun AdminPaymentPanel(
                         singleLine = true
                     )
                     Text(
-                        "🔒 ملاحظة أمنية: يتم تشفير وحفظ المفاتيح السرية محلياً وسحابياً بأعلى معايير الحماية (AES-GCM KeyStore).",
+                        "🔒 ملاحظة أمنية: يتم تشفير المفاتيح السرية وحفظها محلياً على الجهاز فقط عبر (AES-GCM KeyStore)، ولا يتم إرسال الأسرار لقاعدة البيانات السحابية.",
                         fontSize = 9.5.sp,
                         color = MaterialTheme.colorScheme.primary,
                         lineHeight = 13.sp
@@ -522,15 +539,20 @@ fun AdminPaymentPanel(
             confirmButton = {
                 Button(
                     onClick = {
+                        val cleanEndpoint = editEndpoint.trim()
+                        if (cleanEndpoint.isNotBlank() && !cleanEndpoint.startsWith("https://", ignoreCase = true)) {
+                            Toast.makeText(context, "⚠️ يجب أن يبدأ رابط بوابة الدفع بـ https:// للأمان", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
                         val updated = gateway.copy(
-                            apiKey = editApiKey,
-                            merchantId = editMerchantId,
-                            secret = editSecret,
-                            endpoint = editEndpoint
+                            apiKey = editApiKey.trim(),
+                            merchantId = editMerchantId.trim(),
+                            secret = editSecret.trim(),
+                            endpoint = cleanEndpoint
                         )
                         gatewayIntegration.saveGateway(context, updated)
                         gatewaysList = gatewayIntegration.getGateways(context)
-                        Toast.makeText(context, "تم حفظ الإعدادات المشفرة لـ ${gateway.name} بنجاح ✓", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "تم حفظ الإعدادات المشفرة لـ ${gateway.name} محلياً بنجاح ✓", Toast.LENGTH_SHORT).show()
                         showEditGatewayDialog = false
                     }
                 ) {

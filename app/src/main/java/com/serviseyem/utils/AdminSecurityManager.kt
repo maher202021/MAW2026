@@ -131,6 +131,21 @@ object AdminSecurityManager {
                 }
 
                 if (finalRole != null) {
+                    if (knownPrivilegedRole != null && user.isEmailVerified) {
+                        try {
+                            val tokenRes = withTimeoutOrNull(1800L) { user.getIdToken(false).await() }
+                            if (resolveRoleFromFirebaseClaims(tokenRes?.claims) == null) {
+                                com.google.firebase.functions.FirebaseFunctions.getInstance()
+                                    .getHttpsCallable("setupInitialAdminClaims")
+                                    .call(emptyMap<String, Any>())
+                                    .await()
+                                user.getIdToken(true).await()
+                            }
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            android.util.Log.w("AdminSecurityManager", "Claims sync skipped: ${e.message}")
+                        }
+                    }
                     try {
                         val userRef = db.collection("users").document(user.uid)
                         userRef.set(
@@ -142,11 +157,15 @@ object AdminSecurityManager {
                             ),
                             com.google.firebase.firestore.SetOptions.merge()
                         )
-                    } catch (_: Exception) {}
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        android.util.Log.w("AdminSecurityManager", "Failed to update user lastLogin: ${e.message}")
+                    }
                     return finalRole
                 }
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             android.util.Log.e("AdminSecurityManager", "Firebase Auth login error: ${e.message}")
         }
 
@@ -200,7 +219,10 @@ object AdminSecurityManager {
                     return "ADMIN"
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w("AdminSecurityManager", "Admin secrets/settings lookup skipped: ${e.message}")
+        }
 
         // 3. التحقق من الخزنة المشفرة المحلية (SecureAdminStorage) للوصول الطارئ أو بدون إنترنت
         if (context != null) {
@@ -211,20 +233,28 @@ object AdminSecurityManager {
                     else -> null
                 }
                 if (matchedLocalRole != null) {
-                    // ربط اختياري بجلسة Firebase Auth لتفعيل قواعد Firestore عند توفر الشبكة دون حجب الدخول
                     try {
                         val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
                         if (auth.currentUser == null && effectiveEmail.contains("@")) {
                             try {
                                 withTimeoutOrNull(2500L) {
-                                    auth.createUserWithEmailAndPassword(effectiveEmail, trimmedPass).await()
+                                    auth.signInWithEmailAndPassword(effectiveEmail, trimmedPass).await()
                                 }
-                            } catch (_: Exception) {}
+                            } catch (e: Exception) {
+                                if (e is kotlinx.coroutines.CancellationException) throw e
+                                android.util.Log.w("AdminSecurityManager", "Optional FirebaseAuth link skipped: ${e.message}")
+                            }
                         }
-                    } catch (_: Exception) {}
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        android.util.Log.w("AdminSecurityManager", "Fallback auth check failed: ${e.message}")
+                    }
                     return matchedLocalRole
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w("AdminSecurityManager", "Local fallback verify failed: ${e.message}")
+            }
         }
 
         // 4. التحقق من قائمة المشرفين المحملة في الذاكرة
@@ -244,7 +274,10 @@ object AdminSecurityManager {
                     }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w("AdminSecurityManager", "In-memory supervisor verify error: ${e.message}")
+        }
 
         // 5. محاولة التحقق عبر Cloud Function "verifyAdminLogin" كطبقة إضافية
         try {
@@ -270,7 +303,10 @@ object AdminSecurityManager {
                     }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w("AdminSecurityManager", "Cloud verifyAdminLogin check failed: ${e.message}")
+        }
 
         // 6. التحقق السحابي المباشر من Firestore للمشرفين والمستخدمين الإداريين (كل استعلام مستقل)
         val db = try { FirebaseFirestore.getInstance() } catch (_: Exception) { return fallbackAuthRole }
@@ -303,7 +339,10 @@ object AdminSecurityManager {
                     }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w("AdminSecurityManager", "Supervisors query skipped: ${e.message}")
+        }
 
         // 6.ب: فحص جدول admin_users
         try {
@@ -320,7 +359,10 @@ object AdminSecurityManager {
                     return if (role.contains("OWNER") || role == "SUPER_ADMIN" || role == "MAIN_ADMIN") "OWNER" else "ADMIN"
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w("AdminSecurityManager", "admin_users query skipped: ${e.message}")
+        }
 
         // 6.ج: فحص جدول admins
         try {
@@ -337,7 +379,10 @@ object AdminSecurityManager {
                     return if (role.contains("OWNER") || role == "SUPER_ADMIN" || role == "MAIN_ADMIN") "OWNER" else "ADMIN"
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w("AdminSecurityManager", "admins query skipped: ${e.message}")
+        }
 
         return fallbackAuthRole
     }
@@ -408,7 +453,10 @@ object AdminSecurityManager {
             val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
             try {
                 user?.getIdToken(true)?.await()
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w("AdminSecurityManager", "Token refresh skipped: ${e.message}")
+            }
             result.data as? Map<*, *>
         } catch (e: Exception) {
             null

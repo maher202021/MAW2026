@@ -39,17 +39,20 @@ class RegistrationRepositoryImpl(
 
         val variants = listOf(cleanPhone, "0$cleanPhone", "+967$cleanPhone", "967$cleanPhone").distinct()
 
-        // 1. فحص طلبات الانضمام المعلقة أو المعتمدة عبر صيغ الرقم
+        // 1. فحص طلبات الانضمام المعلقة أو المعتمدة عبر صيغ الرقم (مقيدة بحد 10 لتوافق قواعد الحماية)
         for (ph in variants) {
             val hasJoin = runCatching {
                 val snap = firestore.collection(AppConstants.COL_JOIN_REQUESTS)
                     .whereEqualTo("phone", ph)
+                    .limit(10)
                     .get()
                     .await()
                 snap.documents.any { doc ->
                     val st = (doc.getString("status") ?: doc.getString("approvalStatus") ?: "").uppercase()
                     st in listOf("PENDING", "APPROVED", "ACCEPTED")
                 }
+            }.onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
             }.getOrDefault(false)
             if (hasJoin) return@coroutineScope true
         }
@@ -64,6 +67,8 @@ class RegistrationRepositoryImpl(
                 firestore.collection("properties").document("prop_$cleanPhone").get().await().exists() ||
                 firestore.collection("jobs").document("job_$cleanPhone").get().await().exists() ||
                 firestore.collection("job_seekers").document(cleanPhone).get().await().exists()
+        }.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it
         }.getOrDefault(false)
 
         if (hasDirectEntity) return@coroutineScope true
@@ -73,6 +78,8 @@ class RegistrationRepositoryImpl(
             val hasIndexedUser = runCatching {
                 !firestore.collection("registered_users").whereEqualTo("phone", ph).limit(1).get().await().isEmpty ||
                     !firestore.collection("pending_providers").whereEqualTo("phone", ph).whereEqualTo("status", "PENDING").limit(1).get().await().isEmpty
+            }.onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
             }.getOrDefault(false)
             if (hasIndexedUser) return@coroutineScope true
         }
@@ -104,7 +111,7 @@ class RegistrationRepositoryImpl(
                 id = notifId,
                 title = "📥 طلب انضمام جديد ($typeTitle)",
                 message = "قدم $applicantName ($phone) طلب انضمام جديد كـ ($typeTitle). يرجى مراجعة بيانات الطلب والموافقة عليه.",
-                targetType = "ADMIN",
+                targetType = "ADMIN_ONLY",
                 targetValue = "ALL",
                 notificationType = "JOIN_REQUEST",
                 relatedRequestId = requestId,

@@ -185,6 +185,13 @@ class OfflineQueueManager @Inject constructor(
                         delay(INTER_REQUEST_DELAY_MS)
                     }
 
+                    if (!isSupportedQueueRequest(req)) {
+                        Log.w(TAG, "Dropping unsupported or incomplete offline request: ${req.id} (${req.type})")
+                        completedOrDroppedIds.add(req.id)
+                        onItemProcessed?.invoke(req, false)
+                        continue
+                    }
+
                     val success = try {
                         executeRequest(req)
                     } catch (e: Exception) {
@@ -224,16 +231,18 @@ class OfflineQueueManager @Inject constructor(
         }
     }
 
+    private fun isSupportedQueueRequest(req: OfflineRequest): Boolean {
+        return when (req.type) {
+            "BOOKING", "REQUEST", "OFFER" -> true
+            "MESSAGE" -> !(req.data["channelId"] as? String).isNullOrBlank()
+            else -> false
+        }
+    }
+
     private suspend fun executeRequest(req: OfflineRequest): Boolean = withContext(Dispatchers.IO) {
         try {
+            if (!isSupportedQueueRequest(req)) return@withContext false
             val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
-            val collection = when (req.type) {
-                "BOOKING" -> "bookings"
-                "REQUEST" -> "instant_requests"
-                "MESSAGE" -> "chat_messages"
-                "OFFER" -> "offers"
-                else -> "offline_sync_logs"
-            }
             val targetDoc = if (req.data.containsKey("id") && req.data["id"] is String) {
                 req.data["id"] as String
             } else {
@@ -241,10 +250,20 @@ class OfflineQueueManager @Inject constructor(
             }
 
             val chId = req.data["channelId"] as? String
-            val docRef = if (req.type == "MESSAGE" && !chId.isNullOrBlank()) {
-                db.collection("chat_channels").document(chId).collection("messages").document(targetDoc)
-            } else {
-                db.collection(collection).document(targetDoc)
+            val requestId = req.data["requestId"] as? String
+            val docRef = when (req.type) {
+                "MESSAGE" -> {
+                    val safeChId = chId?.takeIf { it.isNotBlank() } ?: return@withContext false
+                    db.collection("chat_channels").document(safeChId).collection("messages").document(targetDoc)
+                }
+                "BOOKING" -> db.collection("bookings").document(targetDoc)
+                "REQUEST" -> db.collection("instant_requests").document(targetDoc)
+                "OFFER" -> if (!requestId.isNullOrBlank()) {
+                    db.collection("request_offers").document(targetDoc)
+                } else {
+                    db.collection("special_offers").document(targetDoc)
+                }
+                else -> return@withContext false
             }
 
             withTimeoutOrNull(8000L) {

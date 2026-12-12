@@ -55,15 +55,54 @@ fun AdminMaintenanceScreenContent(
     var emergencyMessage by remember(settingsState.chatDisabledAnnouncement) {
         mutableStateOf(if (settingsState.chatDisabledAnnouncement.isNotBlank()) settingsState.chatDisabledAnnouncement else "التطبيق تحت الصيانة الفنية الطارئة لتحسين الخدمات، سنعود قريباً.")
     }
-    var emergencyFreezeOrders by remember { mutableStateOf(true) }
+    var emergencyFreezeOrders by remember(settingsState.emergencyFreezeOrders) { mutableStateOf(settingsState.emergencyFreezeOrders) }
     var emergencyLockoutChat by remember(settingsState.disableChatAll) { mutableStateOf(settingsState.disableChatAll) }
-    var adminBypassActive by remember { mutableStateOf(true) }
-    var selectedDuration by remember { mutableStateOf("حتى الإشعار اليدوي") }
+    var adminBypassActive by remember(settingsState.adminBypassActive) { mutableStateOf(settingsState.adminBypassActive) }
+    var selectedDuration by remember(settingsState.maintenanceDuration) { mutableStateOf(settingsState.maintenanceDuration.ifBlank { "حتى الإشعار اليدوي" }) }
     var emergencyPhone by remember(settingsState.supportPhone) {
         mutableStateOf(if (settingsState.supportPhone.isNotBlank()) settingsState.supportPhone else "777644")
     }
 
     val durations = listOf("30 دقيقة", "ساعة واحدة", "ساعتين", "4 ساعات", "حتى الإشعار اليدوي")
+
+    fun persistMaintenanceStatus(newStatus: Boolean) {
+        val prevStatus = isMaint
+        isMaint = newStatus
+        val updatedSettings = settingsState.copy(
+            isMaintenanceActive = newStatus,
+            chatDisabledAnnouncement = emergencyMessage,
+            supportPhone = emergencyPhone,
+            disableChatAll = (newStatus && emergencyLockoutChat)
+        ).apply {
+            this.emergencyFreezeOrders = emergencyFreezeOrders
+            this.adminBypassActive = adminBypassActive
+            this.maintenanceDuration = selectedDuration
+        }
+        viewModel.saveCustomSettingsState(updatedSettings)
+        val updates = mapOf(
+            "isMaintenanceActive" to newStatus,
+            "chatDisabledAnnouncement" to emergencyMessage,
+            "supportPhone" to emergencyPhone,
+            "disableChatAll" to (newStatus && emergencyLockoutChat),
+            "emergencyFreezeOrders" to emergencyFreezeOrders,
+            "adminBypassActive" to adminBypassActive,
+            "maintenanceDuration" to selectedDuration
+        )
+        viewModel.db.collection("settings").document("main_settings")
+            .set(updates, com.google.firebase.firestore.SetOptions.merge())
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(viewModel.db, "settings")
+                Toast.makeText(
+                    context,
+                    if (newStatus) "🚨 تم تفعيل وضع الصيانة فوراً لجميع الأجهزة!" else "🟢 تم إيقاف وضع الصيانة وإعادة فتح التطبيق للعملاء!",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .addOnFailureListener { e ->
+                isMaint = prevStatus
+                Toast.makeText(context, "❌ تعذر تحديث وضع الصيانة سحابياً: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+            }
+    }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // بطاقة التحكم الرئيسية مع Checkbox وزر التفعيل
@@ -114,23 +153,7 @@ fun AdminMaintenanceScreenContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                val newStatus = !isMaint
-                                isMaint = newStatus
-                                val st = settingsState
-                                viewModel.updateBackdoorSettings(
-                                    st.appName, st.welcomeMessage, st.footerMessage, st.activeThemeId,
-                                    st.supportPhone, st.supportEmail, st.supportWhatsapp,
-                                    newStatus, st.hidePromoFooter, st.assistantHidden, st.assistantSize,
-                                    st.chatHidden, st.chatSize, st.maxSearchRadiusKm, st.isSpeechSearchEnabled,
-                                    false, 90
-                                )
-                                viewModel.db.collection("settings").document("main_settings").update(
-                                    mapOf(
-                                        "isMaintenanceActive" to newStatus,
-                                        "chatDisabledAnnouncement" to emergencyMessage
-                                    )
-                                )
-                                Toast.makeText(context, if (newStatus) "🚨 تم تفعيل وضع الصيانة فوراً لجميع الأجهزة!" else "🟢 تم إيقاف وضع الصيانة وإعادة فتح التطبيق للعملاء!", Toast.LENGTH_SHORT).show()
+                                persistMaintenanceStatus(!isMaint)
                             }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -138,22 +161,7 @@ fun AdminMaintenanceScreenContent(
                         Checkbox(
                             checked = isMaint,
                             onCheckedChange = { checked ->
-                                isMaint = checked
-                                val st = settingsState
-                                viewModel.updateBackdoorSettings(
-                                    st.appName, st.welcomeMessage, st.footerMessage, st.activeThemeId,
-                                    st.supportPhone, st.supportEmail, st.supportWhatsapp,
-                                    checked, st.hidePromoFooter, st.assistantHidden, st.assistantSize,
-                                    st.chatHidden, st.chatSize, st.maxSearchRadiusKm, st.isSpeechSearchEnabled,
-                                    false, 90
-                                )
-                                viewModel.db.collection("settings").document("main_settings").update(
-                                    mapOf(
-                                        "isMaintenanceActive" to checked,
-                                        "chatDisabledAnnouncement" to emergencyMessage
-                                    )
-                                )
-                                Toast.makeText(context, if (checked) "🚨 تم تفعيل وضع الصيانة فوراً!" else "🟢 تم إيقاف وضع الصيانة بنجاح!", Toast.LENGTH_SHORT).show()
+                                persistMaintenanceStatus(checked)
                             },
                             colors = CheckboxDefaults.colors(checkedColor = Color.Red, uncheckedColor = Color(0xFF10B981))
                         )
@@ -177,23 +185,7 @@ fun AdminMaintenanceScreenContent(
                 // زر التحويل الفوري
                 Button(
                     onClick = {
-                        val newStatus = !isMaint
-                        isMaint = newStatus
-                        val st = settingsState
-                        viewModel.updateBackdoorSettings(
-                            st.appName, st.welcomeMessage, st.footerMessage, st.activeThemeId,
-                            st.supportPhone, st.supportEmail, st.supportWhatsapp,
-                            newStatus, st.hidePromoFooter, st.assistantHidden, st.assistantSize,
-                            st.chatHidden, st.chatSize, st.maxSearchRadiusKm, st.isSpeechSearchEnabled,
-                            false, 90
-                        )
-                        viewModel.db.collection("settings").document("main_settings").update(
-                            mapOf(
-                                "isMaintenanceActive" to newStatus,
-                                "chatDisabledAnnouncement" to emergencyMessage
-                            )
-                        )
-                        Toast.makeText(context, if (newStatus) "🚨 تم تفعيل وضع الصيانة فوراً!" else "🟢 تم إيقاف وضع الصيانة وإعادة فتح التطبيق للعملاء!", Toast.LENGTH_LONG).show()
+                        persistMaintenanceStatus(!isMaint)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = if (isMaint) Color(0xFF10B981) else Color(0xFFDC2626)),
                     shape = RoundedCornerShape(10.dp),
@@ -283,7 +275,20 @@ fun AdminMaintenanceScreenContent(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
-                            viewModel.triggerNotification("🚨 تنبيه صيانة: $emergencyMessage")
+                            val cleanMsg = emergencyMessage.trim()
+                            if (cleanMsg.isBlank()) {
+                                Toast.makeText(context, "⚠️ يرجى كتابة رسالة التنبيه أولاً", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
+                            viewModel.addNotification(
+                                title = "🚨 تنبيه صيانة وطوارئ",
+                                message = cleanMsg,
+                                targetType = "ALL",
+                                targetValue = "ALL",
+                                targetAudience = "ALL",
+                                notificationType = "SYSTEM"
+                            )
+                            viewModel.triggerNotification("🚨 تنبيه صيانة: $cleanMsg")
                             Toast.makeText(context, "📢 تم بث إشعار الطوارئ لكافة المستخدمين بنجاح!", Toast.LENGTH_SHORT).show()
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB45309)),
@@ -297,7 +302,17 @@ fun AdminMaintenanceScreenContent(
 
                     Button(
                         onClick = {
-                            viewModel.db.collection("settings").document("main_settings").update(
+                            val updatedSettings = settingsState.copy(
+                                chatDisabledAnnouncement = emergencyMessage,
+                                supportPhone = emergencyPhone,
+                                disableChatAll = (isMaint && emergencyLockoutChat)
+                            ).apply {
+                                this.emergencyFreezeOrders = emergencyFreezeOrders
+                                this.adminBypassActive = adminBypassActive
+                                this.maintenanceDuration = selectedDuration
+                            }
+                            viewModel.saveCustomSettingsState(updatedSettings)
+                            viewModel.db.collection("settings").document("main_settings").set(
                                 mapOf(
                                     "chatDisabledAnnouncement" to emergencyMessage,
                                     "supportPhone" to emergencyPhone,
@@ -305,9 +320,14 @@ fun AdminMaintenanceScreenContent(
                                     "emergencyFreezeOrders" to emergencyFreezeOrders,
                                     "adminBypassActive" to adminBypassActive,
                                     "maintenanceDuration" to selectedDuration
-                                )
-                            )
-                            Toast.makeText(context, "💾 تم حفظ وتحديث كافة إعدادات الطوارئ سحابياً!", Toast.LENGTH_SHORT).show()
+                                ),
+                                com.google.firebase.firestore.SetOptions.merge()
+                            ).addOnSuccessListener {
+                                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(viewModel.db, "settings")
+                                Toast.makeText(context, "💾 تم حفظ وتحديث كافة إعدادات الطوارئ سحابياً!", Toast.LENGTH_SHORT).show()
+                            }.addOnFailureListener { e ->
+                                Toast.makeText(context, "❌ فشل حفظ إعدادات الطوارئ سحابياً: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                            }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),
                         modifier = Modifier.weight(1f),

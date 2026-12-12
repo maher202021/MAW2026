@@ -109,7 +109,7 @@ fun ReviewOffersDialog(
                 }
 
                 LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(sortedOffers) { offer ->
+                    items(sortedOffers, key = { it.id }) { offer ->
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                             modifier = Modifier.fillMaxWidth(),

@@ -55,7 +55,7 @@ class ChatMessagesManager(
             mediaType = mediaType,
             mediaUrl = mediaUrl,
             replyToId = replyTo?.id,
-            replyToText = replyTo?.message,
+            replyToText = replyTo?.getDecryptedMessage(),
             attachment = attachment,
             audioWaveform = audioWaveform,
             status = MessageStatus.SENDING,
@@ -78,7 +78,7 @@ class ChatMessagesManager(
                     mediaType = mediaType,
                     mediaUrl = mediaUrl,
                     replyToId = replyTo?.id,
-                    replyToText = replyTo?.message,
+                    replyToText = replyTo?.getDecryptedMessage(),
                     attachment = attachment,
                     audioWaveform = audioWaveform
                 )

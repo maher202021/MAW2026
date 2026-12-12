@@ -79,8 +79,8 @@ fun AdminMapControlsSection(
     var defaultBaseLayer by remember(settingsState.defaultMapBaseLayer) {
         mutableStateOf(
             when (settingsState.defaultMapBaseLayer) {
-                "osm_ar", "esri_world_imagery", "eox_cloudless", "opentopomap" -> settingsState.defaultMapBaseLayer
-                else -> "osm_ar"
+                "esri_clarity", "esri_world_imagery", "osm_ar", "eox_cloudless", "opentopomap" -> settingsState.defaultMapBaseLayer
+                else -> "esri_clarity"
             }
         )
     }
@@ -129,8 +129,8 @@ fun AdminMapControlsSection(
         isMapFeatureEnabled = settingsState.isMapFeatureEnabled
         showMapToVisitors = settingsState.showMapToVisitors
         defaultBaseLayer = when (settingsState.defaultMapBaseLayer) {
-            "osm_ar", "esri_world_imagery", "eox_cloudless", "opentopomap" -> settingsState.defaultMapBaseLayer
-            else -> "osm_ar"
+            "esri_clarity", "esri_world_imagery", "osm_ar", "eox_cloudless", "opentopomap" -> settingsState.defaultMapBaseLayer
+            else -> "esri_clarity"
         }
         showProvidersOnMap = settingsState.showProvidersOnMap
         showStoresOnMap = settingsState.showStoresOnMap
@@ -209,7 +209,7 @@ fun AdminMapControlsSection(
                 }
 
                 val baseLayers = listOf(
-                    Triple("esri_world_imagery", "أقمار Esri فائقة الدقة", "🛰️"),
+                    Triple("esri_clarity", "أقمار Esri فائقة الدقة", "🛰️"),
                     Triple("osm_ar", "شوارع اليمن OSM", "🌐"),
                     Triple("eox_cloudless", "EOX فضائي صافي", "🌍"),
                     Triple("opentopomap", "تضاريس OpenTopo", "⛰️")

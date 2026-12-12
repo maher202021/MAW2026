@@ -662,7 +662,9 @@ object FirestoreDeltaSyncManager {
             val listType = Types.newParameterizedType(List::class.java, mapType)
             val adapter = moshi.adapter<List<Map<String, Any>>>(listType)
             sp.edit().putString(key, adapter.toJson(items)).apply()
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed caching map list for $key: ${e.message}")
+        }
     }
 
     private fun readCachedMap(sp: SharedPreferences, key: String): Map<String, Any>? {
@@ -681,6 +683,8 @@ object FirestoreDeltaSyncManager {
             val mapType = Types.newParameterizedType(Map::class.java, String::class.java, Any::class.java)
             val adapter = moshi.adapter<Map<String, Any>>(mapType)
             sp.edit().putString(key, adapter.toJson(item)).apply()
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed caching map for $key: ${e.message}")
+        }
     }
 }

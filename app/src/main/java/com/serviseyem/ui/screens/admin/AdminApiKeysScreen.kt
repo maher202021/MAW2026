@@ -56,8 +56,21 @@ fun AdminApiKeysScreenContent(
     apiKeyRepository: IApiKeyRepository = remember { ApiKeyRepositoryImpl() }
 ) {
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    val adminRole by viewModel.adminRole.collectAsState()
+    val supervisorPermissions by viewModel.currentSupervisorPermissions.collectAsState()
+    val adminMatrix by viewModel.adminPermissionsMatrix.collectAsState()
+
+    if (!com.serviseyem.utils.PermissionGuard.hasTabAccess(
+            roleStr = adminRole,
+            tabId = "API_MANAGEMENT",
+            supervisorPermissions = supervisorPermissions,
+            adminMatrix = adminMatrix
+        )
+    ) {
+        com.serviseyem.utils.PermissionGuard.UnauthorizedView()
+        return
+    }
 
     var geminiApiKey by remember { mutableStateOf("") }
     var openaiApiKey by remember { mutableStateOf("") }
@@ -68,11 +81,6 @@ fun AdminApiKeysScreenContent(
     var nominatimApiKey by remember { mutableStateOf("") }
     var selectedMapEngine by remember { mutableStateOf("LEAFLET_OSM") }
     var showMapsKey by remember { mutableStateOf(false) }
-
-    var kuraimiToken by remember { mutableStateOf("") }
-    var jawwalPayKey by remember { mutableStateOf("") }
-    var floosakKey by remember { mutableStateOf("") }
-    var oneCashKey by remember { mutableStateOf("") }
 
     var webhookUrl by remember { mutableStateOf("") }
     var whatsappToken by remember { mutableStateOf("") }
@@ -91,10 +99,6 @@ fun AdminApiKeysScreenContent(
         osmTilesEndpoint = apiKeyRepository.getApiKey("osmTilesEndpoint").getOrDefault("")
         nominatimApiKey = apiKeyRepository.getApiKey("nominatimApiKey").getOrDefault("")
         selectedMapEngine = apiKeyRepository.getApiKey("selectedMapEngine").getOrDefault("LEAFLET_OSM")
-        kuraimiToken = apiKeyRepository.getApiKey("kuraimiToken").getOrDefault("")
-        jawwalPayKey = apiKeyRepository.getApiKey("jawwalPayKey").getOrDefault("")
-        floosakKey = apiKeyRepository.getApiKey("floosakKey").getOrDefault("")
-        oneCashKey = apiKeyRepository.getApiKey("oneCashKey").getOrDefault("")
         webhookUrl = apiKeyRepository.getApiKey("webhookUrl").getOrDefault("")
         whatsappToken = apiKeyRepository.getApiKey("whatsappToken").getOrDefault("")
         smsGatewayKey = apiKeyRepository.getApiKey("smsGatewayKey").getOrDefault("")
@@ -117,18 +121,18 @@ fun AdminApiKeysScreenContent(
         }
     }
 
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = themeColors.textPrimary,
+        unfocusedTextColor = themeColors.textPrimary,
+        focusedLabelColor = themeColors.accent,
+        unfocusedLabelColor = themeColors.textSecondary,
+        focusedBorderColor = themeColors.accent,
+        unfocusedBorderColor = themeColors.border
+    )
+
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("🔌 إدارة مفاتيح الربط والخدمات السحابية (API Keys)", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
         Text("صلاحية كاملة لإضافة، تعديل، أو حذف مفاتيح API للمساعد الذكي، الخرائط، ومحافظ الدفع والارتباط السحابي:", fontSize = 11.sp, color = themeColors.textSecondary)
-
-        val fieldColors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = themeColors.textPrimary,
-            unfocusedTextColor = themeColors.textPrimary,
-            focusedLabelColor = themeColors.accent,
-            unfocusedLabelColor = themeColors.textSecondary,
-            focusedBorderColor = themeColors.accent,
-            unfocusedBorderColor = themeColors.border
-        )
 
         // 1. مفاتيح المساعد الذكي
         Card(
@@ -290,6 +294,7 @@ fun AdminApiKeysScreenContent(
                     value = whatsappToken,
                     onValueChange = { whatsappToken = it },
                     label = { Text("مفتاح واتساب للأعمال (WhatsApp Cloud API Token)") },
+                    visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
                     colors = fieldColors
@@ -299,6 +304,7 @@ fun AdminApiKeysScreenContent(
                     value = smsGatewayKey,
                     onValueChange = { smsGatewayKey = it },
                     label = { Text("مفتاح بوابة الرسائل القصيرة (SMS Gateway Key)") },
+                    visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
                     colors = fieldColors
@@ -335,6 +341,7 @@ fun AdminApiKeysScreenContent(
                     Text("لا توجد مفاتيح مخصصة مضافة حالياً.", fontSize = 11.sp, color = themeColors.textSecondary)
                 } else {
                     customKeys.forEachIndexed { index, (name, key, endpoint) ->
+                        val maskedKey = if (key.length > 4) "••••${key.takeLast(4)}" else "••••"
                         Surface(
                             color = themeColors.surfaceHighlight,
                             shape = RoundedCornerShape(10.dp),
@@ -348,24 +355,13 @@ fun AdminApiKeysScreenContent(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(name, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = themeColors.textPrimary)
-                                    Text("Endpoint: $endpoint", fontSize = 10.sp, color = themeColors.textSecondary)
+                                    Text("المفتاح: $maskedKey | Endpoint: $endpoint", fontSize = 10.sp, color = themeColors.textSecondary)
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    IconButton(
-                                        onClick = {
-                                            clipboardManager.setText(AnnotatedString(key))
-                                            Toast.makeText(context, "تم نسخ المفتاح للحافظة", Toast.LENGTH_SHORT).show()
-                                        },
-                                        modifier = Modifier.size(48.dp)
-                                    ) {
-                                        Icon(Icons.Default.Share, contentDescription = "نسخ", tint = themeColors.textSecondary, modifier = Modifier.size(18.dp))
-                                    }
-                                    IconButton(
-                                        onClick = { customKeys.removeAt(index) },
-                                        modifier = Modifier.size(48.dp)
-                                    ) {
-                                        Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
-                                    }
+                                IconButton(
+                                    onClick = { customKeys.removeAt(index) },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -428,19 +424,23 @@ fun AdminApiKeysScreenContent(
                         value = newKeyName,
                         onValueChange = { newKeyName = it },
                         label = { Text("اسم الخدمة أو البوابة") },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = fieldColors
                     )
                     OutlinedTextField(
                         value = newKeyValue,
                         onValueChange = { newKeyValue = it },
                         label = { Text("مفتاح API السري") },
-                        modifier = Modifier.fillMaxWidth()
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = fieldColors
                     )
                     OutlinedTextField(
                         value = newKeyEndpoint,
                         onValueChange = { newKeyEndpoint = it },
                         label = { Text("رابط الربط / Endpoint (اختياري)") },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = fieldColors
                     )
                 }
             },

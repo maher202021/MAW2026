@@ -20,6 +20,7 @@ class PropertyRepository @Inject constructor(
         propertiesListener = db.collection("properties")
             .whereEqualTo("isDeleted", false)
             .whereEqualTo("isActive", true)
+            .limit(150)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     android.util.Log.e("PropertyRepository", "Error syncing properties: ${error.message}")

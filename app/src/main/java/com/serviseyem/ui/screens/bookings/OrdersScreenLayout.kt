@@ -280,7 +280,7 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(myInstantRequests) { req ->
+                    items(myInstantRequests, key = { it.id }) { req ->
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
@@ -490,7 +490,7 @@ fun OrdersScreenLayout(viewModel: MainViewModel, themeColors: VisualThemePalette
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(paginatedOrders) { order ->
+                    items(paginatedOrders, key = { it.id }) { order ->
                     val deleteCode = remember(order.id) { 
                         (order.id.hashCode().let { kotlin.math.abs(it) } % 9000 + 1000).toString()
                     }

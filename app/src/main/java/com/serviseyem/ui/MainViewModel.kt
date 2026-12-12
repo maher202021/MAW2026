@@ -56,9 +56,14 @@ class MainViewModel @Inject constructor(
     override fun onCleared() {
         super.onCleared()
         try {
-            realtimeSyncHelper?.clearListeners()
+            realtimeSyncHelper.clearListeners()
         } catch (e: Exception) {
             android.util.Log.w("MainViewModel", "Error clearing listeners: ${e.message}")
+        }
+        try {
+            accountRecoveryHelper.clear()
+        } catch (e: Exception) {
+            android.util.Log.w("MainViewModel", "Error clearing recovery helper: ${e.message}")
         }
         try {
             val ctx = appContext
@@ -78,7 +83,9 @@ class MainViewModel @Inject constructor(
             }
             continuousFusedCallback = null
             continuousNativeListener = null
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            android.util.Log.w("MainViewModel", "Error removing location updates: ${e.message}")
+        }
     }
     val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
     internal val _currentLanguage = MutableStateFlow("ar")

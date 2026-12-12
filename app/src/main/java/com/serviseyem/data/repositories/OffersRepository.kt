@@ -103,7 +103,10 @@ class OffersRepository @Inject constructor(
             firestore.collection("special_offers").document(docId).set(finalOffer).await()
             try {
                 firestore.collection("offers").document(docId).set(finalOffer).await()
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w("OffersRepository", "Secondary offers sync failed: ${e.message}")
+            }
             com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersion(firestore, "offers")
             val currentOffers = readLocalCache()
             if (currentOffers.none { it.id == docId }) {
@@ -123,7 +126,10 @@ class OffersRepository @Inject constructor(
             firestore.collection("special_offers").document(docId).set(finalOffer).await()
             try {
                 firestore.collection("offers").document(docId).set(finalOffer).await()
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w("OffersRepository", "Secondary offers update failed: ${e.message}")
+            }
             com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersion(firestore, "offers")
             val currentOffers = readLocalCache().map {
                 if (it.id == docId) finalOffer else it
@@ -140,7 +146,10 @@ class OffersRepository @Inject constructor(
             firestore.collection("special_offers").document(offerId).delete().await()
             try {
                 firestore.collection("offers").document(offerId).delete().await()
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w("OffersRepository", "Secondary offers delete failed: ${e.message}")
+            }
             com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersion(firestore, "offers")
             val currentOffers = readLocalCache().filter { it.id != offerId }
             cacheManager.saveOffersCache(SpecialOfferEntity.serializeList(currentOffers))

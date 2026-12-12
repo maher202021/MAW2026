@@ -627,7 +627,7 @@ internal fun LazyListScope.adminCommsAndEngagementSections(
                         )
 
                         val galleryLauncherForBannerSelection = rememberLauncherForActivityResult(
-                            contract = ActivityResultContracts.GetContent()
+                            contract = ActivityResultContracts.PickVisualMedia()
                         ) { uri ->
                             if (uri != null) {
                                 try {
@@ -653,9 +653,13 @@ internal fun LazyListScope.adminCommsAndEngagementSections(
                         Button(
                             onClick = {
                                 if (bannerType == "IMAGE") {
-                                    galleryLauncherForBannerSelection.launch("image/*")
+                                    galleryLauncherForBannerSelection.launch(
+                                        androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
                                 } else {
-                                    galleryLauncherForBannerSelection.launch("video/*")
+                                    galleryLauncherForBannerSelection.launch(
+                                        androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                                    )
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent),

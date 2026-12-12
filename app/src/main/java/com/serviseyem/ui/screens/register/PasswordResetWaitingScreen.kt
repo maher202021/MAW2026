@@ -354,6 +354,8 @@ fun PasswordResetWaitingScreen(
                                             ?.putString("logged_account_id", resolvedAccountId)
                                             ?.apply()
 
+                                        viewModel.authViewModel.authenticateFirebaseCustomToken(cleanPhone, cleanEntered, resolvedAccountId)
+
                                         viewModel.setPasswordRecoveryWaitingPhone("")
 
                                         if (viewModel.adminRole.value !in listOf("OWNER", "ADMIN", "SUPERVISOR")) {

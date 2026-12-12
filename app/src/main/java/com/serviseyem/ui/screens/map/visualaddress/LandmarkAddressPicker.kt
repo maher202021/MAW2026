@@ -82,7 +82,7 @@ fun LandmarkAddressPicker(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    items(landmarks) { lm ->
+                    items(landmarks, key = { it.id }) { lm ->
                         val isSelected = selectedLandmark?.id == lm.id
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -116,7 +116,7 @@ fun LandmarkAddressPicker(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    items(presetDistances) { d ->
+                    items(presetDistances, key = { it }) { d ->
                         val isSelected = distanceMeters == d
                         Surface(
                             shape = RoundedCornerShape(10.dp),

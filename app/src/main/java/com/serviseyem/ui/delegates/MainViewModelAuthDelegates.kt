@@ -522,6 +522,7 @@ fun MainViewModel.restoreUserAccountByPhoneAndPassword(
                         .putString("logged_account_id", restoredEntityId)
                         .apply()
                 }
+                authViewModel.authenticateFirebaseCustomToken(cleanPhone, cleanPassword, restoredEntityId)
                 onResult(true, "تم استعادة الحساب وتسجيل الدخول بنجاح!")
             }
         }

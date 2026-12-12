@@ -192,12 +192,9 @@ fun JobPosterDashboard(
                     }
                     1 -> {
                         val allJobApplications by viewModel.jobApplications.collectAsState()
-                        val relevantApplications = remember(allJobApplications, jobs, account.id, account.name) {
+                        val relevantApplications = remember(allJobApplications, jobs) {
                             val myJobIds = jobs.map { it.id }.toSet()
-                            allJobApplications.filter {
-                                it.jobId in myJobIds ||
-                                    it.companyName.equals(account.name, ignoreCase = true)
-                            }
+                            allJobApplications.filter { it.jobId in myJobIds }
                         }
                         if (relevantApplications.isEmpty()) {
                             UnifiedEmptyState(

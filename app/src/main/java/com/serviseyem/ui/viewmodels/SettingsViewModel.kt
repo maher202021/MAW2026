@@ -950,7 +950,7 @@ fun exportSelectedCollectionsAsJson(selectedCollections: List<String>, onResult:
             }
             var completedCount = 0
             selectedCollections.forEach { col ->
-                db.collection(col).get().addOnSuccessListener { snapshot ->
+                db.collection(col).limit(250).get().addOnSuccessListener { snapshot ->
                     val arr = org.json.JSONArray()
                     snapshot?.documents?.forEach { doc ->
                         val obj = org.json.JSONObject()
@@ -1233,7 +1233,7 @@ fun resetAccountPassword(entityType: String, phoneOrId: String, newPass: String)
         // Update Firestore
         when (entityType) {
             "PROVIDER", "TECHNICIAN", "TECH" -> {
-                db.collection("providers").whereIn("phone", phoneVariants).get().addOnSuccessListener { qs ->
+                db.collection("providers").whereIn("phone", phoneVariants).limit(10).get().addOnSuccessListener { qs ->
                     for (doc in qs.documents) {
                         doc.reference.update(passUpdate)
                     }
@@ -1242,7 +1242,7 @@ fun resetAccountPassword(entityType: String, phoneOrId: String, newPass: String)
                 mainViewModel.homeViewModel._providers.value = mainViewModel.homeViewModel._providers.value.map { if (it.phone.contains(cleanPhone)) it.copy(passwordHash = hashedPass) else it }
             }
             "STORE", "RESTAURANT", "MEDICAL", "CENTER" -> {
-                db.collection("stores").whereIn("phone", phoneVariants).get().addOnSuccessListener { qs ->
+                db.collection("stores").whereIn("phone", phoneVariants).limit(10).get().addOnSuccessListener { qs ->
                     for (doc in qs.documents) {
                         doc.reference.update(passUpdate)
                     }
@@ -1251,7 +1251,7 @@ fun resetAccountPassword(entityType: String, phoneOrId: String, newPass: String)
                 mainViewModel.adminViewModel._stores.value = mainViewModel.adminViewModel._stores.value.map { if (it.phone.contains(cleanPhone)) it.copy(passwordHash = hashedPass) else it }
             }
             "JOB" -> {
-                db.collection("jobs").whereIn("phone", phoneVariants).get().addOnSuccessListener { qs ->
+                db.collection("jobs").whereIn("phone", phoneVariants).limit(10).get().addOnSuccessListener { qs ->
                     for (doc in qs.documents) {
                         doc.reference.update(passUpdate)
                     }
@@ -1259,12 +1259,12 @@ fun resetAccountPassword(entityType: String, phoneOrId: String, newPass: String)
                 }
             }
             "USER" -> {
-                db.collection("registered_users").whereIn("phone", phoneVariants).get().addOnSuccessListener { qs ->
+                db.collection("registered_users").whereIn("phone", phoneVariants).limit(10).get().addOnSuccessListener { qs ->
                     for (doc in qs.documents) {
                         doc.reference.update(passUpdate)
                     }
                 }
-                db.collection("users").whereIn("phone", phoneVariants).get().addOnSuccessListener { qs ->
+                db.collection("users").whereIn("phone", phoneVariants).limit(10).get().addOnSuccessListener { qs ->
                     for (doc in qs.documents) {
                         doc.reference.update(passUpdate)
                     }
@@ -1343,7 +1343,7 @@ fun approvePasswordReset(phone: String, onResult: (Boolean, String) -> Unit) {
         val collections = listOf("providers", "pending_providers", "stores", "properties", "registered_users", "users", "join_requests")
         for (col in collections) {
             for (ph in phoneVariants) {
-                db.collection(col).whereEqualTo("phone", ph).get().addOnSuccessListener { qs ->
+                db.collection(col).whereEqualTo("phone", ph).limit(10).get().addOnSuccessListener { qs ->
                     for (doc in qs.documents) {
                         doc.reference.update(passUpdate)
                     }
@@ -1408,7 +1408,7 @@ fun adminResetAccountPassword(phone: String, newPassword: String, notifyAction: 
 
         val collections = listOf("providers", "pending_providers", "stores", "properties", "registered_users", "users", "join_requests")
         for (col in collections) {
-            db.collection(col).whereIn("phone", phoneVariants.take(10)).get().addOnSuccessListener { snap ->
+            db.collection(col).whereIn("phone", phoneVariants.take(10)).limit(10).get().addOnSuccessListener { snap ->
                 for (doc in snap.documents) {
                     doc.reference.update(passUpdate)
                 }
@@ -1530,19 +1530,37 @@ fun requestPasswordRecoveryGeneral(accountName: String, phone: String, accountTy
     }
 
     fun wipeSelectedDatabaseData(password: String, selectedCollections: List<String>): Boolean {
+        val safeWipeAllowlist = setOf(
+            "providers", "bookings", "chat_channels", "notifications",
+            "reports", "categories", "pending_providers", "banners",
+            "cities", "color_themes", "stores", "properties", "jobs"
+        )
+        val allowedCollections = selectedCollections.map { it.trim() }.filter { it in safeWipeAllowlist }.distinct()
+        if (allowedCollections.isEmpty()) {
+            mainViewModel.triggerNotification("⚠️ لم يتم تحديد فئات مسموح بتصفيتها")
+            return false
+        }
         val currentRole = getAdminViewModel?.invoke()?.adminRole?.value.orEmpty()
         if (com.serviseyem.utils.AdminSecurityManager.hasOwnerPermission(currentRole) && mainViewModel.verifyAdminOrOwnerPassword(password)) {
-            selectedCollections.forEach { col ->
-                db.collection(col).limit(400).get().addOnSuccessListener { snapshot ->
-                    val docs = snapshot.documents
-                    docs.chunked(400).forEach { chunk ->
-                        val batch = db.batch()
-                        chunk.forEach { doc -> batch.delete(doc.reference) }
-                        batch.commit()
+            allowedCollections.forEach { col ->
+                db.collection(col).limit(400).get()
+                    .addOnSuccessListener { snapshot ->
+                        val docs = snapshot.documents
+                        docs.chunked(400).forEach { chunk ->
+                            val batch = db.batch()
+                            chunk.forEach { doc -> batch.delete(doc.reference) }
+                            batch.commit().addOnFailureListener { e ->
+                                android.util.Log.e("SettingsViewModel", "Failed wiping batch for $col", e)
+                                mainViewModel.triggerNotification("❌ تعذر مسح بعض بيانات $col: ${e.localizedMessage}")
+                            }
+                        }
                     }
-                }
+                    .addOnFailureListener { e ->
+                        android.util.Log.e("SettingsViewModel", "Failed reading collection $col for wipe", e)
+                        mainViewModel.triggerNotification("❌ تعذر الوصول إلى بيانات $col: ${e.localizedMessage}")
+                    }
             }
-            mainViewModel.triggerNotification("🧹 تم مسح الفئات المحددة وإعادتها إلى الصفر بنجاح!")
+            mainViewModel.triggerNotification("🧹 تم إرسال أوامر تصفية الفئات المحددة بنجاح!")
             return true
         } else {
             mainViewModel.triggerNotification("❌ غير مصرح أو كلمة المرور غير صحيحة! فشل تطهير البيانات.")

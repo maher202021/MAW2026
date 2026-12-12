@@ -304,6 +304,20 @@ data class ChatMessage(
             message
         }
     }
+
+    fun getDecryptedReplyToText(roomKey: String? = null): String? {
+        val raw = replyToText ?: return null
+        val targetKey = roomKey ?: channelId
+        return if (raw.startsWith("enc::")) {
+            try {
+                com.serviseyem.utils.ChatCryptoManager.decrypt(raw, targetKey)
+            } catch (_: Exception) {
+                raw
+            }
+        } else {
+            raw
+        }
+    }
 }
 
 /**

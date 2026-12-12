@@ -60,7 +60,7 @@ data class AdminSettingsEntity(
     // Map feature switches
     val isMapFeatureEnabled: Boolean = true,
     val mapProvider: String = "MAPLIBRE_NATIVE",
-    val defaultMapBaseLayer: String = "osm_ar",
+    val defaultMapBaseLayer: String = "esri_clarity",
     val showMapToVisitors: Boolean = true,
     val showProvidersOnMap: Boolean = true,
     val showStoresOnMap: Boolean = true,
@@ -295,4 +295,7 @@ data class AdminSettingsEntity(
     var linkedProvidersForInstantBooking: String = ""
     var allowBookingWithoutDeposit: Boolean = true
     var showClientIdentityToProviders: Boolean = true
+    var emergencyFreezeOrders: Boolean = false
+    var adminBypassActive: Boolean = true
+    var maintenanceDuration: String = "حتى الإشعار اليدوي"
 }

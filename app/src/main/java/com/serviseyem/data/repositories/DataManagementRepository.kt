@@ -18,13 +18,21 @@ class DataManagementRepositoryImpl(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : IDataManagementRepository {
 
+    companion object {
+        private val WIPEABLE_COLLECTIONS = setOf(
+            "stores", "restaurants", "medical", "properties",
+            "jobs", "providers", "bookings", "chat_channels",
+            "banners", "reports"
+        )
+    }
+
     override suspend fun countDocuments(collectionName: String, sectionFilter: String?): Int {
         val cleanCollection = collectionName.trim()
-        if (cleanCollection.isBlank()) return 0
+        if (cleanCollection.isBlank() || cleanCollection !in WIPEABLE_COLLECTIONS) return 0
         return try {
             val targetCol = if (cleanCollection == "restaurants" || cleanCollection == "medical") "stores" else cleanCollection
-            val snapshot = db.collection(targetCol).get().await()
-            filterDocuments(snapshot, cleanCollection, sectionFilter).size
+            val snapshot = db.collection(targetCol).limit(1000).get().await()
+            filterDocuments(snapshot.documents, cleanCollection, sectionFilter).size
         } catch (e: Exception) {
             0
         }
@@ -37,13 +45,27 @@ class DataManagementRepositoryImpl(
         onProgress: (deleted: Int, total: Int) -> Unit
     ): Result<Int> {
         val cleanCollection = collectionName.trim()
-        if (cleanCollection.isBlank()) {
-            return Result.failure(IllegalArgumentException("اسم المجموعة فارغ"))
+        if (cleanCollection.isBlank() || cleanCollection !in WIPEABLE_COLLECTIONS) {
+            return Result.failure(SecurityException("المجموعة '$cleanCollection' محمية ولا يمكن تصفيرها"))
+        }
+        if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null) {
+            return Result.failure(SecurityException("يجب تسجيل الدخول أولاً لتنفيذ هذا الإجراء"))
         }
         return try {
             val targetCol = if (cleanCollection == "restaurants" || cleanCollection == "medical") "stores" else cleanCollection
-            val snapshot = db.collection(targetCol).get().await()
-            val docsToDelete = filterDocuments(snapshot, cleanCollection, sectionFilter)
+            val docsToDelete = mutableListOf<com.google.firebase.firestore.DocumentSnapshot>()
+            var lastDoc: com.google.firebase.firestore.DocumentSnapshot? = null
+            while (true) {
+                var query = db.collection(targetCol).limit(450)
+                if (lastDoc != null) {
+                    query = query.startAfter(lastDoc)
+                }
+                val page = query.get().await()
+                if (page.isEmpty) break
+                docsToDelete.addAll(filterDocuments(page.documents, cleanCollection, sectionFilter))
+                if (page.size() < 450) break
+                lastDoc = page.documents.lastOrNull() ?: break
+            }
             val total = docsToDelete.size
             var deletedCount = 0
 
@@ -103,24 +125,24 @@ class DataManagementRepositoryImpl(
     }
 
     private fun filterDocuments(
-        snapshot: QuerySnapshot,
+        documents: List<com.google.firebase.firestore.DocumentSnapshot>,
         collectionName: String,
         sectionFilter: String?
     ): List<com.google.firebase.firestore.DocumentSnapshot> {
         val cleanFilter = sectionFilter?.trim().orEmpty()
         return when {
             collectionName.equals("restaurants", ignoreCase = true) ->
-                snapshot.documents.filter { isRestaurantDoc(it) }
+                documents.filter { isRestaurantDoc(it) }
             collectionName.equals("medical", ignoreCase = true) ->
-                snapshot.documents.filter { isMedicalDoc(it) }
+                documents.filter { isMedicalDoc(it) }
             cleanFilter.isNotBlank() ->
-                snapshot.documents.filter {
+                documents.filter {
                     val docSection = (it.getString("sectionId") ?: "").trim()
                     docSection.equals(cleanFilter, ignoreCase = true)
                 }
             collectionName.equals("stores", ignoreCase = true) ->
-                snapshot.documents.filter { !isRestaurantDoc(it) && !isMedicalDoc(it) }
-            else -> snapshot.documents
+                documents.filter { !isRestaurantDoc(it) && !isMedicalDoc(it) }
+            else -> documents
         }
     }
 }

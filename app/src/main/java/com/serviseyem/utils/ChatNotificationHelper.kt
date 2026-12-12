@@ -34,6 +34,7 @@ object ChatNotificationHelper {
     const val EXTRA_CHANNEL_ID = "extra_channel_id"
     const val EXTRA_SENDER_ID = "extra_sender_id"
     const val EXTRA_SENDER_NAME = "extra_sender_name"
+    const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
 
     fun createNotificationChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -126,10 +127,13 @@ object ChatNotificationHelper {
         val replyPendingIntent = PendingIntent.getBroadcast(
             context,
             notificationId + 1000,
-            Intent("com.serviseyem.ACTION_DIRECT_REPLY").apply {
+            Intent(context, DirectReplyReceiver::class.java).apply {
+                action = DirectReplyReceiver.ACTION_DIRECT_REPLY
                 setPackage(context.packageName)
                 putExtra(EXTRA_CHANNEL_ID, channelId)
                 putExtra(EXTRA_SENDER_ID, senderId)
+                putExtra(EXTRA_SENDER_NAME, senderName)
+                putExtra(EXTRA_NOTIFICATION_ID, notificationId)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
         )

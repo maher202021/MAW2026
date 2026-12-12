@@ -45,27 +45,35 @@ fun ProductAttachmentsSection(
     var selectedType by remember { mutableStateOf("PDF") }
     var customFileName by remember { mutableStateOf("") }
 
+    val handleSelectedAttachmentUri: (Uri) -> Unit = { uri ->
+        val name = customFileName.ifBlank { "document_${System.currentTimeMillis()}.${selectedType.lowercase()}" }
+        val newAtt = ProductAttachment(
+            id = UUID.randomUUID().toString(),
+            type = selectedType,
+            url = uri.toString(),
+            fileName = name,
+            size = 1024 * 750L,
+            mimeType = when (selectedType) {
+                "PDF" -> "application/pdf"
+                "IMAGE" -> "image/jpeg"
+                else -> "*/*"
+            }
+        )
+        onAttachmentsChanged(attachments + newAtt)
+        showAddDialog = false
+        Toast.makeText(context, "تم رفع الملف بنجاح 📁", Toast.LENGTH_SHORT).show()
+    }
+
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        uri?.let {
-            val name = customFileName.ifBlank { "document_${System.currentTimeMillis()}.${selectedType.lowercase()}" }
-            val newAtt = ProductAttachment(
-                id = UUID.randomUUID().toString(),
-                type = selectedType,
-                url = uri.toString(),
-                fileName = name,
-                size = 1024 * 750L,
-                mimeType = when (selectedType) {
-                    "PDF" -> "application/pdf"
-                    "IMAGE" -> "image/jpeg"
-                    else -> "*/*"
-                }
-            )
-            onAttachmentsChanged(attachments + newAtt)
-            showAddDialog = false
-            Toast.makeText(context, "تم رفع الملف بنجاح 📁", Toast.LENGTH_SHORT).show()
-        }
+        uri?.let(handleSelectedAttachmentUri)
+    }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        uri?.let(handleSelectedAttachmentUri)
     }
 
     Card(
@@ -362,13 +370,18 @@ fun ProductAttachmentsSection(
             confirmButton = {
                 Button(
                     onClick = {
-                        val mime = when (selectedType) {
-                            "PDF" -> "application/pdf"
-                            "EXCEL", "CSV" -> "*/*"
-                            "IMAGE" -> "image/*"
-                            else -> "*/*"
+                        if (selectedType == "IMAGE") {
+                            imagePicker.launch(
+                                androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        } else {
+                            val mime = when (selectedType) {
+                                "PDF" -> "application/pdf"
+                                "EXCEL", "CSV" -> "*/*"
+                                else -> "*/*"
+                            }
+                            filePicker.launch(mime)
                         }
-                        filePicker.launch(mime)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = themeColors.accent)
                 ) {

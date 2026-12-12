@@ -785,14 +785,14 @@ internal fun LazyListScope.adminOperationsSections(
                     Text("رقم الهاتف: ${p.phone}", fontSize = 11.sp, color = themeColors.textSecondary)
                     Text("حالة الاشتراك الفني: ${p.subscriptionStatus}", fontSize = 11.sp, color = themeColors.accent)
 
-                    if (!p.password.isNullOrBlank()) {
+                    if (!p.password.isNullOrBlank() || !p.passwordHash.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text("🔑 كلمة المرور: ${p.password}", fontSize = 11.sp, color = themeColors.accent, fontWeight = FontWeight.Bold)
+                        Text("🔒 كلمة المرور: محمية ومشفرة (يتم التذكير بالتواصل دون كشفها)", fontSize = 11.sp, color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Button(
                                 onClick = {
-                                    val whatsappText = "مرحباً يا غالي، كلمة المرور الخاصة بحسابك الفني في دليل خدمات اليمن هي: ${p.password}"
+                                    val whatsappText = "مرحباً يا غالي ${p.name}، نذكرك باقتراب موعد انتهاء اشتراكك في دليل خدمات اليمن. في حال نسيان كلمة المرور يمكنك استخدام خيار الاستعادة الآمنة من التطبيق."
                                     val whatsappUrl = "https://wa.me/967${p.phone.trim().removePrefix("0").removePrefix("+967")}?text=${Uri.encode(whatsappText)}"
                                     try {
                                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(whatsappUrl)))
@@ -809,7 +809,7 @@ internal fun LazyListScope.adminOperationsSections(
 
                             Button(
                                 onClick = {
-                                    val smsText = "مرحباً يا غالي، كلمة المرور الخاصة بحسابك الفني في دليل خدمات اليمن هي: ${p.password}"
+                                    val smsText = "مرحباً يا غالي ${p.name}، نذكرك بتجديد اشتراكك في دليل خدمات اليمن. لاستعادة كلمة المرور استخدم طلب الاستعادة من شاشة الدخول."
                                     try {
                                         val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${p.phone}")).apply {
                                             putExtra("sms_body", smsText)
@@ -829,12 +829,12 @@ internal fun LazyListScope.adminOperationsSections(
                             Button(
                                 onClick = {
                                     viewModel.addNotification(
-                                        title = "🔑 تذكير بكلمة المرور الخاصة بك",
-                                        message = "مرحباً يا غالي، كلمة المرور الخاصة بحسابك الفني هي: ${p.password}",
+                                        title = "🔒 تذكير بأمان الحساب والاشتراك",
+                                        message = "مرحباً يا غالي ${p.name}، حسابك مؤمن. إذا احتجت لإعادة تعيين كلمة المرور يمكنك إرسال طلب استعادة من شاشة تسجيل الدخول.",
                                         targetType = "USER",
                                         targetValue = p.phone
                                     )
-                                    Toast.makeText(context, "تم إرسال تذكير بكلمة المرور للفني بنجاح كإشعار داخلي", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "تم إرسال تذكير آمن للفني كإشعار داخلي", Toast.LENGTH_SHORT).show()
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6)),
                                 modifier = Modifier.height(28.dp),

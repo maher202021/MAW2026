@@ -537,7 +537,7 @@ fun StoreDetailsDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth().height(120.dp).padding(vertical = 6.dp)
                         ) {
-                            items(store.images.size) { index ->
+                            items(store.images.size, key = { it }) { index ->
                                 val bMap = rememberBase64Bitmap(store.images[index])
                                 if (bMap != null) {
                                     Image(

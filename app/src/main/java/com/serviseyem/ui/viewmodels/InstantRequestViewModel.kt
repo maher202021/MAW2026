@@ -103,7 +103,7 @@ class InstantRequestViewModel @Inject constructor(
             query = query.whereEqualTo("userId", currentUserId)
         }
 
-        requestsListener = query.addSnapshotListener { snapshot, error ->
+        requestsListener = query.limit(50).addSnapshotListener { snapshot, error ->
             if (error != null || snapshot == null) {
                 _instantRequests.value = emptyList()
                 return@addSnapshotListener
@@ -412,8 +412,8 @@ class InstantRequestViewModel @Inject constructor(
                                 if (chatResult is AppResult.Success) {
                                     chatRepo.sendMessage(
                                         channelId = chatResult.data.id,
-                                        senderId = "system",
-                                        senderName = "النظام",
+                                        senderId = customerId,
+                                        senderName = customerName,
                                         messageText = "مرحباً! تم قبول عرضك للطلب العاجل رقم ${requestId.take(6)}. تم فتح هذه المحادثة لتنسيق العمل.",
                                         mediaType = MediaType.TEXT
                                     )
@@ -595,17 +595,24 @@ class InstantRequestViewModel @Inject constructor(
             }
 
             try {
-                firestore.collection("bookings").document(booking.id).set(booking).await()
-                firestore.collection("instant_requests").document(curReq.id)
-                    .collection("offers").document(curOffer.id).update("status", "ACCEPTED").await()
-                firestore.collection("instant_requests").document(curReq.id).update(
+                val batch = firestore.batch()
+                batch.set(firestore.collection("bookings").document(booking.id), booking)
+                batch.update(
+                    firestore.collection("instant_requests").document(curReq.id)
+                        .collection("offers").document(curOffer.id),
+                    "status",
+                    "ACCEPTED"
+                )
+                batch.update(
+                    firestore.collection("instant_requests").document(curReq.id),
                     mapOf(
                         "status" to "COMPLETED",
                         "selectedOfferId" to curOffer.id
                     )
-                ).await()
+                )
 
                 // Triple notification: PROVIDER, USER, ADMIN_ONLY
+                val nowTs = System.currentTimeMillis()
                 val provNotifId = UUID.randomUUID().toString()
                 val provNotif = NotificationEntity(
                     id = provNotifId,
@@ -615,9 +622,9 @@ class InstantRequestViewModel @Inject constructor(
                     targetType = "PROVIDER",
                     targetValue = curOffer.technicianPhone,
                     notificationType = "OFFER_ACCEPTED",
-                    timestamp = System.currentTimeMillis()
+                    timestamp = nowTs
                 )
-                firestore.collection("notifications").document(provNotifId).set(provNotif).await()
+                batch.set(firestore.collection("notifications").document(provNotifId), provNotif)
 
                 if (curReq.userPhone.isNotBlank()) {
                     val userNotifId = UUID.randomUUID().toString()
@@ -629,9 +636,9 @@ class InstantRequestViewModel @Inject constructor(
                         targetType = "USER",
                         targetValue = curReq.userPhone,
                         notificationType = "BOOKING_CONFIRMED",
-                        timestamp = System.currentTimeMillis()
+                        timestamp = nowTs
                     )
-                    firestore.collection("notifications").document(userNotifId).set(userNotif).await()
+                    batch.set(firestore.collection("notifications").document(userNotifId), userNotif)
                 }
 
                 val adminNotifId = UUID.randomUUID().toString()
@@ -641,9 +648,10 @@ class InstantRequestViewModel @Inject constructor(
                     message = "تم تأكيد حجز الطلب ${curReq.requestCode} للعميل ${curReq.userName} مع الفني ${curOffer.technicianName} بمبلغ ${curOffer.price} ر.ي",
                     targetType = "ADMIN_ONLY",
                     targetValue = "ALL",
-                    timestamp = System.currentTimeMillis()
+                    timestamp = nowTs
                 )
-                firestore.collection("notifications").document(adminNotifId).set(adminNotif).await()
+                batch.set(firestore.collection("notifications").document(adminNotifId), adminNotif)
+                batch.commit().await()
 
                 withContext(Dispatchers.Main) {
                     onSuccess()

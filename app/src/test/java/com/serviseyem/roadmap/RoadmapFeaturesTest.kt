@@ -347,4 +347,69 @@ class RoadmapFeaturesTest {
         assertTrue(com.serviseyem.utils.NavConfig.ROUTING_PRIMARY_URL.startsWith("https://"))
         assertTrue(com.serviseyem.utils.NavConfig.ROUTING_FALLBACK_URL.startsWith("https://"))
     }
+
+    @Test
+    fun `chat smart suggestions and reply quote decrypt encrypted messages cleanly`() {
+        val roomKey = "channel_test_99"
+        val encryptedBody = com.serviseyem.utils.ChatCryptoManager.encrypt("كم سعر التركيب الكامل؟", roomKey = roomKey)
+        val encryptedReply = com.serviseyem.utils.ChatCryptoManager.encrypt("العرض السابق", roomKey = roomKey)
+        val chatMsg = com.serviseyem.data.models.ChatMessage(
+            id = "msg_enc_02",
+            channelId = roomKey,
+            senderId = "client_1",
+            message = encryptedBody,
+            replyToText = encryptedReply
+        )
+
+        assertEquals("العرض السابق", chatMsg.getDecryptedReplyToText())
+        val suggestions = com.serviseyem.ui.screens.chat.managers.ChatSmartSuggestionsEngine.generateSuggestions(
+            lastMessage = chatMsg,
+            isLastMessageMine = false,
+            relatedEntityType = "PROVIDER"
+        )
+        assertTrue(suggestions.any { it.contains("الفحص") || it.contains("السعر") })
+    }
+
+    @Test
+    fun `default map opens on high-res satellite and reference overlays do not poison osm bucket`() {
+        val defaultSettings = AdminSettingsEntity()
+        assertEquals("esri_clarity", defaultSettings.defaultMapBaseLayer)
+
+        assertTrue(com.serviseyem.utils.OfflineTileInterceptor.CACHE_VERSION >= 4)
+        assertEquals(
+            "sat",
+            com.serviseyem.utils.OfflineTileInterceptor.layerBucket(
+                "clarity.maptiles.arcgis.com",
+                "/arcgis/rest/services/World_Imagery/MapServer/tile/14/7481/10199"
+            )
+        )
+        assertEquals(
+            "esri_roads",
+            com.serviseyem.utils.OfflineTileInterceptor.layerBucket(
+                "services.arcgisonline.com",
+                "/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/14/7481/10199"
+            )
+        )
+        assertEquals(
+            "esri_labels",
+            com.serviseyem.utils.OfflineTileInterceptor.layerBucket(
+                "services.arcgisonline.com",
+                "/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/14/7481/10199"
+            )
+        )
+        assertEquals(
+            "osm",
+            com.serviseyem.utils.OfflineTileInterceptor.layerBucket(
+                "tile.openstreetmap.org",
+                "/14/10199/7481.png"
+            )
+        )
+        assertEquals(
+            "topo",
+            com.serviseyem.utils.OfflineTileInterceptor.layerBucket(
+                "a.tile.opentopomap.org",
+                "/14/10199/7481.png"
+            )
+        )
+    }
 }

@@ -162,7 +162,7 @@ internal fun LazyListScope.adminEntitiesAndCreationSections(
 
                         val galleryScope = rememberCoroutineScope()
                         val galleryLauncher = rememberLauncherForActivityResult(
-                            contract = ActivityResultContracts.GetContent()
+                            contract = ActivityResultContracts.PickVisualMedia()
                         ) { uri: Uri? ->
                             uri?.let { selectedUri ->
                                 galleryScope.launch {
@@ -180,7 +180,11 @@ internal fun LazyListScope.adminEntitiesAndCreationSections(
                         OutlinedTextField(value = state.manualPhotoUrl, onValueChange = { state.manualPhotoUrl = it }, label = { Text("رابط صورة الفني الشخصية أو كود Base64") }, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White))
 
                         Button(
-                            onClick = { galleryLauncher.launch("image/*") },
+                            onClick = {
+                                galleryLauncher.launch(
+                                    androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
                             colors = ButtonDefaults.buttonColors(containerColor = themeColors.primary),
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(8.dp)

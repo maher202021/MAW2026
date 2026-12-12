@@ -1,10 +1,13 @@
 package com.serviseyem.ui.components
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.core.*
 import com.serviseyem.ui.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -186,16 +190,14 @@ fun AdminCustomBannerView(settingsState: AdminSettingsEntity, themeColors: Visua
                         }
                     }
                     "VIDEO" -> {
-                        // Simulated high-fidelity Video Player card as requested
-                        var isPlaying by remember { mutableStateOf(true) }
-                        var simulatedProgress by remember { mutableStateOf(0.4f) }
-                        
-                        LaunchedEffect(isPlaying) {
-                            if (isPlaying) {
-                                while (true) {
-                                    delay(1000L)
-                                    simulatedProgress = (simulatedProgress + 0.05f)
-                                    if (simulatedProgress >= 1.0f) simulatedProgress = 0.0f
+                        val context = LocalContext.current
+                        val videoRaw = settingsState.bannerContent.trim()
+                        val hasVideoUrl = videoRaw.startsWith("http://", ignoreCase = true) ||
+                            videoRaw.startsWith("https://", ignoreCase = true)
+                        val openVideo = {
+                            if (hasVideoUrl) {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(videoRaw)))
                                 }
                             }
                         }
@@ -205,81 +207,60 @@ fun AdminCustomBannerView(settingsState: AdminSettingsEntity, themeColors: Visua
                                 .fillMaxWidth()
                                 .height(150.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Color.Black),
+                                .background(Color(0xFF0F172A))
+                                .then(if (hasVideoUrl) Modifier.clickable { openVideo() } else Modifier),
                             contentAlignment = Alignment.Center
                         ) {
                             if (imageBitmap != null) {
                                 Image(
                                     bitmap = imageBitmap,
                                     contentDescription = "فيديو البنر",
-                                    modifier = Modifier.fillMaxSize().alpha(0.6f),
+                                    modifier = Modifier.fillMaxSize().alpha(0.65f),
                                     contentScale = ContentScale.Crop
                                 )
-                            } else {
-                                Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0F172A)).alpha(0.5f))
                             }
-                            
-                            // REC Indicator
-                            Row(
+
+                            Surface(
+                                color = Color.Black.copy(alpha = 0.65f),
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .align(Alignment.TopStart)
-                                    .padding(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .padding(8.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .background(Color.Red, CircleShape)
+                                Text(
+                                    text = "📹 فيديو ترويجي",
+                                    fontSize = 10.sp,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("LIVE", fontSize = 9.sp, color = Color.Red, fontWeight = FontWeight.Bold)
                             }
 
-                            // Play/Pause Overlay Button
-                            IconButton(
-                                onClick = { isPlaying = !isPlaying },
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .background(Color.Black.copy(alpha = 0.6f), CircleShape)
-                            ) {
-                                Text(if (isPlaying) "⏸️" else "▶️", fontSize = 18.sp)
+                            if (hasVideoUrl) {
+                                IconButton(
+                                    onClick = { openVideo() },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .background(Color.Black.copy(alpha = 0.65f), CircleShape)
+                                ) {
+                                    Text("▶️", fontSize = 18.sp)
+                                }
                             }
 
-                            // Video Controls Overlay at Bottom
                             Column(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .fillMaxWidth()
-                                    .background(Color.Black.copy(alpha = 0.6f))
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .background(Color.Black.copy(alpha = 0.65f))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (settingsState.bannerContent.length > 30) settingsState.bannerContent.take(30) + "..." else settingsState.bannerContent,
-                                        fontSize = 10.sp,
-                                        color = Color.White
-                                    )
-                                    Text("00:0${(simulatedProgress * 15).toInt()} / 00:15", fontSize = 9.sp, color = Color.LightGray)
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                // Custom progress bar
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(3.dp)
-                                        .background(Color.Gray)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth(simulatedProgress)
-                                            .fillMaxHeight()
-                                            .background(themeColors.accent)
-                                    )
-                                }
+                                Text(
+                                    text = if (hasVideoUrl) "اضغط لفتح الفيديو الترويجي"
+                                    else videoRaw.ifBlank { "إعلان مرئي من الإدارة" },
+                                    fontSize = 11.sp,
+                                    color = Color.White,
+                                    maxLines = 2
+                                )
                             }
                         }
                     }

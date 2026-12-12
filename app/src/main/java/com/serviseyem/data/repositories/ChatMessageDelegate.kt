@@ -321,7 +321,8 @@ internal class ChatMessageDelegate(
                     .edit()
                     .putString(KEY_PENDING_MESSAGES, arr.toString())
                     .apply()
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                android.util.Log.w("ChatMessageDelegate", "Failed writing pending chat queue: ${e.message}")
             }
         }
     }
@@ -344,7 +345,8 @@ internal class ChatMessageDelegate(
             if (timestamp > prev) {
                 prefs.edit().putLong("ts_$channelId", timestamp).apply()
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.w("ChatMessageDelegate", "Failed saving sync timestamp: ${e.message}")
         }
     }
 

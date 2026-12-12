@@ -129,14 +129,15 @@ class PaymentGatewayIntegration(private val context: Context? = null) {
     }
 
     /**
-     * 🔐 Encrypt sensitive fields and save gateway config to SharedPreferences & Firestore
+     * 🔐 Encrypt sensitive fields and save gateway config strictly in local EncryptedSharedPreferences,
+     * syncing only non-secret gateway metadata (enabled/endpoint) to Firestore.
      */
     fun saveGateway(ctx: Context? = context, config: GatewayConfig) {
         val safeCtx = ctx ?: return
         val list = getGateways(safeCtx).toMutableList()
         list.removeAll { it.id == config.id }
 
-        // Encrypt sensitive fields securely before storage
+        // Encrypt sensitive fields locally via KeyStore AES-GCM
         val secureConfig = config.copy(
             apiKey = if (config.apiKey.isNotBlank() && !config.apiKey.startsWith("gcm:")) SecurityCryptoUtils.encrypt(config.apiKey) else config.apiKey,
             secret = if (config.secret.isNotBlank() && !config.secret.startsWith("gcm:")) SecurityCryptoUtils.encrypt(config.secret) else config.secret,
@@ -146,9 +147,18 @@ class PaymentGatewayIntegration(private val context: Context? = null) {
         list.add(secureConfig)
         saveGatewaysList(safeCtx, list)
 
-        // Sync with Firestore collection securely
+        // Sync only non-secret gateway status/metadata to Firestore (never write secret keys to Firestore)
         try {
-            firestore.collection("payment_gateways").document(config.id).set(secureConfig)
+            val publicGatewayMeta = mapOf(
+                "id" to config.id,
+                "name" to config.name,
+                "isEnabled" to config.isEnabled,
+                "endpoint" to config.endpoint,
+                "description" to config.description,
+                "hasCredentialsConfigured" to (secureConfig.apiKey.isNotBlank() && secureConfig.secret.isNotBlank()),
+                "updatedAt" to System.currentTimeMillis()
+            )
+            firestore.collection("payment_gateways").document(config.id).set(publicGatewayMeta)
         } catch (_: Exception) {}
     }
 
@@ -201,7 +211,7 @@ class PaymentGatewayIntegration(private val context: Context? = null) {
     fun getDecryptedConfig(config: GatewayConfig): GatewayConfig {
         fun decryptValue(raw: String): String {
             return if (raw.startsWith("gcm:") || raw.startsWith("gcmx:") || raw.startsWith("enc::")) {
-                SecurityCryptoUtils.decryptCrossDevice(raw)
+                SecurityCryptoUtils.decrypt(raw)
             } else {
                 raw
             }

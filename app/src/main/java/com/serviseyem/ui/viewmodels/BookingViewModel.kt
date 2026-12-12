@@ -559,6 +559,7 @@ open class BookingViewModel @Inject constructor(
         _bookings.value = _bookings.value.filter { it.customerPhone != customerPhone }
         db.collection("bookings")
             .whereEqualTo("customerPhone", customerPhone)
+            .limit(100)
             .get()
             .addOnSuccessListener { querySnapshot ->
                 val docs = querySnapshot.documents

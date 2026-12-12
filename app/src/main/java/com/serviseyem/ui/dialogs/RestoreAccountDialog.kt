@@ -250,6 +250,8 @@ fun RestoreAccountDialog(
                                             ?.putString("logged_account_id", resolvedAccountId)
                                             ?.apply()
 
+                                        viewModel.authViewModel.authenticateFirebaseCustomToken(cleanPhone, cleanPassword, resolvedAccountId)
+
                                         viewModel.setJoinRequestPhone(context, cleanPhone)
                                         if (viewModel.adminRole.value !in listOf("OWNER", "ADMIN", "SUPERVISOR")) {
                                             viewModel.authViewModel.setAdminRole(

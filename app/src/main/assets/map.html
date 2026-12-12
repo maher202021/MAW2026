@@ -16,8 +16,11 @@
             overflow: hidden;
             font-family: sans-serif;
         }
-        #map { height: 100vh; transition: transform 0.35s ease; }
-        .mode-3d-tilted { transform: rotateX(26deg) scale(1.06); transform-origin: 50% 80%; }
+        #map { position: fixed; inset: 0; width: 100%; height: 100%; transition: transform 0.35s ease; }
+        .mode-3d-tilted {
+            transform: perspective(900px) rotateX(20deg) scale(1.26) translateY(-4%);
+            transform-origin: 50% 68%;
+        }
 
         .custom-pin-container { display: flex; flex-direction: column; align-items: center; cursor: pointer; transform: translate(-50%, -100%); }
         .custom-pin-head { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; color: #ffffff; border: 2px solid #ffffff; box-shadow: 0 3px 10px rgba(15,23,42,0.45); z-index: 10; }
@@ -74,8 +77,8 @@
         }
 
         function buildProviders() {
-            var baseOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 2 };
-            var overlayOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1 };
+            var baseOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 3 };
+            var overlayOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 2 };
             return {
                 // أنماط عالمية مجانية ومفتوحة 100% متوافقة مع سياسات المتجر
                 'tactical_light': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', Object.assign({}, baseOpts, { attribution: '© OpenStreetMap' })),
@@ -263,6 +266,18 @@
                 map.on('moveend zoomend', scheduleViewportNotify);
                 updateZoomLabelClasses();
 
+                window.addEventListener('resize', function() {
+                    if (map) map.invalidateSize(false);
+                });
+                if (typeof ResizeObserver !== 'undefined') {
+                    new ResizeObserver(function() {
+                        if (map) map.invalidateSize(false);
+                    }).observe(mapContainer);
+                }
+                setTimeout(function() {
+                    if (map) map.invalidateSize(false);
+                }, 150);
+
                 if (window.pendingFocusArgs) {
                     var args = window.pendingFocusArgs;
                     window.pendingFocusArgs = null;
@@ -301,6 +316,7 @@
             } else if (selected) {
                 currentTileLayer = selected.addTo(map);
             }
+            setTimeout(function() { if (map) map.invalidateSize(false); }, 60);
         }
 
         function setVelaMode(mode) {
@@ -324,6 +340,7 @@
             } else {
                 el.classList.remove('mode-3d-tilted');
             }
+            setTimeout(function() { if (map) map.invalidateSize(false); }, 80);
         }
 
         function updateUserLocation(lat, lng, acc, pan) {

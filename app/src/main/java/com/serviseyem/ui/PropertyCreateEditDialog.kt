@@ -96,7 +96,7 @@ fun PropertyCreateEditDialog(
     val isUnlimited = currentMaxPhotos >= 999
 
     val propPhotosUriPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetMultipleContents()
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
         val converted = uris.map { uri ->
             val bytes = context.contentResolver.openInputStream(uri)?.readBytes()
@@ -373,7 +373,11 @@ fun PropertyCreateEditDialog(
                     }
                     if (isUnlimited || propPhotosList.size < currentMaxPhotos) {
                         Button(
-                            onClick = { propPhotosUriPicker.launch("image/*") },
+                            onClick = {
+                                propPhotosUriPicker.launch(
+                                    androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
                             colors = ButtonDefaults.buttonColors(containerColor = themeColors.surface),
                             modifier = Modifier.fillMaxWidth()
                         ) {

@@ -84,7 +84,7 @@ fun MapScreenContent(
 
     LaunchedEffect(settings.defaultMapBaseLayer) {
         val mapped = when (settings.defaultMapBaseLayer.lowercase()) {
-            "osm_ar", "tactical_light", "streets" -> "tactical_light"
+            "tactical_light", "streets" -> "tactical_light"
             "esri_streets" -> "esri_streets"
             "imagery" -> "imagery"
             else -> "esri_clarity"

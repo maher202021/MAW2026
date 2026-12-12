@@ -704,7 +704,7 @@ private fun Step2LocationAndDetails(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            items(citiesList) { city ->
+            items(citiesList, key = { it }) { city ->
                 val isSelected = selectedCity == city
                 Box(
                     modifier = Modifier

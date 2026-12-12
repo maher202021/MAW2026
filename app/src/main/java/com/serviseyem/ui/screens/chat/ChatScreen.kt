@@ -572,7 +572,7 @@ fun ChatScreen(
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            items(activeQuickChips) { suggestion ->
+                            items(activeQuickChips, key = { it }) { suggestion ->
                                 Surface(
                                     color = themeColors.surface,
                                     shape = RoundedCornerShape(16.dp),

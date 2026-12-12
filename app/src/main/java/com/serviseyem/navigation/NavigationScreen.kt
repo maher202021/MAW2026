@@ -125,7 +125,7 @@ fun NavigationScreen(
 
     val configuredBaseLayer = remember(viewModel) {
         when (viewModel?.settings?.value?.defaultMapBaseLayer?.lowercase()) {
-            "tactical_light", "osm_ar", "streets" -> "tactical_light"
+            "tactical_light", "streets" -> "tactical_light"
             "esri_streets" -> "esri_streets"
             "imagery", "esri_world_imagery" -> "imagery"
             else -> "esri_clarity"
@@ -559,8 +559,8 @@ fun NavigationScreen(
                         loadWithOverviewMode = true
                         useWideViewPort = true
                         allowFileAccess = true
-                        allowContentAccess = true
-                        mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                        allowContentAccess = false
+                        mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         userAgentString = "AlYemenServicesApp/1.3 (Android; Nav3D)"
                     }
 
@@ -608,6 +608,9 @@ fun NavigationScreen(
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
                             isNavMapReady = true
+                            if (navMapLayer != "esri_clarity") {
+                                view?.evaluateJavascript("if (window.switchNavLayer) { window.switchNavLayer('$navMapLayer'); }", null)
+                            }
                             pushCorridorLandmarks()
                             if (alternativeRoutes.isNotEmpty()) {
                                 pushRoutesToWebView(alternativeRoutes, selectedRouteIndex, fitBounds = true)
@@ -797,7 +800,7 @@ fun NavigationScreen(
                                     .fillMaxWidth()
                                     .heightIn(max = 190.dp)
                             ) {
-                                items(searchResults) { result ->
+                                items(searchResults, key = { "${it.title}_${it.lat}_${it.lng}" }) { result ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1007,9 +1010,9 @@ fun NavigationScreen(
                     )
 
                     listOf(
+                        "esri_clarity" to "أقمار صناعية عالية الدقة",
                         "esri_streets" to "شوارع الملاحة + المعالم العربية",
                         "tactical_light" to "خريطة OSM العربية المفتوحة",
-                        "esri_clarity" to "أقمار صناعية عالية الدقة",
                         "imagery" to "صور فضائية نقية"
                     ).forEach { (key, label) ->
                         val selected = navMapLayer == key

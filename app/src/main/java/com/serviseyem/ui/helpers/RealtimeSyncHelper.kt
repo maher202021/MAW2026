@@ -1026,6 +1026,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
     suspend fun loadColorThemes(): List<ColorPaletteEntity> {
         return try {
             db.collection("color_themes")
+                .limit(50)
                 .get()
                 .await()
                 .documents
@@ -1038,6 +1039,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
     suspend fun loadCustomProfileTabs(): List<CustomProfileTabEntity> {
         return try {
             db.collection("custom_profile_tabs")
+                .limit(50)
                 .get()
                 .await()
                 .documents

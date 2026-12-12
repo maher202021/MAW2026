@@ -27,6 +27,7 @@ class ProviderRepository @Inject constructor(
 
         providersListener = db.collection("providers")
             .whereEqualTo("isDeleted", false)
+            .limit(250)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     android.util.Log.e("ProviderRepository", "Error syncing providers: ${error.message}")
@@ -59,6 +60,7 @@ class ProviderRepository @Inject constructor(
     fun getProvidersFlow(): Flow<List<ProviderEntity>> = callbackFlow {
         val listener = db.collection("providers")
             .whereEqualTo("isDeleted", false)
+            .limit(250)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     close(error)

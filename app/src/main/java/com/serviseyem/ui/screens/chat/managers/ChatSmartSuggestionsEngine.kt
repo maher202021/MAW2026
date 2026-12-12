@@ -41,7 +41,7 @@ object ChatSmartSuggestionsEngine {
             }
         }
 
-        val text = lastMessage.message.trim().lowercase()
+        val text = lastMessage.getDecryptedMessage().trim().lowercase()
 
         // 1. استفسارات الوصول والتوقيت
         if (text.contains("متى") || text.contains("وين") || text.contains("تأخرت") || text.contains("وصلت") || text.contains("طريق")) {

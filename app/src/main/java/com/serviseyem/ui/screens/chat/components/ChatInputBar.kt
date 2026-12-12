@@ -166,7 +166,7 @@ fun ChatInputBar(
 
     // Image Gallery Picker
     val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         if (uri != null) {
             val validation = ChatValidationUtils.validateFile(uri, context, true)
@@ -182,7 +182,7 @@ fun ChatInputBar(
 
     // Video Gallery Picker
     val videoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         if (uri != null) {
             val validation = ChatValidationUtils.validateFile(uri, context, isImage = false, isVideo = true)
@@ -680,7 +680,9 @@ fun ChatInputBar(
                             text = { Text("🖼️ اختيار صورة من المعرض", color = textPrimary, fontSize = 13.sp) },
                             onClick = {
                                 showAttachmentMenu = false
-                                imagePickerLauncher.launch("image/*")
+                                imagePickerLauncher.launch(
+                                    androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
                             },
                             leadingIcon = { Icon(Icons.Default.Image, contentDescription = null, tint = accentColor) }
                         )
@@ -688,7 +690,9 @@ fun ChatInputBar(
                             text = { Text("🎥 اختيار فيديو من المعرض", color = textPrimary, fontSize = 13.sp) },
                             onClick = {
                                 showAttachmentMenu = false
-                                videoPickerLauncher.launch("video/*")
+                                videoPickerLauncher.launch(
+                                    androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                                )
                             },
                             leadingIcon = { Text("🎬", fontSize = 16.sp) }
                         )

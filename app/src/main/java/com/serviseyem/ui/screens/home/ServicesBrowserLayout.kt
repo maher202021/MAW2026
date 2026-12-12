@@ -628,7 +628,7 @@ fun ServicesBrowserLayout(
                             .fillMaxWidth()
                             .height(gridHeight)
                     ) {
-                        items(allCategoryItems) { item ->
+                        items(allCategoryItems, key = { "${it.title}_${it.icon3DKind.name}" }) { item ->
                             Surface(
                                 onClick = item.onClick,
                                 shape = RoundedCornerShape(16.dp),

@@ -193,7 +193,7 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
     var adminUsernameInput by remember { mutableStateOf(settingsState.adminUsername) }
 
     val galleryLauncherForBanner = rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.GetContent()
+        contract = androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         uri?.let {
             try {
@@ -219,7 +219,7 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
     }
 
     val galleryLauncherForCover = rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.GetContent()
+        contract = androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         uri?.let {
             try {
@@ -932,7 +932,13 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
         if (aboutCoverType == "IMAGE") {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
-                    onClick = { galleryLauncherForCover.launch("image/*") },
+                    onClick = {
+                        galleryLauncherForCover.launch(
+                            androidx.activity.result.PickVisualMediaRequest(
+                                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                            )
+                        )
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = themeColors.primary),
                     modifier = Modifier.weight(1f)
                 ) {
@@ -1144,9 +1150,17 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
                     Button(
                         onClick = {
                             if (bannerType == "VIDEO") {
-                                galleryLauncherForBanner.launch("video/*")
+                                galleryLauncherForBanner.launch(
+                                    androidx.activity.result.PickVisualMediaRequest(
+                                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly
+                                    )
+                                )
                             } else {
-                                galleryLauncherForBanner.launch("image/*")
+                                galleryLauncherForBanner.launch(
+                                    androidx.activity.result.PickVisualMediaRequest(
+                                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                                    )
+                                )
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = themeColors.primary),
@@ -1314,16 +1328,26 @@ fun OwnerBackdoorPanelLayout(viewModel: MainViewModel, themeColors: VisualThemeP
                 viewModel.saveCustomSettingsState(currentSettings)
 
                 if (rememberLoginInput) {
-                    val currentAdminEmail = currentSettings.ownerEmail.ifBlank { "owner" }
-                    secureStorage.saveAdminSession(
-                        com.serviseyem.utils.AdminSession(
-                            uid = "owner_backdoor",
-                            email = currentAdminEmail,
-                            loginTime = System.currentTimeMillis(),
-                            refreshToken = "",
-                            role = "OWNER"
-                        )
-                    )
+                    val isOwnerRole = com.serviseyem.utils.AdminSecurityManager.hasOwnerPermission(viewModel.adminRole.value)
+                    val firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                    val existingSession = secureStorage.getAdminSession()
+                    if (isOwnerRole && firebaseUser != null) {
+                        val currentAdminEmail = firebaseUser.email?.ifBlank { null }
+                            ?: existingSession?.email?.ifBlank { null }
+                            ?: currentSettings.ownerEmail
+                        if (currentAdminEmail.isNotBlank()) {
+                            secureStorage.saveAdminSession(
+                                com.serviseyem.utils.AdminSession(
+                                    uid = firebaseUser.uid,
+                                    email = currentAdminEmail,
+                                    loginTime = existingSession?.loginTime ?: System.currentTimeMillis(),
+                                    refreshToken = existingSession?.refreshToken.orEmpty(),
+                                    role = "OWNER",
+                                    permissions = existingSession?.permissions ?: listOf("ALL")
+                                )
+                            )
+                        }
+                    }
                 } else {
                     secureStorage.clearAdminSession()
                 }

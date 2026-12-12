@@ -32,6 +32,7 @@ class RegistrationDraftManager(context: Context) {
                 appCtx.deleteSharedPreferences(prefsName)
                 createEncrypted()
             } catch (e2: Exception) {
+                android.util.Log.w("RegistrationDraftMgr", "Encrypted prefs unavailable; falling back to private prefs: ${e2.message}")
                 appCtx.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
             }
         }

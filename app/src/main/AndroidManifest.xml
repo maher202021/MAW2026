@@ -84,6 +84,14 @@
         </provider>
 
         <receiver
+            android:name="com.serviseyem.utils.BookingReminderReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name="com.serviseyem.utils.DirectReplyReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name="com.serviseyem.widget.YemenServicesWidgetProvider"
             android:exported="true"
             android:label="@string/app_name">

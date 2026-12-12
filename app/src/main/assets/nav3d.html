@@ -18,10 +18,10 @@
             overflow: hidden;
             font-family: sans-serif;
         }
-        #map { width: 100vw; height: 100vh; transition: transform 0.35s ease; }
+        #map { position: fixed; inset: 0; width: 100%; height: 100%; transition: transform 0.35s ease; }
         .nav-3d-tilted {
-            transform: perspective(900px) rotateX(26deg) scale(1.06);
-            transform-origin: 50% 78%;
+            transform: perspective(900px) rotateX(20deg) scale(1.26) translateY(-4%);
+            transform-origin: 50% 68%;
         }
 
         .user-nav-dot {
@@ -107,8 +107,8 @@
         }
 
         function buildProviders() {
-            var baseOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 2 };
-            var overlayOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1 };
+            var baseOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 3 };
+            var overlayOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 2 };
             return {
                 'esri_streets': L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', Object.assign({}, baseOpts, { attribution: '© Esri, OSM' })),
                 'tactical_light': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', Object.assign({}, baseOpts, { attribution: '© OpenStreetMap' })),
@@ -158,11 +158,16 @@
             });
 
             window.addEventListener('resize', function() {
-                if (map) map.invalidateSize(true);
+                if (map) map.invalidateSize(false);
             });
+            if (typeof ResizeObserver !== 'undefined') {
+                new ResizeObserver(function() {
+                    if (map) map.invalidateSize(false);
+                }).observe(document.getElementById('map'));
+            }
 
             setTimeout(function() {
-                if (map) map.invalidateSize(true);
+                if (map) map.invalidateSize(false);
             }, 150);
 
             if (window.AndroidBridge && window.AndroidBridge.onNavMapReady) {

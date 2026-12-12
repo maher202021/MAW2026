@@ -717,7 +717,7 @@ fun approveRequestValidated(
             db.collection("pending_providers").document(request.id).delete()
             if (cleanPhone.isNotEmpty()) {
                 db.collection("pending_providers").document(cleanPhone).delete()
-                db.collection("pending_providers").whereEqualTo("phone", request.phone).get().addOnSuccessListener { qs ->
+                db.collection("pending_providers").whereEqualTo("phone", request.phone).limit(20).get().addOnSuccessListener { qs ->
                     qs?.documents?.forEach { doc ->
                         db.collection("pending_providers").document(doc.id).delete()
                     }
@@ -1452,7 +1452,7 @@ fun setStoreActive(storeId: String, isActive: Boolean) {
         if (targetStore != null && isActive) {
             val cleanPhone = targetStore.phone.trim().replace(" ", "").replace("+", "")
             if (cleanPhone.isNotEmpty()) {
-                db.collection("pending_providers").whereEqualTo("phone", targetStore.phone).get().addOnSuccessListener { qs ->
+                db.collection("pending_providers").whereEqualTo("phone", targetStore.phone).limit(20).get().addOnSuccessListener { qs ->
                     qs?.documents?.forEach { doc ->
                         db.collection("pending_providers").document(doc.id).delete()
                     }
@@ -2216,7 +2216,7 @@ fun addPaymentWallet(wallet: PaymentWalletEntity) {
         
         if (walletWithId.isDefault) {
             // Unset other defaults
-            db.collection("payment_wallets").whereEqualTo("isDefault", true).get().addOnSuccessListener { qs ->
+            db.collection("payment_wallets").whereEqualTo("isDefault", true).limit(50).get().addOnSuccessListener { qs ->
                 for (doc in qs.documents) {
                     doc.reference.update("isDefault", false)
                 }
@@ -2235,7 +2235,7 @@ fun updatePaymentWallet(wallet: PaymentWalletEntity) {
         
         if (wallet.isDefault) {
             // Unset other defaults
-            db.collection("payment_wallets").whereEqualTo("isDefault", true).get().addOnSuccessListener { qs ->
+            db.collection("payment_wallets").whereEqualTo("isDefault", true).limit(50).get().addOnSuccessListener { qs ->
                 for (doc in qs.documents) {
                     if (doc.id != wallet.id) {
                         doc.reference.update("isDefault", false)
@@ -2520,6 +2520,7 @@ fun listenToOffersForEntity(
     ): com.google.firebase.firestore.ListenerRegistration {
         return db.collection("offers")
             .whereEqualTo("entityId", entityId)
+            .limit(100)
             .addSnapshotListener { snapshot, error ->
                 if (error == null && snapshot != null) {
                     val fetched = snapshot.documents.mapNotNull { doc ->
@@ -2536,6 +2537,7 @@ fun listenToProductsForStore(
     ): com.google.firebase.firestore.ListenerRegistration {
         return db.collection("products")
             .whereEqualTo("storeId", storeId)
+            .limit(100)
             .addSnapshotListener { snapshot, error ->
                 if (error == null && snapshot != null) {
                     val fetched = snapshot.documents.mapNotNull { doc ->
@@ -2620,7 +2622,7 @@ fun mergeCategories(sourceCategoryId: String, targetCategoryId: String) {
         val now = System.currentTimeMillis()
 
         // 1. Move approved mainViewModel.homeViewModel.providers of sourceCategory to targetCategory
-        db.collection("providers").whereEqualTo("categoryId", sourceCategoryId).get().addOnSuccessListener { snapshot ->
+        db.collection("providers").whereEqualTo("categoryId", sourceCategoryId).limit(500).get().addOnSuccessListener { snapshot ->
             for (doc in snapshot.documents) {
                 doc.reference.update(mapOf("categoryId" to targetCategoryId, "updatedAt" to now))
             }
@@ -2628,14 +2630,14 @@ fun mergeCategories(sourceCategoryId: String, targetCategoryId: String) {
         }
 
         // 2. Move pending mainViewModel.homeViewModel.providers of sourceCategory to targetCategory
-        db.collection("pending_providers").whereEqualTo("categoryId", sourceCategoryId).get().addOnSuccessListener { snapshot ->
+        db.collection("pending_providers").whereEqualTo("categoryId", sourceCategoryId).limit(500).get().addOnSuccessListener { snapshot ->
             for (doc in snapshot.documents) {
                 doc.reference.update(mapOf("categoryId" to targetCategoryId, "updatedAt" to now))
             }
         }
 
         // 2b. Move stores of sourceCategory to targetCategory
-        db.collection("stores").whereEqualTo("categoryId", sourceCategoryId).get().addOnSuccessListener { snapshot ->
+        db.collection("stores").whereEqualTo("categoryId", sourceCategoryId).limit(500).get().addOnSuccessListener { snapshot ->
             for (doc in snapshot.documents) {
                 doc.reference.update(mapOf("categoryId" to targetCategoryId, "updatedAt" to now))
             }
@@ -3084,6 +3086,7 @@ fun deleteOrder(orderId: String) {
 fun deleteAllOrders(customerPhone: String) {
         db.collection("orders")
             .whereEqualTo("customerPhone", customerPhone)
+            .limit(450)
             .get()
             .addOnSuccessListener { querySnapshot ->
                 val batch = db.batch()
@@ -3468,6 +3471,7 @@ fun exportJobApplicantsCsv(context: android.content.Context) {
 
     fun loadPendingRequests() {
         db.collection("join_requests")
+            .limit(200)
             .get()
             .addOnSuccessListener { snap ->
                 val list = snap.documents.mapNotNull { doc ->

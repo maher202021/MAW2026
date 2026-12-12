@@ -99,7 +99,7 @@ fun InstantRequestList(
             modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(requests) { req ->
+            items(requests, key = { it.id }) { req ->
                 val reqOffers = offers.filter { it.requestId == req.id }
                 InstantRequestCard(
                     req = req,

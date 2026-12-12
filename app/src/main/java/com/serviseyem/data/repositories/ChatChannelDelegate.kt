@@ -55,6 +55,7 @@ internal class ChatChannelDelegate(
                 try {
                     val existingSupportQuery = channelsCollection
                         .whereArrayContains("participants", cleanCurrent)
+                        .limit(20)
                         .get().await()
 
                     val existingSupportDoc = existingSupportQuery.documents.find { doc ->

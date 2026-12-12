@@ -366,7 +366,7 @@ object UnifiedOfflineImporter {
                                             if (z != null && x != null && y != null && z in 0..21) {
                                                 val maxC = 1 shl z
                                                 if (x in 0 until maxC && y in 0 until maxC) {
-                                                    if (xyzDb == null) {
+                                                    val activeDb = xyzDb ?: run {
                                                         val f = File(workDir, "xyz_packed.mbtiles")
                                                         xyzTilesDbFile = f
                                                         val db = SQLiteDatabase.openOrCreateDatabase(f, null)
@@ -376,11 +376,12 @@ object UnifiedOfflineImporter {
                                                         db.beginTransaction()
                                                         xyzDb = db
                                                         xyzFormat = if (ext == "jpeg") "jpg" else ext
+                                                        db
                                                     }
                                                     val tileBytes = zis.readBytes()
                                                     if (tileBytes.size >= 64) {
                                                         val tmsY = maxC - 1 - y
-                                                        val stmt = xyzDb!!.compileStatement(
+                                                        val stmt = activeDb.compileStatement(
                                                             "INSERT OR REPLACE INTO tiles (zoom_level, tile_column, tile_row, tile_data) VALUES (?, ?, ?, ?)"
                                                         )
                                                         stmt.bindLong(1, z.toLong())
@@ -441,8 +442,9 @@ object UnifiedOfflineImporter {
                     }
                 }
 
-                if (extractedMbtiles == null && xyzCount > 0 && xyzTilesDbFile != null && xyzTilesDbFile!!.exists()) {
-                    extractedMbtiles = xyzTilesDbFile
+                val packedDbFile = xyzTilesDbFile
+                if (extractedMbtiles == null && xyzCount > 0 && packedDbFile != null && packedDbFile.exists()) {
+                    extractedMbtiles = packedDbFile
                 }
 
                 onProgress(0.85f, "جاري تفعيل الحزم المستخرجة داخل التطبيق...")

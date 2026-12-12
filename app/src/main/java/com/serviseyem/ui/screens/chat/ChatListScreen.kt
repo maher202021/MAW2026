@@ -206,7 +206,7 @@ fun ChatListScreen(
                 .padding(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(filters) { (key, title) ->
+            items(filters, key = { it.first }) { (key, title) ->
                 val isSelected = selectedFilter == key
                 Surface(
                     color = if (isSelected) themeColors.primary else themeColors.surface,
@@ -443,8 +443,15 @@ private fun ChannelItemCard(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                val previewText = remember(channel.lastMessage) {
-                    val raw = channel.lastMessage.trim()
+                val previewText = remember(channel.lastMessage, channel.id) {
+                    val rawEncrypted = channel.lastMessage.trim()
+                    val raw = if (rawEncrypted.startsWith("enc::")) {
+                        runCatching {
+                            com.serviseyem.utils.ChatCryptoManager.decrypt(rawEncrypted, channel.id)
+                        }.getOrElse { "🔒 رسالة مشفرة" }
+                    } else {
+                        rawEncrypted
+                    }
                     when {
                         raw.isBlank() -> "بدء محادثة جديدة ✨"
                         raw.startsWith("[صوت]") || raw.contains("تسجيل") || raw.endsWith(".m4a") || raw.endsWith(".mp3") -> "🎤 تسجيل صوتي"

@@ -170,7 +170,7 @@ fun DynamicCategories(
             }
         }
 
-        items(CategoryDataRepository.ALL_21_CATEGORIES) { cat ->
+        items(CategoryDataRepository.ALL_21_CATEGORIES, key = { it.id }) { cat ->
             val isSelected = selectedCategoryId == cat.id
 
             Surface(

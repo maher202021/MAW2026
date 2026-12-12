@@ -321,7 +321,7 @@ fun QuickAddProductDialog(
     val context = LocalContext.current
 
     val productImagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
             try {
@@ -391,7 +391,11 @@ fun QuickAddProductDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
-                        onClick = { productImagePickerLauncher.launch("image/*") },
+                        onClick = {
+                            productImagePickerLauncher.launch(
+                                androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
                         colors = ButtonDefaults.buttonColors(containerColor = if (productImageBase64.isNotEmpty()) Color(0xFF10B981) else themeColors.accent)
                     ) {
                         Text(if (productImageBase64.isNotEmpty()) "تم اختيار صورة 📷" else "رفع صورة المنتج 📷", fontSize = 11.sp, color = Color.Black, fontWeight = FontWeight.Bold)

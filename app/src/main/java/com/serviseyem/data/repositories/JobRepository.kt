@@ -35,7 +35,9 @@ class JobRepository @Inject constructor(
     private fun saveCachedJobs(ownerId: String, jobs: List<JobPostItem>) {
         try {
             cacheManager.saveJobsCache(ownerId, listAdapter.toJson(jobs))
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            android.util.Log.w("JobRepository", "Failed saving jobs cache: ${e.message}")
+        }
     }
 
     fun getJobs(ownerId: String): Flow<List<JobPostItem>> = callbackFlow {
@@ -46,6 +48,7 @@ class JobRepository @Inject constructor(
 
         val listener = firestore.collection(com.serviseyem.utils.AppConstants.COL_JOBS)
             .whereEqualTo("ownerId", ownerId)
+            .limit(100)
             .addSnapshotListener { snapshot, error ->
                 if (error != null || snapshot == null) {
                     trySend(getCachedJobs(ownerId))

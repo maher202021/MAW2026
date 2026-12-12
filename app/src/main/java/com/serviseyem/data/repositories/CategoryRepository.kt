@@ -17,6 +17,7 @@ class CategoryRepository(private val db: FirebaseFirestore = FirebaseFirestore.g
         var registration: ListenerRegistration? = null
         try {
             registration = db.collection("categories")
+                .limit(100)
                 .addSnapshotListener { snapshot, error ->
                     if (error != null) {
                         trySend(Result.failure(error))

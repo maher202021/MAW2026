@@ -249,7 +249,7 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
     }
 
     private fun autoSyncProviderCredentials(
-        @Suppress("UNUSED_PARAMETER") context: Context,
+        context: Context,
         savedJoinPhone: String,
         @Suppress("UNUSED_PARAMETER") savedId: String,
         sp: android.content.SharedPreferences
@@ -357,6 +357,25 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
                                             putString("user_residence", com.serviseyem.utils.SecurityCryptoUtils.encrypt(pend.area))
                                             apply()
                                         }
+                                    }
+                                }
+                            }
+                            if (auth.currentUser == null) {
+                                runCatching {
+                                    val masterKey = androidx.security.crypto.MasterKey.Builder(context)
+                                        .setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM)
+                                        .build()
+                                    val secureSp = androidx.security.crypto.EncryptedSharedPreferences.create(
+                                        context,
+                                        "yemen_service_secure_prefs",
+                                        masterKey,
+                                        androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                                        androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                                    )
+                                    val isAccountLoggedIn = secureSp.getBoolean("is_account_logged_in", false)
+                                    val loggedAccountId = secureSp.getString("logged_account_id", "")?.trim().orEmpty()
+                                    if (isAccountLoggedIn && loggedAccountId.isNotBlank()) {
+                                        refreshFirebaseCustomToken(phone = phoneToLookup, accountId = loggedAccountId)
                                     }
                                 }
                             }
@@ -495,6 +514,7 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
     }
 
     fun loginUserDirectly(context: Context, phone: String, password: String) {
+        cachedAppContext = context.applicationContext
         val finalPhone = com.serviseyem.domain.usecases.ValidatePhoneUseCase.normalizePhone(phone).filter { it.isDigit() }
         val cleanPassword = password.trim()
         if (finalPhone.length < 7 || cleanPassword.isBlank()) {
@@ -592,7 +612,39 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
         }
     }
 
-    private fun authenticateFirebaseCustomToken(phone: String, password: String, accountId: String) {
+    private fun getSecureSessionPrefs(): android.content.SharedPreferences? {
+        val ctx = cachedAppContext ?: return null
+        return runCatching {
+            val masterKey = androidx.security.crypto.MasterKey.Builder(ctx)
+                .setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            androidx.security.crypto.EncryptedSharedPreferences.create(
+                ctx,
+                "yemen_service_secure_prefs",
+                masterKey,
+                androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        }.getOrNull()
+    }
+
+    private fun saveFirebaseSessionSecret(accountId: String, sessionSecret: String) {
+        if (accountId.isBlank() || sessionSecret.isBlank()) return
+        runCatching {
+            getSecureSessionPrefs()?.edit()
+                ?.putString("firebase_session_secret_$accountId", sessionSecret)
+                ?.apply()
+        }
+    }
+
+    private fun getFirebaseSessionSecret(accountId: String): String {
+        if (accountId.isBlank()) return ""
+        return runCatching {
+            getSecureSessionPrefs()?.getString("firebase_session_secret_$accountId", "")?.trim().orEmpty()
+        }.getOrDefault("")
+    }
+
+    internal fun authenticateFirebaseCustomToken(phone: String, password: String, accountId: String) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 val cleanPhone = com.serviseyem.domain.usecases.ValidatePhoneUseCase.normalizePhone(phone).filter { it.isDigit() }
@@ -610,6 +662,14 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
                 }
                 val data = callResult?.data as? Map<*, *>
                 val customToken = data?.get("customToken") as? String
+                val returnedSecret = data?.get("sessionSecret") as? String
+                val resolvedAccountId = (data?.get("accountId") as? String)?.takeIf { it.isNotBlank() } ?: accountId
+                if (!returnedSecret.isNullOrBlank() && resolvedAccountId.isNotBlank()) {
+                    saveFirebaseSessionSecret(resolvedAccountId, returnedSecret)
+                    if (accountId.isNotBlank() && accountId != resolvedAccountId) {
+                        saveFirebaseSessionSecret(accountId, returnedSecret)
+                    }
+                }
                 if (!customToken.isNullOrBlank()) {
                     auth.signInWithCustomToken(customToken).await()
                     android.util.Log.d("AuthViewModel", "FirebaseAuth session established: ${auth.currentUser?.uid}")
@@ -620,16 +680,23 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
         }
     }
 
-    private fun refreshFirebaseCustomToken(phone: String, accountId: String) {
+    internal fun refreshFirebaseCustomToken(phone: String, accountId: String) {
         if (phone.isBlank() || accountId.isBlank()) return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
+                val sessionSecret = getFirebaseSessionSecret(accountId)
+                if (sessionSecret.isBlank() && auth.currentUser == null) {
+                    return@launch
+                }
                 val cleanPhone = com.serviseyem.domain.usecases.ValidatePhoneUseCase.normalizePhone(phone).filter { it.isDigit() }
-                val payload = mapOf(
+                val payload = mutableMapOf<String, Any>(
                     "phone" to cleanPhone,
                     "accountId" to accountId,
                     "mode" to "SESSION_REFRESH"
                 )
+                if (sessionSecret.isNotBlank()) {
+                    payload["sessionSecret"] = sessionSecret
+                }
                 val callResult = kotlinx.coroutines.withTimeoutOrNull(5000L) {
                     com.google.firebase.functions.FirebaseFunctions.getInstance()
                         .getHttpsCallable("issuePhoneSessionToken")
@@ -704,12 +771,21 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
     }
 
     fun logout(context: Context) {
+        cachedAppContext = context.applicationContext
         _adminRole.value = "GUEST"
         _currentSupervisorPermissions.value = emptyList()
         currentSupervisorId = ""
         try {
             com.serviseyem.utils.SecureStorage(context).clearAdminSession()
         } catch (_: Exception) {}
+        runCatching {
+            val secureSp = getSecureSessionPrefs()
+            if (secureSp != null) {
+                val editor = secureSp.edit()
+                secureSp.all.keys.filter { it.startsWith("firebase_session_secret_") }.forEach { editor.remove(it) }
+                editor.apply()
+            }
+        }
         triggerToast("🔒 تم تسجيل الخروج بنجاح")
     }
 

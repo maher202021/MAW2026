@@ -111,7 +111,7 @@ fun EnhancedReviewInput(
     val coroutineScope = rememberCoroutineScope()
     
     val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetMultipleContents()
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
         selectedImages = uris
     }
@@ -166,7 +166,11 @@ fun EnhancedReviewInput(
             )
             
             Button(
-                onClick = { imagePickerLauncher.launch("image/*") },
+                onClick = {
+                    imagePickerLauncher.launch(
+                        androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.1f)),
                 shape = RoundedCornerShape(8.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)

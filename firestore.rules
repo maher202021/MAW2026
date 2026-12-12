@@ -33,13 +33,47 @@ service cloud.firestore {
         ]);
     }
 
+    function matchesAuthIdentity(val) {
+      return isSignedIn() && val is string && val != '' && (
+        val == request.auth.uid ||
+        ('accountId' in request.auth.token && request.auth.token.accountId is string && request.auth.token.accountId != '' && val == request.auth.token.accountId) ||
+        ('phone' in request.auth.token && request.auth.token.phone is string && request.auth.token.phone != '' && (
+          val == request.auth.token.phone ||
+          val == ('user_' + request.auth.token.phone) ||
+          val == ('usr_' + request.auth.token.phone) ||
+          val == ('phone_' + request.auth.token.phone)
+        )) ||
+        ('shortPhone' in request.auth.token && request.auth.token.shortPhone is string && request.auth.token.shortPhone != '' && (
+          val == ('user_' + request.auth.token.shortPhone) ||
+          val == ('USR-' + request.auth.token.shortPhone)
+        ))
+      );
+    }
+
+    function isChatParticipant(participantsList) {
+      return isSignedIn() && (
+        request.auth.uid in participantsList ||
+        ('accountId' in request.auth.token && request.auth.token.accountId is string && request.auth.token.accountId != '' && request.auth.token.accountId in participantsList) ||
+        ('phone' in request.auth.token && request.auth.token.phone is string && request.auth.token.phone != '' && (
+          request.auth.token.phone in participantsList ||
+          ('user_' + request.auth.token.phone) in participantsList ||
+          ('usr_' + request.auth.token.phone) in participantsList ||
+          ('phone_' + request.auth.token.phone) in participantsList
+        )) ||
+        ('shortPhone' in request.auth.token && request.auth.token.shortPhone is string && request.auth.token.shortPhone != '' && (
+          ('user_' + request.auth.token.shortPhone) in participantsList ||
+          ('USR-' + request.auth.token.shortPhone) in participantsList
+        ))
+      );
+    }
+
     function isEntityOwner(data) {
       return isSignedIn() && (
-        data.get('ownerId', '') == request.auth.uid ||
-        data.get('uid', '') == request.auth.uid ||
-        data.get('userId', '') == request.auth.uid ||
-        data.get('storeId', '') == request.auth.uid ||
-        data.get('providerId', '') == request.auth.uid
+        matchesAuthIdentity(data.get('ownerId', '')) ||
+        matchesAuthIdentity(data.get('uid', '')) ||
+        matchesAuthIdentity(data.get('userId', '')) ||
+        matchesAuthIdentity(data.get('storeId', '')) ||
+        matchesAuthIdentity(data.get('providerId', ''))
       );
     }
 
@@ -51,20 +85,29 @@ service cloud.firestore {
 
     function isBookingOrOrderParticipant(data) {
       return isSignedIn() && (
-        data.get('ownerId', '') == request.auth.uid ||
-        data.get('uid', '') == request.auth.uid ||
-        data.get('userId', '') == request.auth.uid ||
-        data.get('clientId', '') == request.auth.uid ||
-        data.get('clientUserId', '') == request.auth.uid ||
-        data.get('providerUserId', '') == request.auth.uid ||
-        data.get('customerId', '') == request.auth.uid ||
-        data.get('providerId', '') == request.auth.uid ||
-        data.get('storeId', '') == request.auth.uid
+        matchesAuthIdentity(data.get('ownerId', '')) ||
+        matchesAuthIdentity(data.get('uid', '')) ||
+        matchesAuthIdentity(data.get('userId', '')) ||
+        matchesAuthIdentity(data.get('clientId', '')) ||
+        matchesAuthIdentity(data.get('clientUserId', '')) ||
+        matchesAuthIdentity(data.get('providerUserId', '')) ||
+        matchesAuthIdentity(data.get('customerId', '')) ||
+        matchesAuthIdentity(data.get('providerId', '')) ||
+        matchesAuthIdentity(data.get('storeId', ''))
       );
     }
 
     function canModifyLegacyOrOwnedEntity(data) {
       return isSignedIn() && isEntityOwner(data);
+    }
+
+    function isValidCreatorBookingOrOrder(data) {
+      return isSignedIn() &&
+        data.get('status', 'PENDING') in ['PENDING', 'NEW', 'WAITING', 'CONFIRMED_PENDING', 'ACCEPTED'] &&
+        (!('userId' in data) || data.userId == '' || matchesAuthIdentity(data.userId)) &&
+        (!('clientUserId' in data) || data.clientUserId == '' || matchesAuthIdentity(data.clientUserId)) &&
+        (!('clientId' in data) || data.clientId == '' || matchesAuthIdentity(data.clientId)) &&
+        (!('customerId' in data) || data.customerId == '' || matchesAuthIdentity(data.customerId));
     }
 
     // 1. المتاجر ومزودي الخدمات والعقارات والمنتجات والعروض والأقسام والمدن والبانرات
@@ -73,6 +116,8 @@ service cloud.firestore {
       allow create: if isStaff() || (
         isSignedIn() &&
         request.resource.data.keys().hasAll(['name', 'phone']) &&
+        (!('ownerId' in request.resource.data) || request.resource.data.ownerId == '' || matchesAuthIdentity(request.resource.data.ownerId)) &&
+        (!('uid' in request.resource.data) || request.resource.data.uid == '' || matchesAuthIdentity(request.resource.data.uid)) &&
         request.resource.data.get('isVerified', false) != true &&
         request.resource.data.get('isVip', false) != true
       );
@@ -86,6 +131,8 @@ service cloud.firestore {
       allow create: if isStaff() || (
         isSignedIn() &&
         request.resource.data.keys().hasAll(['name', 'phone']) &&
+        (!('ownerId' in request.resource.data) || request.resource.data.ownerId == '' || matchesAuthIdentity(request.resource.data.ownerId)) &&
+        (!('uid' in request.resource.data) || request.resource.data.uid == '' || matchesAuthIdentity(request.resource.data.uid)) &&
         request.resource.data.get('isVerified', false) != true &&
         request.resource.data.get('isVip', false) != true
       );
@@ -99,6 +146,8 @@ service cloud.firestore {
       allow create: if isStaff() || (
         isSignedIn() &&
         request.resource.data.keys().hasAll(['title']) &&
+        (!('ownerId' in request.resource.data) || request.resource.data.ownerId == '' || matchesAuthIdentity(request.resource.data.ownerId)) &&
+        (!('uid' in request.resource.data) || request.resource.data.uid == '' || matchesAuthIdentity(request.resource.data.uid)) &&
         request.resource.data.get('isVerified', false) != true &&
         request.resource.data.get('isVip', false) != true
       );
@@ -112,7 +161,7 @@ service cloud.firestore {
       allow create: if isStaff() || (
         isSignedIn() &&
         request.resource.data.keys().hasAll(['name']) &&
-        (!('ownerId' in request.resource.data) || request.resource.data.ownerId == request.auth.uid)
+        (!('ownerId' in request.resource.data) || matchesAuthIdentity(request.resource.data.ownerId))
       );
       allow update: if isStaff() || (canModifyLegacyOrOwnedEntity(resource.data) && preservesProtectedEntityFlags());
       allow delete: if isStaff() || isEntityOwner(resource.data);
@@ -133,7 +182,7 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isStaff() || (
         isSignedIn() &&
-        (!('ownerId' in request.resource.data) || request.resource.data.ownerId == request.auth.uid)
+        (!('ownerId' in request.resource.data) || matchesAuthIdentity(request.resource.data.ownerId))
       );
       allow update: if isStaff() || canModifyLegacyOrOwnedEntity(resource.data);
       allow delete: if isStaff() || isEntityOwner(resource.data);
@@ -145,7 +194,7 @@ service cloud.firestore {
 
     // 2. طلبات الانضمام المعلقة والوظائف
     match /join_requests/{d} {
-      allow get: if isStaff() || (isSignedIn() && resource.data.get('uid', '') == request.auth.uid);
+      allow get: if isStaff() || (isSignedIn() && (matchesAuthIdentity(resource.data.get('uid', '')) || matchesAuthIdentity(resource.data.get('phone', ''))));
       allow list: if isStaff() || (request.query.limit != null && request.query.limit <= 10);
       allow create: if request.resource.data.keys().hasAll(['phone']) &&
         request.resource.data.get('status', 'PENDING') == 'PENDING';
@@ -153,7 +202,7 @@ service cloud.firestore {
       allow delete: if isStaff();
     }
     match /pending_providers/{d} {
-      allow get: if isStaff() || (isSignedIn() && resource.data.get('uid', '') == request.auth.uid);
+      allow get: if isStaff() || (isSignedIn() && (matchesAuthIdentity(resource.data.get('uid', '')) || matchesAuthIdentity(resource.data.get('phone', ''))));
       allow list: if isStaff() || (request.query.limit != null && request.query.limit <= 10);
       allow create: if request.resource.data.keys().hasAll(['name', 'phone']) &&
         request.resource.data.get('status', 'PENDING') == 'PENDING';
@@ -162,13 +211,13 @@ service cloud.firestore {
     }
     match /jobs/{d} {
       allow read: if true;
-      allow create: if isStaff() || (isSignedIn() && (!('ownerId' in request.resource.data) || request.resource.data.ownerId == request.auth.uid));
+      allow create: if isStaff() || (isSignedIn() && (!('ownerId' in request.resource.data) || matchesAuthIdentity(request.resource.data.ownerId)));
       allow update: if isStaff() || canModifyLegacyOrOwnedEntity(resource.data);
       allow delete: if isStaff() || isEntityOwner(resource.data);
     }
     match /job_seekers/{d} {
       allow read: if true;
-      allow create: if isStaff() || (isSignedIn() && (!('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid));
+      allow create: if isStaff() || (isSignedIn() && (!('uid' in request.resource.data) || matchesAuthIdentity(request.resource.data.uid)));
       allow update: if isStaff() || canModifyLegacyOrOwnedEntity(resource.data);
       allow delete: if isStaff() || isEntityOwner(resource.data);
     }
@@ -190,7 +239,7 @@ service cloud.firestore {
 
     // 4. المستخدمين المسجلين (تقييد التحديث بالمالك أو الإدارة ومنع تصعيد الصلاحيات)
     match /users/{userId} {
-      allow get: if isStaff() || (isSignedIn() && (userId == request.auth.uid || resource.data.get('uid', '') == request.auth.uid));
+      allow get: if isStaff() || (isSignedIn() && (matchesAuthIdentity(userId) || matchesAuthIdentity(resource.data.get('uid', '')) || matchesAuthIdentity(resource.data.get('id', ''))));
       allow list: if isStaff() || (request.query.limit != null && request.query.limit <= 5);
       allow create: if isStaff() || (
         request.resource.data.keys().hasAll(['phone']) &&
@@ -200,7 +249,7 @@ service cloud.firestore {
       );
       allow update: if isStaff() || (
         isSignedIn() &&
-        (userId == request.auth.uid || resource.data.get('uid', '') == request.auth.uid || resource.data.get('id', '') == request.auth.uid) &&
+        (matchesAuthIdentity(userId) || matchesAuthIdentity(resource.data.get('uid', '')) || matchesAuthIdentity(resource.data.get('id', ''))) &&
         hasNoPrivilegedRole() &&
         (!('isApproved' in request.resource.data) || request.resource.data.isApproved == resource.data.isApproved) &&
         (!('isBlocked' in request.resource.data) || request.resource.data.isBlocked == resource.data.isBlocked)
@@ -208,7 +257,7 @@ service cloud.firestore {
       allow delete: if isStaff();
     }
     match /registered_users/{userId} {
-      allow get: if isStaff() || (isSignedIn() && (userId == request.auth.uid || resource.data.get('uid', '') == request.auth.uid));
+      allow get: if isStaff() || (isSignedIn() && (matchesAuthIdentity(userId) || matchesAuthIdentity(resource.data.get('uid', '')) || matchesAuthIdentity(resource.data.get('id', ''))));
       allow list: if isStaff() || (request.query.limit != null && request.query.limit <= 5);
       allow create: if isStaff() || (
         request.resource.data.keys().hasAll(['phone']) &&
@@ -218,7 +267,7 @@ service cloud.firestore {
       );
       allow update: if isStaff() || (
         isSignedIn() &&
-        (userId == request.auth.uid || resource.data.get('uid', '') == request.auth.uid || resource.data.get('id', '') == request.auth.uid) &&
+        (matchesAuthIdentity(userId) || matchesAuthIdentity(resource.data.get('uid', '')) || matchesAuthIdentity(resource.data.get('id', ''))) &&
         hasNoPrivilegedRole() &&
         (!('isApproved' in request.resource.data) || request.resource.data.isApproved == resource.data.isApproved) &&
         (!('isBlocked' in request.resource.data) || request.resource.data.isBlocked == resource.data.isBlocked)
@@ -254,21 +303,21 @@ service cloud.firestore {
     match /favorites/{d} {
       allow read: if isStaff() || (isSignedIn() && (
         resource == null ||
-        resource.data.get('userId', '') == request.auth.uid ||
-        resource.data.get('uid', '') == request.auth.uid
+        matchesAuthIdentity(resource.data.get('userId', '')) ||
+        matchesAuthIdentity(resource.data.get('uid', ''))
       ));
       allow create: if isStaff() || (isSignedIn() && (
-        request.resource.data.get('userId', request.auth.uid) == request.auth.uid ||
-        request.resource.data.get('uid', request.auth.uid) == request.auth.uid
+        matchesAuthIdentity(request.resource.data.get('userId', request.auth.uid)) ||
+        matchesAuthIdentity(request.resource.data.get('uid', request.auth.uid))
       ));
       allow update, delete: if isStaff() || (isSignedIn() && (
-        resource.data.get('userId', '') == request.auth.uid ||
-        resource.data.get('uid', '') == request.auth.uid
+        matchesAuthIdentity(resource.data.get('userId', '')) ||
+        matchesAuthIdentity(resource.data.get('uid', ''))
       ));
     }
     match /galleries/{d} {
       allow read: if true;
-      allow create: if isStaff() || (isSignedIn() && (!('ownerId' in request.resource.data) || request.resource.data.ownerId == request.auth.uid));
+      allow create: if isStaff() || (isSignedIn() && (!('ownerId' in request.resource.data) || matchesAuthIdentity(request.resource.data.ownerId)));
       allow update: if isStaff() || canModifyLegacyOrOwnedEntity(resource.data);
       allow delete: if isStaff() || isEntityOwner(resource.data);
     }
@@ -289,7 +338,7 @@ service cloud.firestore {
     }
     match /inventory/{d} {
       allow read: if true;
-      allow create: if isStaff() || (isSignedIn() && request.resource.data.get('ownerId', request.auth.uid) == request.auth.uid);
+      allow create: if isStaff() || (isSignedIn() && matchesAuthIdentity(request.resource.data.get('ownerId', request.auth.uid)));
       allow update: if isStaff() || isEntityOwner(resource.data);
       allow delete: if isStaff() || isEntityOwner(resource.data);
     }
@@ -302,12 +351,12 @@ service cloud.firestore {
       allow read: if isStaff() || isSignedIn();
       allow create: if isStaff() || (
         isSignedIn() &&
-        request.resource.data.get('technicianId', request.auth.uid) == request.auth.uid
+        matchesAuthIdentity(request.resource.data.get('technicianId', request.auth.uid))
       );
       allow update: if isStaff() || (
         isSignedIn() && (
-          resource.data.get('technicianId', '') == request.auth.uid ||
-          resource.data.get('providerId', '') == request.auth.uid ||
+          matchesAuthIdentity(resource.data.get('technicianId', '')) ||
+          matchesAuthIdentity(resource.data.get('providerId', '')) ||
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
         )
       );
@@ -318,7 +367,7 @@ service cloud.firestore {
       allow write: if isStaff();
     }
     match /ai_assistant_sessions/{d} {
-      allow read, create, update: if isStaff() || (isSignedIn() && (resource == null || resource.data.userId == request.auth.uid));
+      allow read, create, update: if isStaff() || (isSignedIn() && (resource == null || matchesAuthIdentity(resource.data.get('userId', ''))));
       allow delete: if isStaff();
     }
 
@@ -342,7 +391,7 @@ service cloud.firestore {
       allow update, delete: if isStaff();
     }
     match /account_recovery_requests/{d} {
-      allow get: if isStaff() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow get: if isStaff() || (isSignedIn() && matchesAuthIdentity(resource.data.get('uid', '')));
       allow list: if isStaff();
       allow create: if request.resource.data.keys().hasAll(['phone', 'status']) &&
         request.resource.data.status == 'PENDING';
@@ -352,29 +401,49 @@ service cloud.firestore {
     // 7. الحجوزات والطلبات والمحافظ والإشعارات (قواعد مالية مقيدة بالخادم و Cloud Functions)
     match /bookings/{bookingId} {
       allow read: if isStaff() || isBookingOrOrderParticipant(resource.data);
-      allow create: if isStaff() || (isSignedIn() && request.resource.data.keys().hasAll(['serviceType']));
+      allow create: if isStaff() || (
+        isValidCreatorBookingOrOrder(request.resource.data) &&
+        request.resource.data.keys().hasAll(['serviceType'])
+      );
       allow update: if isStaff() || isBookingOrOrderParticipant(resource.data);
       allow delete: if isStaff();
     }
     match /instant_requests/{d} {
       allow read: if isStaff() || isSignedIn();
-      allow create: if isStaff() || (isSignedIn() && request.resource.data.get('userId', request.auth.uid) == request.auth.uid);
+      allow create: if isStaff() || (isSignedIn() && matchesAuthIdentity(request.resource.data.get('userId', request.auth.uid)));
       allow update: if isStaff() || (
         isSignedIn() && (
-          resource.data.get('userId', '') == request.auth.uid ||
-          resource.data.get('acceptedTechnicianId', '') == request.auth.uid ||
+          matchesAuthIdentity(resource.data.get('userId', '')) ||
+          matchesAuthIdentity(resource.data.get('acceptedTechnicianId', '')) ||
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offersCount', 'updatedAt'])
         )
       );
       allow delete: if isStaff();
+
+      match /offers/{offerId} {
+        allow read: if isStaff() || isSignedIn();
+        allow create: if isStaff() || (
+          isSignedIn() &&
+          matchesAuthIdentity(request.resource.data.get('technicianId', request.auth.uid))
+        );
+        allow update: if isStaff() || (
+          isSignedIn() && (
+            matchesAuthIdentity(resource.data.get('technicianId', '')) ||
+            matchesAuthIdentity(resource.data.get('providerId', '')) ||
+            matchesAuthIdentity(get(/databases/$(db)/documents/instant_requests/$(d)).data.get('userId', '')) ||
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+        allow delete: if isStaff();
+      }
     }
     match /urgent_requests/{d} {
       allow read: if isStaff() || isSignedIn();
-      allow create: if isStaff() || (isSignedIn() && request.resource.data.get('userId', request.auth.uid) == request.auth.uid);
+      allow create: if isStaff() || (isSignedIn() && matchesAuthIdentity(request.resource.data.get('userId', request.auth.uid)));
       allow update: if isStaff() || (
         isSignedIn() && (
-          resource.data.get('userId', '') == request.auth.uid ||
-          resource.data.get('acceptedTechnicianId', '') == request.auth.uid ||
+          matchesAuthIdentity(resource.data.get('userId', '')) ||
+          matchesAuthIdentity(resource.data.get('acceptedTechnicianId', '')) ||
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offersCount', 'updatedAt'])
         )
       );
@@ -382,7 +451,7 @@ service cloud.firestore {
     }
     match /service_requests/{d} {
       allow read: if isStaff() || (isSignedIn() && isBookingOrOrderParticipant(resource.data));
-      allow create: if isStaff() || (isSignedIn() && request.resource.data.get('userId', request.auth.uid) == request.auth.uid);
+      allow create: if isStaff() || (isSignedIn() && matchesAuthIdentity(request.resource.data.get('userId', request.auth.uid)));
       allow update: if isStaff() || isBookingOrOrderParticipant(resource.data);
       allow delete: if isStaff();
     }
@@ -430,13 +499,13 @@ service cloud.firestore {
     }
     match /orders/{orderId} {
       allow read: if isStaff() || isBookingOrOrderParticipant(resource.data);
-      allow create: if isStaff() || isSignedIn();
+      allow create: if isStaff() || isValidCreatorBookingOrOrder(request.resource.data);
       allow update: if isStaff() || isBookingOrOrderParticipant(resource.data);
       allow delete: if isStaff();
     }
     match /store_orders/{orderId} {
       allow read: if isStaff() || isBookingOrOrderParticipant(resource.data);
-      allow create: if isStaff() || isSignedIn();
+      allow create: if isStaff() || isValidCreatorBookingOrOrder(request.resource.data);
       allow update: if isStaff() || isBookingOrOrderParticipant(resource.data);
       allow delete: if isStaff();
     }
@@ -452,19 +521,28 @@ service cloud.firestore {
     }
     match /notifications/{notifId} {
       allow read: if isStaff() || (isSignedIn() && (
-        resource.data.get('userId', '') == request.auth.uid ||
-        resource.data.get('targetUid', '') == request.auth.uid ||
-        resource.data.get('targetUserId', '') == request.auth.uid ||
+        matchesAuthIdentity(resource.data.get('userId', '')) ||
+        matchesAuthIdentity(resource.data.get('targetUid', '')) ||
+        matchesAuthIdentity(resource.data.get('targetUserId', '')) ||
+        matchesAuthIdentity(resource.data.get('targetValue', '')) ||
         resource.data.get('isBroadcast', false) == true ||
-        resource.data.get('targetRole', '') == 'ALL'
+        resource.data.get('targetRole', '') == 'ALL' ||
+        resource.data.get('targetAudience', '') == 'ALL'
       ));
-      allow create: if isStaff() || isSignedIn();
+      allow create: if isStaff() || (
+        isSignedIn() &&
+        request.resource.data.get('isBroadcast', false) != true &&
+        request.resource.data.get('targetRole', '') != 'ALL' &&
+        request.resource.data.get('targetAudience', '') != 'ALL_REGISTERED_USERS' &&
+        !(request.resource.data.get('targetType', '') == 'ALL' && request.resource.data.get('targetAudience', '') == 'ALL')
+      );
       allow update, delete: if isStaff();
     }
     match /payments/{d} {
-      allow read: if isStaff() || (isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.providerId == request.auth.uid));
+      allow read: if isStaff() || (isSignedIn() && (matchesAuthIdentity(resource.data.get('userId', '')) || matchesAuthIdentity(resource.data.get('providerId', ''))));
       allow create: if isStaff() || (
         isSignedIn() &&
+        (!('userId' in request.resource.data) || request.resource.data.userId == '' || matchesAuthIdentity(request.resource.data.userId)) &&
         request.resource.data.amount is number &&
         request.resource.data.amount > 0 &&
         request.resource.data.status in ['PENDING', 'PROCESSING']
@@ -474,119 +552,125 @@ service cloud.firestore {
     match /wallets/{d} {
       allow read: if isStaff() || (isSignedIn() && (
         resource == null ||
-        resource.data.userId == request.auth.uid ||
-        d == ('wallet_' + request.auth.uid)
+        matchesAuthIdentity(resource.data.get('userId', '')) ||
+        d == ('wallet_' + request.auth.uid) ||
+        (('accountId' in request.auth.token) && request.auth.token.accountId is string && d == ('wallet_' + request.auth.token.accountId))
       ));
       allow create, update, delete: if isStaff();
     }
     match /wallet_transactions/{txId} {
-      allow read: if isStaff() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow read: if isStaff() || (isSignedIn() && matchesAuthIdentity(resource.data.get('userId', '')));
       allow create, update, delete: if isStaff();
     }
     match /transactions/{d} {
-      allow read: if isStaff() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow read: if isStaff() || (isSignedIn() && matchesAuthIdentity(resource.data.get('userId', '')));
       allow create, update, delete: if isStaff();
     }
     match /internal_wallets/{d} {
-      allow read: if isStaff() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow read: if isStaff() || (isSignedIn() && matchesAuthIdentity(resource.data.get('userId', '')));
       allow create, update, delete: if isStaff();
     }
 
     // 8. المحادثات والرسائل والتواجد (حصر القراءة والكتابة بأطراف المحادثة فقط)
     match /chat_channels/{channelId} {
       allow read: if isStaff() || (isSignedIn() && (
-        request.auth.uid in resource.data.get('participants', []) ||
-        resource.data.get('userId', '') == request.auth.uid ||
-        resource.data.get('providerId', '') == request.auth.uid
+        isChatParticipant(resource.data.get('participants', [])) ||
+        matchesAuthIdentity(resource.data.get('userId', '')) ||
+        matchesAuthIdentity(resource.data.get('providerId', ''))
       ));
       allow create: if isStaff() || (isSignedIn() && (
-        request.auth.uid in request.resource.data.get('participants', []) ||
-        request.resource.data.get('userId', '') == request.auth.uid
+        isChatParticipant(request.resource.data.get('participants', [])) ||
+        matchesAuthIdentity(request.resource.data.get('userId', '')) ||
+        matchesAuthIdentity(request.resource.data.get('providerId', ''))
       ));
-      allow update: if isStaff() || (isSignedIn() && request.auth.uid in resource.data.get('participants', []));
+      allow update: if isStaff() || (isSignedIn() && (
+        isChatParticipant(resource.data.get('participants', [])) ||
+        matchesAuthIdentity(resource.data.get('userId', '')) ||
+        matchesAuthIdentity(resource.data.get('providerId', ''))
+      ));
       allow delete: if isStaff();
 
       match /messages/{msgId} {
         allow read: if isStaff() || (isSignedIn() &&
-          request.auth.uid in get(/databases/$(db)/documents/chat_channels/$(channelId)).data.get('participants', [])
+          isChatParticipant(get(/databases/$(db)/documents/chat_channels/$(channelId)).data.get('participants', []))
         );
         allow create: if isStaff() || (
           isSignedIn() &&
           request.resource.data.keys().hasAll(['senderId']) &&
-          request.resource.data.senderId == request.auth.uid &&
-          request.auth.uid in get(/databases/$(db)/documents/chat_channels/$(channelId)).data.get('participants', [])
+          matchesAuthIdentity(request.resource.data.senderId) &&
+          isChatParticipant(get(/databases/$(db)/documents/chat_channels/$(channelId)).data.get('participants', []))
         );
         allow update: if isStaff() || (isSignedIn() &&
-          request.auth.uid in get(/databases/$(db)/documents/chat_channels/$(channelId)).data.get('participants', []) &&
-          (resource.data.senderId == request.auth.uid || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'isRead', 'readAt']))
+          isChatParticipant(get(/databases/$(db)/documents/chat_channels/$(channelId)).data.get('participants', [])) &&
+          (matchesAuthIdentity(resource.data.get('senderId', '')) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'isRead', 'readAt']))
         );
         allow delete: if isStaff();
       }
     }
     match /chat_rooms/{roomId} {
-      allow read, update: if isStaff() || (isSignedIn() && request.auth.uid in resource.data.get('participants', []));
-      allow create: if isStaff() || (isSignedIn() && request.auth.uid in request.resource.data.get('participants', []));
+      allow read, update: if isStaff() || (isSignedIn() && isChatParticipant(resource.data.get('participants', [])));
+      allow create: if isStaff() || (isSignedIn() && isChatParticipant(request.resource.data.get('participants', [])));
       allow delete: if isStaff();
       match /messages/{msgId} {
         allow read: if isStaff() || (isSignedIn() &&
-          request.auth.uid in get(/databases/$(db)/documents/chat_rooms/$(roomId)).data.get('participants', [])
+          isChatParticipant(get(/databases/$(db)/documents/chat_rooms/$(roomId)).data.get('participants', []))
         );
         allow create: if isStaff() || (isSignedIn() &&
-          request.resource.data.get('senderId', '') == request.auth.uid &&
-          request.auth.uid in get(/databases/$(db)/documents/chat_rooms/$(roomId)).data.get('participants', [])
+          matchesAuthIdentity(request.resource.data.get('senderId', '')) &&
+          isChatParticipant(get(/databases/$(db)/documents/chat_rooms/$(roomId)).data.get('participants', []))
         );
         allow update, delete: if isStaff();
       }
     }
     match /chats/{chatId} {
-      allow read, update: if isStaff() || (isSignedIn() && request.auth.uid in resource.data.get('participants', []));
-      allow create: if isStaff() || (isSignedIn() && request.auth.uid in request.resource.data.get('participants', []));
+      allow read, update: if isStaff() || (isSignedIn() && isChatParticipant(resource.data.get('participants', [])));
+      allow create: if isStaff() || (isSignedIn() && isChatParticipant(request.resource.data.get('participants', [])));
       allow delete: if isStaff();
       match /messages/{msgId} {
         allow read: if isStaff() || (isSignedIn() &&
-          request.auth.uid in get(/databases/$(db)/documents/chats/$(chatId)).data.get('participants', [])
+          isChatParticipant(get(/databases/$(db)/documents/chats/$(chatId)).data.get('participants', []))
         );
         allow create: if isStaff() || (isSignedIn() &&
-          request.resource.data.get('senderId', '') == request.auth.uid &&
-          request.auth.uid in get(/databases/$(db)/documents/chats/$(chatId)).data.get('participants', [])
+          matchesAuthIdentity(request.resource.data.get('senderId', '')) &&
+          isChatParticipant(get(/databases/$(db)/documents/chats/$(chatId)).data.get('participants', []))
         );
         allow update, delete: if isStaff();
       }
     }
     match /presence/{d} {
       allow read: if isStaff() || isSignedIn();
-      allow create, update: if isStaff() || (isSignedIn() && (d == request.auth.uid || request.resource.data.get('userId', request.auth.uid) == request.auth.uid));
+      allow create, update: if isStaff() || (isSignedIn() && (matchesAuthIdentity(d) || matchesAuthIdentity(request.resource.data.get('userId', request.auth.uid))));
       allow delete: if isStaff();
     }
     match /user_presence/{d} {
       allow read: if isStaff() || isSignedIn();
-      allow create, update: if isStaff() || (isSignedIn() && (d == request.auth.uid || request.resource.data.get('userId', request.auth.uid) == request.auth.uid));
+      allow create, update: if isStaff() || (isSignedIn() && (matchesAuthIdentity(d) || matchesAuthIdentity(request.resource.data.get('userId', request.auth.uid))));
       allow delete: if isStaff();
     }
     match /fcm_tokens/{d} {
-      allow read: if isStaff() || (isSignedIn() && (d == request.auth.uid || resource.data.uid == request.auth.uid));
-      allow create, update: if isStaff() || (isSignedIn() && (d == request.auth.uid || request.resource.data.uid == request.auth.uid));
+      allow read: if isStaff() || (isSignedIn() && (matchesAuthIdentity(d) || matchesAuthIdentity(resource.data.get('uid', ''))));
+      allow create, update: if isStaff() || (isSignedIn() && (matchesAuthIdentity(d) || matchesAuthIdentity(request.resource.data.get('uid', ''))));
       allow delete: if isStaff();
     }
     match /devices/{d} {
       allow read: if isStaff() || (isSignedIn() && (
         resource == null ||
-        resource.data.get('userId', '') == request.auth.uid ||
-        resource.data.get('uid', '') == request.auth.uid
+        matchesAuthIdentity(resource.data.get('userId', '')) ||
+        matchesAuthIdentity(resource.data.get('uid', ''))
       ));
       allow create, update: if isStaff() || (isSignedIn() && (
-        request.resource.data.get('userId', request.auth.uid) == request.auth.uid ||
-        request.resource.data.get('uid', request.auth.uid) == request.auth.uid
+        matchesAuthIdentity(request.resource.data.get('userId', request.auth.uid)) ||
+        matchesAuthIdentity(request.resource.data.get('uid', request.auth.uid))
       ));
       allow delete: if isStaff();
     }
     match /calls/{d} {
       allow read, update: if isStaff() || (isSignedIn() && (
-        resource.data.get('callerId', '') == request.auth.uid ||
-        resource.data.get('receiverId', '') == request.auth.uid ||
-        resource.data.get('calleeId', '') == request.auth.uid
+        matchesAuthIdentity(resource.data.get('callerId', '')) ||
+        matchesAuthIdentity(resource.data.get('receiverId', '')) ||
+        matchesAuthIdentity(resource.data.get('calleeId', ''))
       ));
-      allow create: if isStaff() || (isSignedIn() && request.resource.data.get('callerId', request.auth.uid) == request.auth.uid);
+      allow create: if isStaff() || (isSignedIn() && matchesAuthIdentity(request.resource.data.get('callerId', request.auth.uid)));
       allow delete: if isStaff();
     }
     match /payment_wallets/{d} {
@@ -599,19 +683,19 @@ service cloud.firestore {
     }
     match /job_listings/{d} {
       allow read: if true;
-      allow create: if isStaff() || (isSignedIn() && (!('ownerId' in request.resource.data) || request.resource.data.ownerId == request.auth.uid));
+      allow create: if isStaff() || (isSignedIn() && (!('ownerId' in request.resource.data) || matchesAuthIdentity(request.resource.data.ownerId)));
       allow update: if isStaff() || canModifyLegacyOrOwnedEntity(resource.data);
       allow delete: if isStaff() || isEntityOwner(resource.data);
     }
     match /job_applications/{d} {
       allow read: if isStaff() || (isSignedIn() && (
-        resource.data.get('applicantId', '') == request.auth.uid ||
-        resource.data.get('userId', '') == request.auth.uid ||
-        resource.data.get('uid', '') == request.auth.uid ||
-        resource.data.get('employerId', '') == request.auth.uid ||
-        resource.data.get('ownerId', '') == request.auth.uid
+        matchesAuthIdentity(resource.data.get('applicantId', '')) ||
+        matchesAuthIdentity(resource.data.get('userId', '')) ||
+        matchesAuthIdentity(resource.data.get('uid', '')) ||
+        matchesAuthIdentity(resource.data.get('employerId', '')) ||
+        matchesAuthIdentity(resource.data.get('ownerId', ''))
       ));
-      allow create: if isStaff() || (isSignedIn() && request.resource.data.get('applicantId', request.auth.uid) == request.auth.uid);
+      allow create: if isStaff() || (isSignedIn() && matchesAuthIdentity(request.resource.data.get('applicantId', request.auth.uid)));
       allow update, delete: if isStaff() || isEntityOwner(resource.data);
     }
 
@@ -620,6 +704,7 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isStaff() || (
         isSignedIn() &&
+        (!('userId' in request.resource.data) || request.resource.data.userId == '' || matchesAuthIdentity(request.resource.data.userId)) &&
         request.resource.data.rating is number &&
         request.resource.data.rating >= 1 &&
         request.resource.data.rating <= 5
@@ -630,6 +715,7 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isStaff() || (
         isSignedIn() &&
+        (!('userId' in request.resource.data) || request.resource.data.userId == '' || matchesAuthIdentity(request.resource.data.userId)) &&
         request.resource.data.rating is number &&
         request.resource.data.rating >= 1 &&
         request.resource.data.rating <= 5
@@ -657,7 +743,7 @@ service cloud.firestore {
       allow read, write: if isStaff();
     }
     match /reports/{d} {
-      allow read: if isStaff() || (isSignedIn() && resource.data.reporterId == request.auth.uid);
+      allow read: if isStaff() || (isSignedIn() && matchesAuthIdentity(resource.data.get('reporterId', '')));
       allow create: if isStaff() || isSignedIn();
       allow update, delete: if isStaff();
     }
@@ -685,7 +771,14 @@ service cloud.firestore {
       allow create: if isStaff() || (
         isSignedIn() &&
         d == 'versions' &&
-        request.resource.data.keys().size() <= 30
+        request.resource.data.keys().hasOnly([
+          'providers', 'stores', 'properties', 'products', 'jobs', 'job_listings',
+          'categories', 'cities', 'banners', 'offers', 'coupons',
+          'custom_profile_tabs', 'color_themes', 'job_seekers', 'ai_guides',
+          'settings', 'booking_fields', 'distribution_mode',
+          'admin_permissions_matrix', 'quick_service', 'payment_config',
+          'auto_routing', 'registration_forms', 'platform_sections', 'updatedAt'
+        ])
       );
       allow update: if isStaff() || (
         isSignedIn() &&

@@ -60,7 +60,9 @@ class SyncWorker(
             try {
                 com.serviseyem.data.LocalAppCacheManager(applicationContext).pruneStaleCache()
                 com.serviseyem.utils.OfflineTileInterceptor.pruneCacheIfNeeded(applicationContext)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w(TAG, "Cache cleanup warning: ${e.message}")
+            }
 
             if (queueSuccess) {
                 Result.success()

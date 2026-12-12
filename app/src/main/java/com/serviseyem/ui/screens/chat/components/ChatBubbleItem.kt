@@ -300,7 +300,10 @@ fun ChatBubbleItem(
                 }
 
                 // Replying quote preview
-                if (!message.replyToText.isNullOrBlank()) {
+                val displayReplyText = remember(message.replyToText, message.channelId) {
+                    message.getDecryptedReplyToText()
+                }
+                if (!displayReplyText.isNullOrBlank()) {
                     Surface(
                         color = Color.Black.copy(alpha = 0.25f),
                         shape = RoundedCornerShape(8.dp),
@@ -321,7 +324,7 @@ fun ChatBubbleItem(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = message.replyToText,
+                                text = displayReplyText,
                                 fontSize = 11.sp,
                                 color = Color.LightGray,
                                 maxLines = 1,

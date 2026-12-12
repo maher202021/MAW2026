@@ -163,8 +163,8 @@ internal fun LazyListScope.adminSecurityAndSystemSections(
         }
         "PASSWORDS_RESET" -> {
             item {
-                Text("🔑 لوحة تعيين وإعادة ضبط كلمات المرور (عرض الحسابات وكلمات المرور السابقة)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
-                Text("يتم عرض كافة الحسابات والمسجلين في الأقسام مع كلمات المرور الخاصة بهم مباشرة دون الحاجة للبحث اليدوي:", fontSize = 11.sp, color = themeColors.textSecondary)
+                Text("🔑 لوحة تعيين وإعادة ضبط كلمات المرور (حماية وتشفير الحسابات)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
+                Text("يتم عرض كافة الحسابات المسجلة في الأقسام لإعادة تعيين كلمات المرور بأمان مع إخفاء كلمات المرور المشفرة:", fontSize = 11.sp, color = themeColors.textSecondary)
                 Spacer(modifier = Modifier.height(8.dp))
             }
 

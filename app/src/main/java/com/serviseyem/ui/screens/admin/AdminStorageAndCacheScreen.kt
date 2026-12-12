@@ -50,6 +50,20 @@ fun AdminStorageAndCacheScreenContent(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val adminRole by viewModel.adminRole.collectAsState()
+    val supervisorPermissions by viewModel.currentSupervisorPermissions.collectAsState()
+    val adminMatrix by viewModel.adminPermissionsMatrix.collectAsState()
+
+    if (!com.serviseyem.utils.PermissionGuard.hasTabAccess(
+            roleStr = adminRole,
+            tabId = "STORAGE_QUOTA",
+            supervisorPermissions = supervisorPermissions,
+            adminMatrix = adminMatrix
+        )
+    ) {
+        com.serviseyem.utils.PermissionGuard.UnauthorizedView()
+        return
+    }
 
     var cacheSizeText by remember { mutableStateOf("جاري الحساب...") }
 
@@ -70,6 +84,7 @@ fun AdminStorageAndCacheScreenContent(
     val bookings by viewModel.bookings.collectAsState()
     val reports by viewModel.reports.collectAsState()
     val banners by viewModel.banners.collectAsState()
+    val chatChannels by viewModel.chatChannels.collectAsState()
 
     LaunchedEffect(Unit) {
         val bytes = try {
@@ -87,7 +102,7 @@ fun AdminStorageAndCacheScreenContent(
         Triple("jobs", "💼 قسم إعلانات الوظائف", jobs.size),
         Triple("providers", "👤 قسم الفنيين ومقدمي الخدمات", providers.size),
         Triple("bookings", "📅 قسم الحجوزات والمواعيد", bookings.size),
-        Triple("chat_channels", "💬 قسم المحادثات والشات", 14),
+        Triple("chat_channels", "💬 قسم المحادثات والشات", chatChannels.size),
         Triple("banners", "📢 قسم الإعلانات والبنرات", banners.size),
         Triple("reports", "⚠️ قسم البلاغات والشكاوى", reports.size)
     )

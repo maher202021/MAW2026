@@ -100,7 +100,7 @@ object OfflineTileInterceptor {
     private val OSM_TILE_REGEX = Regex("^/(?:[^/]+/)*(\\d{1,2})/(\\d+)/(\\d+)(?:@\\dx)?\\.(png|jpg|jpeg|webp)$", RegexOption.IGNORE_CASE)
     private val ESRI_ZYX_REGEX = Regex("^/.*/tile/(\\d{1,2})/(\\d+)/(\\d+)$", RegexOption.IGNORE_CASE)
 
-    const val CACHE_VERSION = 3
+    const val CACHE_VERSION = 4
     private const val PREFS_NAME = "tile_cache_prefs"
     private const val KEY_CACHE_VERSION = "cache_version"
     private const val TILE_TTL_MS = 14L * 24L * 60L * 60L * 1000L
@@ -199,10 +199,12 @@ object OfflineTileInterceptor {
         return File(tileCacheDir(context), "xy_cache/$bucket/$z/$x/$y.tile")
     }
 
-    private fun layerBucket(host: String, path: String): String {
+    internal fun layerBucket(host: String, path: String): String {
         val h = host.lowercase()
         val p = path.lowercase()
         return when {
+            p.contains("world_transportation") -> "esri_roads"
+            p.contains("world_boundaries_and_places") -> "esri_labels"
             p.contains("world_imagery") || h.contains("eox.at") || h.contains("earthdata.nasa") || h.contains("wayback") -> "sat"
             h.contains("opentopomap") || p.contains("world_topo_map") -> "topo"
             else -> "osm"
@@ -790,90 +792,95 @@ object OfflineTileInterceptor {
             return null
         }
 
-        // 3.5 فحص مهلة التبريد (Circuit Breaker) للخادم المعطّل لتفادي الانتظار والتقطيع
-        val cooldownUntil = hostCooldownUntilMs[host] ?: 0L
-        if (nowMs < cooldownUntil) {
-            if (staleCachedBytes != null) {
-                return image(mimeOf(staleCachedBytes), staleCachedBytes)
-            }
-            if (coords != null && isBaseVectorOrSatellite) {
+        val candidateUrls: List<String> = buildList {
+            add(fullUrl)
+            if (coords != null) {
                 val (z, x, y) = coords
-                readWithOverZoom(context, z, x, y, includeBundledLowZoom = true, layerBucket = bucket)?.let { bytes ->
-                    val mime = mimeOf(bytes)
-                    ramTileCache.put(ramKey, mime to bytes)
-                    return image(mime, bytes)
+                when (bucket) {
+                    "sat" -> {
+                        val clarity = "https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/$z/$y/$x"
+                        val worldImg = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x"
+                        val eox = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/g/$z/$y/$x.jpg"
+                        if (clarity != fullUrl) add(clarity)
+                        if (worldImg != fullUrl) add(worldImg)
+                        if (eox != fullUrl && z <= 14) add(eox)
+                    }
+                    "osm" -> {
+                        val osmFr = "https://a.tile.openstreetmap.fr/osmfr/$z/$x/$y.png"
+                        val esriSt = "https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/$z/$y/$x"
+                        val osmOrg = "https://tile.openstreetmap.org/$z/$x/$y.png"
+                        if (esriSt != fullUrl) add(esriSt)
+                        if (osmFr != fullUrl) add(osmFr)
+                        if (osmOrg != fullUrl) add(osmOrg)
+                    }
+                    "topo" -> {
+                        val esriTopo = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/$z/$y/$x"
+                        if (esriTopo != fullUrl) add(esriTopo)
+                    }
                 }
             }
-            return null
         }
 
-        // 4. جلب سريع من الإنترنت + حفظ في RAM والقرص + Fallback فوري عند الفشل
-        var conn: HttpURLConnection? = null
-        return try {
-            val zLevel = coords?.first ?: 5
-            conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = if (zLevel <= 3) 1_500 else 2_500
-                readTimeout = if (zLevel <= 3) 2_000 else 3_500
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "AlYemenServicesApp/1.3 (Android; OpenStreetMap)")
+        // 4. جلب سريع من الإنترنت عبر المرايا البديلة + حفظ في RAM والقرص + Over-zoom Fallback عند الفشل
+        val zLevel = coords?.first ?: 5
+        for (targetUrl in candidateUrls) {
+            val targetHost = runCatching { URL(targetUrl).host.lowercase() }.getOrDefault(host)
+            val targetCooldownUntil = hostCooldownUntilMs[targetHost] ?: 0L
+            if (nowMs < targetCooldownUntil) {
+                continue
             }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                if (code == 403 || code == 429 || code >= 500) {
-                    hostCooldownUntilMs[host] = System.currentTimeMillis() + HOST_COOLDOWN_MS
-                }
-                if (staleCachedBytes != null) {
-                    return image(mimeOf(staleCachedBytes), staleCachedBytes)
-                }
-                if (coords != null && isBaseVectorOrSatellite) {
-                    val (z, x, y) = coords
-                    readWithOverZoom(context, z, x, y, includeBundledLowZoom = true, layerBucket = bucket)?.let { bytes ->
-                        val mime = mimeOf(bytes)
-                        ramTileCache.put(ramKey, mime to bytes)
-                        return image(mime, bytes)
-                    }
-                }
-                return null
-            }
-            val ct = conn.contentType
-            val bytes = conn.inputStream.use { it.readBytes() }
-            if (!isCacheable(host, ct, bytes)) {
-                if (staleCachedBytes != null) return image(mimeOf(staleCachedBytes), staleCachedBytes)
-                if (coords != null && isBaseVectorOrSatellite) {
-                    val (z, x, y) = coords
-                    readWithOverZoom(context, z, x, y, includeBundledLowZoom = true, layerBucket = bucket)?.let { oz ->
-                        val mime = mimeOf(oz)
-                        ramTileCache.put(ramKey, mime to oz)
-                        return image(mime, oz)
-                    }
-                }
-                return null
-            }
-            hostCooldownUntilMs.remove(host)
-            val mime = mimeOf(bytes)
-            ramTileCache.put(ramKey, mime to bytes)
-            persistTileToDisk(context, cacheFile, xyFile, bytes)
-            image(mime, bytes)
-        } catch (_: Exception) {
-            hostCooldownUntilMs[host] = System.currentTimeMillis() + HOST_COOLDOWN_MS
-            if (staleCachedBytes != null) {
-                return image(mimeOf(staleCachedBytes), staleCachedBytes)
-            }
-            if (coords != null && isBaseVectorOrSatellite) {
-                val (z, x, y) = coords
-                readWithOverZoom(context, z, x, y, includeBundledLowZoom = true, layerBucket = bucket)?.let { bytes ->
-                    val mime = mimeOf(bytes)
-                    ramTileCache.put(ramKey, mime to bytes)
-                    return image(mime, bytes)
-                }
-            }
-            null
-        } finally {
+            var conn: HttpURLConnection? = null
             try {
-                conn?.disconnect()
+                conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = if (zLevel <= 3) 2_500 else 5_000
+                    readTimeout = if (zLevel <= 3) 3_500 else 7_000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "AlYemenServicesApp/1.3 (Android; OpenStreetMap)")
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    if (code == 403 || code == 429 || code >= 500) {
+                        hostCooldownUntilMs[targetHost] = System.currentTimeMillis() + HOST_COOLDOWN_MS
+                    }
+                    continue
+                }
+                val ct = conn.contentType
+                val bytes = conn.inputStream.use { it.readBytes() }
+                if (!isCacheable(targetHost, ct, bytes)) {
+                    continue
+                }
+                hostCooldownUntilMs.remove(targetHost)
+                val mime = mimeOf(bytes)
+                ramTileCache.put(ramKey, mime to bytes)
+                persistTileToDisk(context, cacheFile, xyFile, bytes)
+                return image(mime, bytes)
             } catch (_: Exception) {
+                hostCooldownUntilMs[targetHost] = System.currentTimeMillis() + HOST_COOLDOWN_MS
+            } finally {
+                runCatching { conn?.disconnect() }
             }
         }
+
+        if (staleCachedBytes != null) {
+            return image(mimeOf(staleCachedBytes), staleCachedBytes)
+        }
+        if (coords != null && isBaseVectorOrSatellite) {
+            val (z, x, y) = coords
+            readWithOverZoom(
+                context = context,
+                z = z,
+                x = x,
+                y = y,
+                includeBundledLowZoom = true,
+                layerBucket = bucket,
+                allowCoordCacheFallback = true
+            )?.let { oz ->
+                val mime = mimeOf(oz)
+                ramTileCache.put(ramKey, mime to oz)
+                return image(mime, oz)
+            }
+        }
+        return null
     }
 
     /**

@@ -189,8 +189,8 @@ fun RealLeafletMapView(
                             loadWithOverviewMode = true
                             useWideViewPort = true
                             allowFileAccess = true
-                            allowContentAccess = true
-                            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                            allowContentAccess = false
+                            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         }
 
                         addJavascriptInterface(object {

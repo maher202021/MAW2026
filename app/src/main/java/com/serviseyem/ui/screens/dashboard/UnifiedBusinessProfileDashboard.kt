@@ -38,53 +38,104 @@ fun UnifiedBusinessProfileDashboard(
     val properties by viewModel.properties.collectAsState()
     val jobs by viewModel.jobs.collectAsState()
     val currentPhone by viewModel.currentUserPhone.collectAsState()
+    val currentUserId by viewModel.currentUserId.collectAsState()
+    val joinPhoneState by viewModel.joinRequestPhone.collectAsState()
+    val adminRole by viewModel.adminRole.collectAsState()
 
-    val cleanId = providerId.trim().replace(" ", "").replace("+", "")
+    val normalizedUserPhone = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(currentPhone)
+    val normalizedJoinPhone = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(joinPhoneState)
+    val cleanUserId = currentUserId.trim().takeIf { it.isNotBlank() && !it.equals("guest", ignoreCase = true) }.orEmpty()
+    val isStaffAccess = adminRole.uppercase().trim() in setOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR")
+
+    fun matchesPhoneOrId(entityId: String, entityOwnerId: String, entityPhone: String): Boolean {
+        if (isStaffAccess) return true
+        val normEntityPhone = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(entityPhone)
+        val phoneMatch = (normalizedUserPhone.isNotBlank() && normEntityPhone == normalizedUserPhone) ||
+            (normalizedJoinPhone.isNotBlank() && normEntityPhone == normalizedJoinPhone)
+        val idMatch = cleanUserId.isNotBlank() && (
+            entityId.trim() == cleanUserId ||
+                entityOwnerId.trim() == cleanUserId
+            )
+        return phoneMatch || idMatch
+    }
+
+    val cleanId = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(providerId)
     val targetProvId = viewModel.selectedProvider?.id?.takeIf { it.isNotBlank() } ?: providerId
     val targetStoreId = viewModel.selectedStore?.id?.takeIf { it.isNotBlank() } ?: providerId
     val targetPropId = viewModel.selectedProperty?.id?.takeIf { it.isNotBlank() } ?: providerId
     val targetJobId = viewModel.selectedJob?.id?.takeIf { it.isNotBlank() } ?: providerId
 
-    val activeProvider = remember(providers, targetProvId, cleanId, viewModel.selectedProvider) {
-        providers.find {
+    val activeProvider = remember(providers, targetProvId, cleanId, viewModel.selectedProvider, cleanUserId, normalizedUserPhone, normalizedJoinPhone, isStaffAccess) {
+        val candidate = providers.find {
             it.id == targetProvId ||
-                (cleanId.isNotBlank() && it.phone.trim().replace(" ", "").replace("+", "") == cleanId)
+                (cleanId.isNotBlank() && com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(it.phone) == cleanId)
         } ?: viewModel.selectedProvider
+        candidate?.takeIf { matchesPhoneOrId(it.id, "", it.phone) }
     }
-    val activeStore = remember(stores, targetStoreId, cleanId, viewModel.selectedStore) {
-        stores.find { s ->
+    val activeStore = remember(stores, targetStoreId, cleanId, viewModel.selectedStore, cleanUserId, normalizedUserPhone, normalizedJoinPhone, isStaffAccess) {
+        val candidate = stores.find { s ->
             s.id == targetStoreId || s.ownerId == targetStoreId ||
                 (cleanId.isNotBlank() && (
-                    s.phone.trim().replace(" ", "").replace("+", "") == cleanId ||
-                        s.ownerId.trim().replace(" ", "").replace("+", "") == cleanId
+                    com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(s.phone) == cleanId ||
+                        com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(s.ownerId) == cleanId
                     ))
         } ?: viewModel.selectedStore
+        candidate?.takeIf { matchesPhoneOrId(it.id, it.ownerId, it.phone) }
     }
-    val activeProperty = remember(properties, targetPropId, cleanId, viewModel.selectedProperty) {
-        properties.find { p ->
+    val activeProperty = remember(properties, targetPropId, cleanId, viewModel.selectedProperty, cleanUserId, normalizedUserPhone, normalizedJoinPhone, isStaffAccess) {
+        val candidate = properties.find { p ->
             p.id == targetPropId ||
                 (cleanId.isNotBlank() && (
-                    p.phone.trim().replace(" ", "").replace("+", "") == cleanId ||
-                        p.ownerId.trim().replace(" ", "").replace("+", "") == cleanId
+                    com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(p.phone) == cleanId ||
+                        com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(p.ownerId) == cleanId
                     ))
         } ?: viewModel.selectedProperty
+        candidate?.takeIf { matchesPhoneOrId(it.id, it.ownerId, it.phone) }
     }
-    val activeJob = remember(jobs, targetJobId, cleanId, viewModel.selectedJob) {
-        jobs.find { j ->
-            j.id == targetJobId ||
-                (cleanId.isNotBlank() && j.phone.trim().replace(" ", "").replace("+", "") == cleanId)
+    val activeJob = remember(jobs, targetJobId, cleanId, viewModel.selectedJob, cleanUserId, normalizedUserPhone, normalizedJoinPhone, isStaffAccess) {
+        val candidate = jobs.find { j ->
+            j.id == targetJobId || j.ownerId == targetJobId ||
+                (cleanId.isNotBlank() && com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(j.phone) == cleanId)
         } ?: viewModel.selectedJob
+        candidate?.takeIf { matchesPhoneOrId(it.id, it.ownerId, it.phone) }
+    }
+
+    @Composable
+    fun UnauthorizedDashboardView() {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(themeColors.background)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "🔒 غير مصرح بالوصول لهذه اللوحة",
+                    color = themeColors.textPrimary,
+                    fontSize = 16.sp
+                )
+                Text(
+                    text = "يرجى تسجيل الدخول بحساب مالك المنشأة أو الفني للتحكم في لوحة الإدارة الخاصة بك.",
+                    color = themeColors.textSecondary,
+                    fontSize = 12.sp
+                )
+                androidx.compose.material3.Button(onClick = { viewModel.goBack() }) {
+                    Text("رجوع")
+                }
+            }
+        }
     }
 
     when (accountType) {
         "RESTAURANT" -> {
-            val store = activeStore ?: StoreEntity(
-                id = providerId.ifBlank { "store_rest" },
-                name = "مطعم ومقهى",
-                phone = currentPhone,
-                sectionId = "restaurants",
-                cityId = "صنعاء"
-            )
+            val store = activeStore ?: run {
+                UnauthorizedDashboardView()
+                return
+            }
             val acc = UnifiedBusinessAccount.fromStore(store, "restaurants")
             RestaurantDashboard(account = acc, viewModel = viewModel, themeColors = themeColors, onBackClick = { viewModel.goBack() })
         }
@@ -92,59 +143,53 @@ fun UnifiedBusinessProfileDashboard(
             val acc = when {
                 activeStore != null -> UnifiedBusinessAccount.fromStore(activeStore, "medical")
                 activeProvider != null -> UnifiedBusinessAccount.fromProvider(activeProvider).copy(businessType = com.serviseyem.data.BusinessType.MEDICAL)
-                else -> UnifiedBusinessAccount.fromStore(
-                    StoreEntity(
-                        id = providerId.ifBlank { "med_center" },
-                        name = "مركز طبي / عيادة",
-                        phone = currentPhone,
-                        sectionId = "medical",
-                        cityId = "صنعاء"
-                    ),
-                    "medical"
-                )
+                else -> {
+                    UnauthorizedDashboardView()
+                    return
+                }
             }
             MedicalDashboard(account = acc, viewModel = viewModel, themeColors = themeColors, onBackClick = { viewModel.goBack() })
         }
         "STORE" -> {
-            val store = activeStore ?: StoreEntity(
-                id = providerId.ifBlank { "store_general" },
-                name = "متجر تجاري",
-                phone = currentPhone,
-                sectionId = "stores",
-                cityId = "صنعاء"
-            )
+            val store = activeStore ?: run {
+                UnauthorizedDashboardView()
+                return
+            }
             val acc = UnifiedBusinessAccount.fromStore(store, "stores")
             StoreDashboard(account = acc, viewModel = viewModel, themeColors = themeColors, onBackClick = { viewModel.goBack() })
         }
         "REAL_ESTATE" -> {
-            val prop = activeProperty ?: PropertyEntity(
-                id = providerId.ifBlank { "prop_general" },
-                title = "مكتب عقاري واستثماري",
-                phone = currentPhone,
-                cityId = "صنعاء"
-            )
+            val prop = activeProperty ?: run {
+                UnauthorizedDashboardView()
+                return
+            }
             val acc = UnifiedBusinessAccount.fromProperty(prop)
             PropertyDashboard(account = acc, viewModel = viewModel, themeColors = themeColors, onBackClick = { viewModel.goBack() })
         }
         "JOB_POSTER" -> {
-            val acc = UnifiedBusinessAccount(
-                id = activeJob?.id ?: activeStore?.id ?: activeProvider?.id ?: providerId.ifBlank { "job_poster_1" },
-                name = activeJob?.companyName?.ifBlank { activeJob.title } ?: activeStore?.name ?: activeProvider?.name ?: "مسؤول التوظيف والفرص",
-                phone = activeJob?.phone?.ifBlank { currentPhone } ?: activeStore?.phone ?: activeProvider?.phone ?: currentPhone,
-                cityId = activeJob?.cityId?.ifBlank { "صنعاء" } ?: activeStore?.cityId ?: activeProvider?.cityId ?: "صنعاء",
-                description = activeJob?.description ?: activeStore?.description ?: activeProvider?.profession ?: "",
-                businessType = com.serviseyem.data.BusinessType.JOB_POSTER
-            )
+            val acc = when {
+                activeJob != null -> UnifiedBusinessAccount(
+                    id = activeJob.id,
+                    name = activeJob.companyName.ifBlank { activeJob.title },
+                    phone = activeJob.phone.ifBlank { currentPhone },
+                    cityId = activeJob.cityId.ifBlank { "صنعاء" },
+                    description = activeJob.description,
+                    businessType = com.serviseyem.data.BusinessType.JOB_POSTER
+                )
+                activeStore != null -> UnifiedBusinessAccount.fromStore(activeStore, "jobs").copy(businessType = com.serviseyem.data.BusinessType.JOB_POSTER)
+                activeProvider != null -> UnifiedBusinessAccount.fromProvider(activeProvider).copy(businessType = com.serviseyem.data.BusinessType.JOB_POSTER)
+                else -> {
+                    UnauthorizedDashboardView()
+                    return
+                }
+            }
             JobPosterDashboard(account = acc, viewModel = viewModel, themeColors = themeColors, onBackClick = { viewModel.goBack() })
         }
         else -> { // TECHNICIAN or default
-            val prov = activeProvider ?: ProviderEntity(
-                id = providerId.ifBlank { "tech_provider" },
-                name = "لوحة تحكم الفني",
-                phone = currentPhone,
-                categoryId = "technician",
-                area = "صنعاء"
-            )
+            val prov = activeProvider ?: run {
+                UnauthorizedDashboardView()
+                return
+            }
             val acc = UnifiedBusinessAccount.fromProvider(prov)
             TechnicianDashboard(account = acc, viewModel = viewModel, themeColors = themeColors, onBackClick = { viewModel.goBack() })
         }

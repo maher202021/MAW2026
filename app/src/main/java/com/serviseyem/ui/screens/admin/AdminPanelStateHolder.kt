@@ -234,18 +234,20 @@ internal fun rememberAdminPanelState(
     adminRole: String,
     settingsState: AdminSettingsEntity
 ): AdminPanelState {
+    val normalizedRole = adminRole.uppercase().trim()
+    val hasStaffAccess = normalizedRole in setOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR")
     val state = remember {
         AdminPanelState(
-            initialAuthorized = adminRole != "GUEST",
-            initialSubTab = if (adminRole == "OWNER") "BACKDOOR" else "REG_REQ",
+            initialAuthorized = hasStaffAccess,
+            initialSubTab = if (normalizedRole == "OWNER") "BACKDOOR" else "REG_REQ",
             settingsState = settingsState
         )
     }
 
     // Keep auth & settings-bound sliders/switches synced identically to the original remember(key) calls
-    remember(adminRole) {
-        state.isAuthorized = adminRole != "GUEST"
-        state.activeSubTab = if (adminRole == "OWNER") "BACKDOOR" else "REG_REQ"
+    remember(normalizedRole) {
+        state.isAuthorized = hasStaffAccess
+        state.activeSubTab = if (normalizedRole == "OWNER") "BACKDOOR" else "REG_REQ"
         true
     }
     remember(settingsState.chatSize) { state.editChatIconSize = settingsState.chatSize.toFloat(); true }
