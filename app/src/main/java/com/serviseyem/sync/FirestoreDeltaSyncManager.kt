@@ -12,14 +12,16 @@ import com.google.firebase.firestore.SetOptions
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 🚀 محرك المزامنة التفاضلية ذو الطبقتين (Spark Free-Tier Optimization Engine)
- * الطبقة 1: مستند إصدار خفيف meta/versions (قراءة واحدة صغيرة لكل دورة مع Cooldown 60 ثانية).
+ * الطبقة 1: مستند إصدار خفيف meta/versions (قراءة واحدة صغيرة لكل دورة مع Cooldown لحماية الحصة).
  * الطبقة 2: استعلام تفاضلي بحقل updatedAt بحد أقصى DEFAULT_DELTA_LIMIT = 20 ودمجه في الكاش المحلي.
  */
 object FirestoreDeltaSyncManager {
@@ -29,7 +31,8 @@ object FirestoreDeltaSyncManager {
     private const val META_COLLECTION = "meta"
     private const val VERSIONS_DOC = "versions"
     const val DEFAULT_DELTA_LIMIT: Long = 20L
-    private const val VERSIONS_COOLDOWN_MS: Long = 60_000L
+    private const val VERSIONS_COOLDOWN_MS: Long = 180_000L // 3 دقائق بين قراءات meta/versions التلقائية
+    private const val BASELINE_ZERO_VER_TTL_MS: Long = 20 * 60_000L // 20 دقيقة كفترة تهدئة عند وجود كاش وعدم وجود إصدار بعيد
 
     private val versionsMutex = Mutex()
     private val cachedRemoteVersions = ConcurrentHashMap<String, Long>()
@@ -234,7 +237,7 @@ object FirestoreDeltaSyncManager {
         force: Boolean = false,
         supportsHardDelete: Boolean = false,
         limit: Long = DEFAULT_DELTA_LIMIT
-    ): List<T> {
+    ): List<T> = withContext(Dispatchers.IO) {
         val sp = context?.let { prefs(it) }
         var cached = sp?.let { readCachedList(it, "cache_$versionKey", clazz) } ?: emptyList()
 
@@ -258,13 +261,19 @@ object FirestoreDeltaSyncManager {
         val remoteVer = versions[versionKey] ?: 0L
         val localVer = sp?.getLong("ver_$versionKey", 0L) ?: 0L
         val lastSyncTime = sp?.getLong("ts_$versionKey", 0L) ?: 0L
+        val lastAttemptTime = sp?.getLong("attempt_$versionKey", 0L) ?: 0L
+        val now = System.currentTimeMillis()
 
         // 1. إذا تطابق الإصدار والكاش متوفر: 0 قراءات من المجموعة نهائياً!
         if (!force && remoteVer > 0L && remoteVer == localVer && cached.isNotEmpty()) {
-            return if (sortComparator != null) cached.sortedWith(sortComparator) else cached
+            return@withContext if (sortComparator != null) cached.sortedWith(sortComparator) else cached
+        }
+        // 1-ب. درع التهدئة عند عدم تهيئة الإصدار عن بُعد (remoteVer == 0L) مع وجود كاش حديث
+        if (!force && remoteVer == 0L && cached.isNotEmpty() && lastAttemptTime > 0L && (now - lastAttemptTime) < BASELINE_ZERO_VER_TTL_MS) {
+            return@withContext if (sortComparator != null) cached.sortedWith(sortComparator) else cached
         }
 
-        val now = System.currentTimeMillis()
+        sp?.edit()?.putLong("attempt_$versionKey", now)?.apply()
         var mergedResult: List<T> = cached
         var newestTs: Long = lastSyncTime
 
@@ -412,7 +421,7 @@ object FirestoreDeltaSyncManager {
             }
         }
 
-        return mergedResult
+        return@withContext mergedResult
     }
 
     /**
@@ -422,8 +431,8 @@ object FirestoreDeltaSyncManager {
         db: FirebaseFirestore,
         versionKey: String,
         items: List<T>
-    ) {
-        if (versionKey.isBlank() || items.isEmpty()) return
+    ) = withContext(Dispatchers.IO) {
+        if (versionKey.isBlank() || items.isEmpty()) return@withContext
         try {
             val type = Types.newParameterizedType(List::class.java, items.first().javaClass)
             val adapter = moshi.adapter<List<T>>(type)
@@ -458,19 +467,24 @@ object FirestoreDeltaSyncManager {
         versionKey: String,
         force: Boolean = false,
         limit: Long = DEFAULT_DELTA_LIMIT
-    ): List<Map<String, Any>> {
+    ): List<Map<String, Any>> = withContext(Dispatchers.IO) {
         val sp = context?.let { prefs(it) }
         val versions = fetchRemoteVersions(db, force = force)
         val remoteVer = versions[versionKey] ?: 0L
         val localVer = sp?.getLong("ver_$versionKey", 0L) ?: 0L
         val lastSyncTime = sp?.getLong("ts_$versionKey", 0L) ?: 0L
+        val lastAttemptTime = sp?.getLong("attempt_$versionKey", 0L) ?: 0L
+        val now = System.currentTimeMillis()
 
         val cached = sp?.let { readCachedMapList(it, "cache_$versionKey") } ?: emptyList()
         if (!force && remoteVer > 0L && remoteVer == localVer && cached.isNotEmpty()) {
-            return cached
+            return@withContext cached
+        }
+        if (!force && remoteVer == 0L && cached.isNotEmpty() && lastAttemptTime > 0L && (now - lastAttemptTime) < BASELINE_ZERO_VER_TTL_MS) {
+            return@withContext cached
         }
 
-        val now = System.currentTimeMillis()
+        sp?.edit()?.putLong("attempt_$versionKey", now)?.apply()
         var merged = cached
         var newestTs = lastSyncTime
         try {
@@ -531,7 +545,7 @@ object FirestoreDeltaSyncManager {
         } catch (e: Exception) {
             Log.w(TAG, "Map delta sync error for $collection: ${e.message}")
         }
-        return merged
+        return@withContext merged
     }
 
     /**
@@ -544,21 +558,28 @@ object FirestoreDeltaSyncManager {
         docId: String,
         versionKey: String,
         force: Boolean = false
-    ): Map<String, Any>? {
+    ): Map<String, Any>? = withContext(Dispatchers.IO) {
         val sp = context?.let { prefs(it) }
         val cacheKey = "doc_${collection}_$docId"
         val verPrefKey = "ver_${versionKey}_$docId"
+        val attemptPrefKey = "attempt_${versionKey}_$docId"
 
         val versions = fetchRemoteVersions(db, force = force)
         val remoteVer = versions[versionKey] ?: 0L
         val localVer = sp?.getLong(verPrefKey, 0L) ?: 0L
+        val lastAttemptTime = sp?.getLong(attemptPrefKey, 0L) ?: 0L
+        val now = System.currentTimeMillis()
         val cached = sp?.let { readCachedMap(it, cacheKey) }
 
         if (!force && remoteVer > 0L && remoteVer == localVer && cached != null) {
-            return cached
+            return@withContext cached
+        }
+        if (!force && remoteVer == 0L && cached != null && lastAttemptTime > 0L && (now - lastAttemptTime) < BASELINE_ZERO_VER_TTL_MS) {
+            return@withContext cached
         }
 
-        return try {
+        sp?.edit()?.putLong(attemptPrefKey, now)?.apply()
+        return@withContext try {
             val snap = db.collection(collection).document(docId).get().await()
             if (snap.exists()) {
                 val sanitized = sanitizeMap(snap.data)

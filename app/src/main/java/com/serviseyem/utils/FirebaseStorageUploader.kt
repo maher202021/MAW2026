@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageMetadata
 import kotlinx.coroutines.Dispatchers
@@ -98,6 +99,13 @@ object FirebaseStorageUploader {
                     outputBytes = bos.toByteArray()
                 }
 
+                if (finalBitmap != decodedBitmap && !finalBitmap.isRecycled) {
+                    finalBitmap.recycle()
+                }
+                if (!decodedBitmap.isRecycled) {
+                    decodedBitmap.recycle()
+                }
+
                 outputBytes
             } catch (e: Exception) {
                 android.util.Log.w("StorageUploader", "Storage upload error: ${e.message}", e)
@@ -140,6 +148,10 @@ object FirebaseStorageUploader {
             quality -= 15
         } while (outputBytes.size > maxSizeBytes && quality >= 30)
 
+        if (scaledBitmap != bitmap && !scaledBitmap.isRecycled) {
+            scaledBitmap.recycle()
+        }
+
         outputBytes
     }
 
@@ -162,9 +174,13 @@ object FirebaseStorageUploader {
             }
 
             val storageRef = storage.reference.child(storagePath)
+            val ownerUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
             val metadata = StorageMetadata.Builder()
                 .setContentType(mimeType)
                 .setCustomMetadata("uploadedAt", System.currentTimeMillis().toString())
+                .apply {
+                    if (ownerUid.isNotBlank()) setCustomMetadata("ownerUid", ownerUid)
+                }
                 .build()
 
             storageRef.putBytes(bytes, metadata).await()

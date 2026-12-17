@@ -324,14 +324,26 @@ open class HomeViewModel @Inject constructor(
             displayTime = displayTime
         )
         db.collection("banners").document(banner.id).set(banner)
-        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "banners")
-        triggerToast("🖼️ تم إضافة إعلان جديد: $title")
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "banners")
+                _banners.value = (_banners.value.filter { it.id != banner.id } + banner).sortedBy { it.order }
+                triggerToast("🖼️ تم إضافة إعلان جديد: $title")
+            }
+            .addOnFailureListener { e ->
+                triggerToast("❌ فشل إضافة الإعلان: ${e.localizedMessage}")
+            }
     }
 
     fun deleteBanner(bannerId: String) {
         db.collection("banners").document(bannerId).delete()
-        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "banners")
-        triggerToast("🗑️ تم حذف الإعلان")
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "banners")
+                _banners.value = _banners.value.filterNot { it.id == bannerId }
+                triggerToast("🗑️ تم حذف الإعلان")
+            }
+            .addOnFailureListener { e ->
+                triggerToast("❌ فشل حذف الإعلان: ${e.localizedMessage}")
+            }
     }
 
     fun addNewCategory(nameAr: String, nameEn: String, icon: String, description: String, parentId: String = "", isMainCategory: Boolean = true) {
@@ -347,14 +359,26 @@ open class HomeViewModel @Inject constructor(
             isMainCategory = isMainCategory
         )
         db.collection("categories").document(nextId).set(extraCat)
-        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
-        triggerToast("📂 تم إضافة القسم الجديد $nameAr بنجاح!")
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
+                _categories.value = (_categories.value.filter { it.id != nextId } + extraCat).sortedBy { it.order }
+                triggerToast("📂 تم إضافة القسم الجديد $nameAr بنجاح!")
+            }
+            .addOnFailureListener { e ->
+                triggerToast("❌ فشل إضافة القسم: ${e.localizedMessage}")
+            }
     }
 
     fun deleteCategory(categoryId: String) {
         db.collection("categories").document(categoryId).delete()
-        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
-        triggerToast("🗑️ تم حذف القسم بنجاح")
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
+                _categories.value = _categories.value.filterNot { it.id == categoryId }
+                triggerToast("🗑️ تم حذف القسم بنجاح")
+            }
+            .addOnFailureListener { e ->
+                triggerToast("❌ فشل حذف القسم: ${e.localizedMessage}")
+            }
     }
 
     // ==========================================

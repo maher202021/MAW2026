@@ -101,11 +101,13 @@ class InstantRequestViewModel @Inject constructor(
             query = query.whereIn("status", listOf("WAITING_FOR_OFFERS", "REVIEWING_OFFERS", "PENDING"))
         } else if (currentUserId.isNotBlank()) {
             query = query.whereEqualTo("userId", currentUserId)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+        } else {
+            query = query.orderBy("createdAt", Query.Direction.DESCENDING)
         }
 
         requestsListener = query.limit(50).addSnapshotListener { snapshot, error ->
             if (error != null || snapshot == null) {
-                _instantRequests.value = emptyList()
                 return@addSnapshotListener
             }
 
@@ -115,7 +117,7 @@ class InstantRequestViewModel @Inject constructor(
                 } catch (e: Exception) {
                     null
                 }
-            }
+            }.sortedByDescending { it.createdAt }
             _instantRequests.value = list
         }
     }
@@ -357,8 +359,9 @@ class InstantRequestViewModel @Inject constructor(
                 }
             },
             onError = { err ->
-                _uiState.value = InstantUiState.Success("تم تقديم عرض السعر محلياً")
-                triggerNotification?.invoke("⚠️ تم حفظ عرض السعر محلياً، سيتم المزامنة تلقائياً عند توفر الاتصال")
+                _requestOffers.value = _requestOffers.value.filterNot { it.id == offerId }
+                _uiState.value = InstantUiState.Error("تعذر إرسال عرض السعر: $err")
+                triggerNotification?.invoke("❌ تعذر إرسال عرض السعر، يرجى التحقق من الاتصال: $err")
             }
         )
     }

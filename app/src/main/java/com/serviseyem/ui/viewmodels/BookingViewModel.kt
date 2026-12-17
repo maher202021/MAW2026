@@ -229,22 +229,48 @@ open class BookingViewModel @Inject constructor(
     }
 
     fun updateBookingFormFields(fields: BookingFormFields) {
+        val previous = _bookingFormFields.value
         _bookingFormFields.value = fields
-        try {
-            db.collection("settings").document("booking_fields").set(fields)
-            db.collection("settings").document("booking_fields").update("updatedAt", System.currentTimeMillis())
-            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "booking_fields")
-        } catch (e: Exception) {}
+        val payload = mapOf(
+            "tripleName" to fields.tripleName,
+            "phoneNumber" to fields.phoneNumber,
+            "serviceType" to fields.serviceType,
+            "residenceArea" to fields.residenceArea,
+            "preferredTime" to fields.preferredTime,
+            "description" to fields.description,
+            "tripleNameRequired" to fields.tripleNameRequired,
+            "phoneNumberRequired" to fields.phoneNumberRequired,
+            "serviceTypeRequired" to fields.serviceTypeRequired,
+            "residenceAreaRequired" to fields.residenceAreaRequired,
+            "preferredTimeRequired" to fields.preferredTimeRequired,
+            "descriptionRequired" to fields.descriptionRequired,
+            "updatedAt" to System.currentTimeMillis()
+        )
+        db.collection("settings").document("booking_fields")
+            .set(payload, com.google.firebase.firestore.SetOptions.merge())
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "booking_fields")
+            }
+            .addOnFailureListener { e ->
+                _bookingFormFields.value = previous
+                android.util.Log.w("BookingViewModel", "Failed updating booking_fields: ${e.message}", e)
+                triggerNotificationCallback?.invoke("❌ تعذر حفظ حقول الحجز: ${e.localizedMessage ?: "خطأ في الاتصال"}")
+            }
     }
 
     fun updateDistributionMode(mode: BookingDistributionMode) {
+        val previous = _distributionMode.value
         _distributionMode.value = mode
-        try {
-            db.collection("settings").document("distribution_mode").set(
-                mapOf("mode" to mode.name, "updatedAt" to System.currentTimeMillis())
-            )
-            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "distribution_mode")
-        } catch (e: Exception) {}
+        db.collection("settings").document("distribution_mode")
+            .set(mapOf("mode" to mode.name, "updatedAt" to System.currentTimeMillis()))
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "distribution_mode")
+            }
+            .addOnFailureListener { e ->
+                _distributionMode.value = previous
+                android.util.Log.w("BookingViewModel", "Failed updating distribution_mode: ${e.message}", e)
+                triggerNotificationCallback?.invoke("❌ تعذر تحديث وضع التوزيع: ${e.localizedMessage ?: "خطأ في الاتصال"}")
+            }
     }
 
     fun addBooking(
@@ -276,19 +302,13 @@ open class BookingViewModel @Inject constructor(
         customBookingId: String = "",
         customPassword: String = ""
     ) {
-        val cleanPhone = phone.trim()
+        val cleanPhone = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(phone.trim())
         val cleanName = name.trim()
         
         // 1. Verification of identity of registered Yemeni user phone
-        val isValidYemeniPhone = cleanPhone.length == 9 && (
-            cleanPhone.startsWith("77") || 
-            cleanPhone.startsWith("73") || 
-            cleanPhone.startsWith("71") || 
-            cleanPhone.startsWith("70") || 
-            cleanPhone.startsWith("78")
-        )
+        val isValidYemeniPhone = com.serviseyem.domain.usecases.ValidatePhoneUseCase.isValid(cleanPhone)
         if (!isValidYemeniPhone) {
-            triggerNotificationCallback?.invoke("❌ الهوية غير مسجلة: رقم الهاتف يجب أن يكون يمنياً صحيحاً مفعلاً ومكوناً من 9 أرقام يبدأ بـ 77 أو 73 أو 71 أو 70!")
+            triggerNotificationCallback?.invoke("❌ رقم الهاتف يجب أن يكون يمنياً صحيحاً مفعلاً ومكوناً من 9 أرقام يبدأ بـ 77 أو 73 أو 71 أو 70 أو 78!")
             return
         }
 
@@ -306,6 +326,8 @@ open class BookingViewModel @Inject constructor(
 
         // Determine specific pricing via admin settings or coupon logic
         var discountPercent = 0.0
+        var appliedCouponId: String? = null
+        var appliedCouponPercent = 0
         var finalPrice = 0.0
 
         if (couponCode.isNotBlank()) {
@@ -315,15 +337,8 @@ open class BookingViewModel @Inject constructor(
                 val now = System.currentTimeMillis()
                 if (now <= coupon.expiryTimestamp) {
                     discountPercent = coupon.discountPercentage.toDouble()
-                    db.collection("coupons").document(coupon.id).update(
-                        mapOf(
-                            "usedCount" to com.google.firebase.firestore.FieldValue.increment(1),
-                            "updatedAt" to System.currentTimeMillis()
-                        )
-                    )
-                    com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "coupons")
-                    // Apply discount or points
-                    triggerNotificationCallback?.invoke("🎫 تم تطبيق كوبون الخصم بنجاح! خصم بقيمة ${coupon.discountPercentage}%")
+                    appliedCouponId = coupon.id
+                    appliedCouponPercent = coupon.discountPercentage
                 } else {
                     triggerNotificationCallback?.invoke("⚠️ الكوبون المستخدم منتهي الصلاحية")
                 }
@@ -372,11 +387,24 @@ open class BookingViewModel @Inject constructor(
         )
 
         try {
-            // Mark slot as booked
+            // Mark slot as booked only on server commit
             db.collection("bookings").document(finalBookingId).set(newBooking)
                 .addOnSuccessListener {
                     _bookings.value = _bookings.value + newBooking
-                    
+
+                    if (!appliedCouponId.isNullOrBlank()) {
+                        db.collection("coupons").document(appliedCouponId).update(
+                            mapOf(
+                                "usedCount" to com.google.firebase.firestore.FieldValue.increment(1),
+                                "updatedAt" to System.currentTimeMillis()
+                            )
+                        ).addOnSuccessListener {
+                            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "coupons")
+                        }
+                        triggerNotificationCallback?.invoke("🎫 تم تطبيق كوبون الخصم بنجاح! خصم بقيمة $appliedCouponPercent%")
+                    }
+                    triggerNotificationCallback?.invoke("✅ تم إرسال طلب الحجز، سيتم مراجعته")
+
                     // Log custom Firebase Analytics event
                     try {
                         val bundle = android.os.Bundle().apply {
@@ -438,10 +466,9 @@ open class BookingViewModel @Inject constructor(
                 .addOnFailureListener { e ->
                     triggerNotificationCallback?.invoke("❌ فشل الحجز: ${e.message}")
                 }
-
-            triggerNotificationCallback?.invoke("تم إرسال طلب الحجز، سيتم مراجعته")
         } catch (e: Exception) {
             android.util.Log.w("BookingViewModel", "Booking operation error: ${e.message}", e)
+            triggerNotificationCallback?.invoke("❌ فشل إرسال طلب الحجز: ${e.localizedMessage}")
         }
     }
 

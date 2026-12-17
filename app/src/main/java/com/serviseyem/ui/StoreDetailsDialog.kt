@@ -45,6 +45,7 @@ import com.serviseyem.ui.ProductListItemCard
 import com.serviseyem.ui.SpecialOffersSection
 import com.serviseyem.ui.components.ReviewInput
 import com.serviseyem.utils.VisualThemePalette
+import kotlinx.coroutines.launch
 
 // --------------------------------------------------------
 // 4. STORE DETAILS DIALOG
@@ -66,6 +67,7 @@ fun StoreDetailsDialog(
     val currentUserName by viewModel.currentUserName.collectAsState()
     val adminRole by viewModel.adminRole.collectAsState()
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
     val staffRoles = remember { setOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR") }
     val isStaffAdmin = remember(adminRole) {
@@ -104,19 +106,36 @@ fun StoreDetailsDialog(
     var userRatingInput by remember { mutableStateOf(5f) }
     var userCommentInput by remember { mutableStateOf("") }
 
-    // Cover & Logo Image Pickers for Owner/Admin (Android Photo Picker - Play Policy compliant)
+    // Cover & Logo Image Pickers for Owner/Admin (Android Photo Picker - off main thread + Storage URL)
     val coverPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
-        uri?.let {
-            try {
-                val base64 = com.serviseyem.utils.compressAndResizeImageUri(context, it, 800, 70)
-                if (base64.isNotEmpty()) {
-                    viewModel.saveStore(store.copy(coverImage = base64, updatedAt = System.currentTimeMillis()))
-                    android.widget.Toast.makeText(context, "📸 تم تحديث صورة الغلاف بنجاح!", android.widget.Toast.LENGTH_SHORT).show()
+        uri?.let { pickedUri ->
+            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    val result = com.serviseyem.utils.FirebaseStorageUploader.uploadImageUri(
+                        context = context,
+                        uri = pickedUri,
+                        storagePath = com.serviseyem.utils.FirebaseStorageUploader.getStoreCoverPath(store.id),
+                        maxDimension = 800,
+                        maxSizeBytes = 250 * 1024L
+                    )
+                    val resolvedCover = result.getOrNull().orEmpty().ifBlank {
+                        com.serviseyem.utils.compressAndResizeImageUri(context, pickedUri, 800, 70)
+                    }
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        if (resolvedCover.isNotEmpty()) {
+                            viewModel.saveStore(store.copy(coverImage = resolvedCover, updatedAt = System.currentTimeMillis()))
+                            android.widget.Toast.makeText(context, "📸 تم تحديث صورة الغلاف بنجاح!", android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            android.widget.Toast.makeText(context, "فشل تحميل الصورة", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                } catch (e: Exception) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        android.widget.Toast.makeText(context, "فشل تحميل الصورة", android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 }
-            } catch (e: Exception) {
-                android.widget.Toast.makeText(context, "فشل تحميل الصورة", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -124,15 +143,32 @@ fun StoreDetailsDialog(
     val logoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
-        uri?.let {
-            try {
-                val base64 = com.serviseyem.utils.compressAndResizeImageUri(context, it, 800, 70)
-                if (base64.isNotEmpty()) {
-                    viewModel.saveStore(store.copy(logoImage = base64, updatedAt = System.currentTimeMillis()))
-                    android.widget.Toast.makeText(context, "🖼️ تم تحديث صورة الشعار بنجاح!", android.widget.Toast.LENGTH_SHORT).show()
+        uri?.let { pickedUri ->
+            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    val result = com.serviseyem.utils.FirebaseStorageUploader.uploadImageUri(
+                        context = context,
+                        uri = pickedUri,
+                        storagePath = com.serviseyem.utils.FirebaseStorageUploader.getStoreLogoPath(store.id),
+                        maxDimension = 600,
+                        maxSizeBytes = 150 * 1024L
+                    )
+                    val resolvedLogo = result.getOrNull().orEmpty().ifBlank {
+                        com.serviseyem.utils.compressAndResizeImageUri(context, pickedUri, 600, 70)
+                    }
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        if (resolvedLogo.isNotEmpty()) {
+                            viewModel.saveStore(store.copy(logoImage = resolvedLogo, updatedAt = System.currentTimeMillis()))
+                            android.widget.Toast.makeText(context, "🖼️ تم تحديث صورة الشعار بنجاح!", android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            android.widget.Toast.makeText(context, "فشل تحميل الصورة", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                } catch (e: Exception) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        android.widget.Toast.makeText(context, "فشل تحميل الصورة", android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 }
-            } catch (e: Exception) {
-                android.widget.Toast.makeText(context, "فشل تحميل الصورة", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -723,33 +759,13 @@ fun StoreDetailsDialog(
 
                     HorizontalDivider(color = themeColors.accent.copy(alpha = 0.2f), modifier = Modifier.padding(vertical = 12.dp))
 
-                    // 6. REVIEWS & RATINGS SECTION
-                    val totalReviewsCount = storeReviews.size + customReviews.size
-                    Text("⭐ التقييمات وآراء العملاء ($totalReviewsCount):", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
-                    
-                    // Custom real-time reviews
-                    customReviews.forEach { rev ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = themeColors.surface),
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(8.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(rev.userName, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
-                                    Row {
-                                        repeat(rev.rating.toInt()) { Text("⭐", fontSize = 9.sp) }
-                                    }
-                                }
-                                Text(rev.comment, fontSize = 10.sp, color = themeColors.textSecondary)
-                            }
-                        }
+                    // 6. REVIEWS & RATINGS SECTION (Deduplicated by ID)
+                    val mergedReviews = remember(storeReviews, customReviews) {
+                        (customReviews.filter { it.isApproved } + storeReviews).distinctBy { it.id }
                     }
+                    Text("⭐ التقييمات وآراء العملاء (${mergedReviews.size}):", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = themeColors.accent)
 
-                    // Existing ratings
-                    storeReviews.forEach { rev ->
+                    mergedReviews.forEach { rev ->
                         Card(
                             colors = CardDefaults.cardColors(containerColor = themeColors.surface),
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
@@ -761,7 +777,7 @@ fun StoreDetailsDialog(
                                 ) {
                                     Text(rev.userName, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = themeColors.textPrimary)
                                     Row {
-                                        repeat(rev.rating.toInt()) { Text("⭐", fontSize = 9.sp) }
+                                        repeat(rev.rating.toInt().coerceIn(1, 5)) { Text("⭐", fontSize = 9.sp) }
                                     }
                                 }
                                 Text(rev.comment, fontSize = 10.sp, color = themeColors.textSecondary)

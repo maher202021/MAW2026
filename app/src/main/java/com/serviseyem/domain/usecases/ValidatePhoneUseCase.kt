@@ -88,6 +88,12 @@ class ValidatePhoneUseCase @Inject constructor() {
 
             return processed
         }
+
+        fun isValid(phone: String): Boolean {
+            if (phone.isBlank()) return false
+            val norm = normalizePhone(phone)
+            return norm.length == 9 && VALID_PREFIXES.any { norm.startsWith(it) }
+        }
     }
 
     @Keep

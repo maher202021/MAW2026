@@ -281,10 +281,11 @@ fun AdminMedicalPanel(
                             Toast.makeText(context, "يرجى كتابة اسم المنشأة", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
+                        val cleanPhone = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(medPhone.trim())
                         val newStore = StoreEntity(
                             id = "med_${System.currentTimeMillis()}",
                             name = medName.trim(),
-                            phone = medPhone.trim(),
+                            phone = cleanPhone,
                             cityId = medCity.trim(),
                             localNeighborhood = medAddress.trim(),
                             sectionId = "medical",

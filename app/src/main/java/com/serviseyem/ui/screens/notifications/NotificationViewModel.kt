@@ -94,7 +94,7 @@ class NotificationViewModel(
         uid: String,
         role: String
     ): List<NotificationEntity> {
-        val cleanPhone = phone.trim().replace(" ", "").replace("+", "")
+        val cleanPhone = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(phone.trim())
         val cleanUserId = uid.trim()
         val isAdmin = role == "OWNER" || role == "SUPER_ADMIN" || role == "MAIN_ADMIN" || role == "ADMIN" || role == "SUPERVISOR"
         val isProv = isProviderUser

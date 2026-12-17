@@ -163,6 +163,9 @@ class OfflineQueueManager @Inject constructor(
         onItemProcessed: ((OfflineRequest, Boolean) -> Unit)? = null
     ): Boolean = withContext(Dispatchers.IO) {
         if (!isOnline()) return@withContext _pendingRequests.value.isEmpty()
+        if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null) {
+            return@withContext _pendingRequests.value.isEmpty()
+        }
         if (!_isProcessing.compareAndSet(expect = false, update = true)) {
             return@withContext true
         }

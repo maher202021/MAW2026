@@ -10,6 +10,36 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
 object ImageUtils {
+    private fun decodeSampledBitmapFromUri(
+        context: Context,
+        uri: Uri,
+        reqWidth: Int,
+        reqHeight: Int
+    ): Bitmap? {
+        val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, boundsOptions)
+        } ?: return null
+
+        val origW = boundsOptions.outWidth
+        val origH = boundsOptions.outHeight
+        if (origW <= 0 || origH <= 0) return null
+
+        var inSampleSize = 1
+        val safeReqW = reqWidth.coerceAtLeast(1)
+        val safeReqH = reqHeight.coerceAtLeast(1)
+        while ((origW / inSampleSize) > safeReqW * 2 || (origH / inSampleSize) > safeReqH * 2) {
+            inSampleSize *= 2
+        }
+
+        val decodeOptions = BitmapFactory.Options().apply {
+            this.inSampleSize = inSampleSize
+        }
+        return context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, decodeOptions)
+        }
+    }
+
     fun uriToBase64(
         context: Context,
         uri: Uri,
@@ -17,25 +47,28 @@ object ImageUtils {
         quality: Int = 60
     ): String {
         return try {
-            val inputStream = context.contentResolver.openInputStream(uri) ?: return ""
-            val originalBitmap = BitmapFactory.decodeStream(inputStream)
-            inputStream.close()
-            if (originalBitmap == null) return ""
-
             val targetMax = maxWidth.coerceAtMost(600)
             val finalQuality = quality.coerceAtMost(60)
+            val originalBitmap = decodeSampledBitmapFromUri(context, uri, targetMax, targetMax)
+                ?: return ""
 
-            val ratio = originalBitmap.width.toFloat() / originalBitmap.height.toFloat()
-            val targetWidth = minOf(targetMax, originalBitmap.width)
-            val targetHeight = (targetWidth / ratio).toInt().coerceAtMost(600)
+            val ratio = if (originalBitmap.height > 0) {
+                originalBitmap.width.toFloat() / originalBitmap.height.toFloat()
+            } else 1f
+            val targetWidth = minOf(targetMax, originalBitmap.width).coerceAtLeast(1)
+            val targetHeight = (targetWidth / ratio).toInt().coerceIn(1, targetMax)
 
-            val scaledBitmap = Bitmap.createScaledBitmap(originalBitmap, targetWidth, targetHeight, true)
+            val scaledBitmap = if (originalBitmap.width != targetWidth || originalBitmap.height != targetHeight) {
+                Bitmap.createScaledBitmap(originalBitmap, targetWidth, targetHeight, true)
+            } else {
+                originalBitmap
+            }
 
             val outputStream = ByteArrayOutputStream()
             scaledBitmap.compress(Bitmap.CompressFormat.JPEG, finalQuality, outputStream)
 
-            if (scaledBitmap != originalBitmap) {
-                if (!originalBitmap.isRecycled) originalBitmap.recycle()
+            if (scaledBitmap != originalBitmap && !originalBitmap.isRecycled) {
+                originalBitmap.recycle()
             }
             if (!scaledBitmap.isRecycled) scaledBitmap.recycle()
 
@@ -66,34 +99,32 @@ object ImageUtils {
     ): String {
         return withContext(Dispatchers.IO) {
             try {
-                val inputStream = context.contentResolver.openInputStream(uri) ?: return@withContext ""
-                val bitmap = BitmapFactory.decodeStream(inputStream)
-                inputStream.close()
-                if (bitmap == null) return@withContext ""
-                
+                val bitmap = decodeSampledBitmapFromUri(context, uri, maxWidth, maxHeight)
+                    ?: return@withContext ""
+
                 val scaledBitmap = if (bitmap.width > maxWidth || bitmap.height > maxHeight) {
                     val ratio = minOf(maxWidth.toFloat() / bitmap.width, maxHeight.toFloat() / bitmap.height)
                     Bitmap.createScaledBitmap(
                         bitmap,
-                        (bitmap.width * ratio).toInt(),
-                        (bitmap.height * ratio).toInt(),
+                        (bitmap.width * ratio).toInt().coerceAtLeast(1),
+                        (bitmap.height * ratio).toInt().coerceAtLeast(1),
                         true
                     )
                 } else bitmap
-                
+
                 var currentQuality = quality
                 var compressedBytes: ByteArray
                 var outputStream: ByteArrayOutputStream
-                
+
                 do {
                     outputStream = ByteArrayOutputStream()
                     scaledBitmap.compress(Bitmap.CompressFormat.JPEG, currentQuality, outputStream)
                     compressedBytes = outputStream.toByteArray()
                     currentQuality -= 10
                 } while (compressedBytes.size > maxSizeKB * 1024 && currentQuality >= 20)
-                
-                if (scaledBitmap != bitmap) {
-                    if (!bitmap.isRecycled) bitmap.recycle()
+
+                if (scaledBitmap != bitmap && !bitmap.isRecycled) {
+                    bitmap.recycle()
                 }
                 if (!scaledBitmap.isRecycled) scaledBitmap.recycle()
 

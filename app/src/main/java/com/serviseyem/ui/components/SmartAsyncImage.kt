@@ -1,8 +1,8 @@
 package com.serviseyem.ui.components
 
 import android.graphics.BitmapFactory
-import com.serviseyem.ui.*
 import android.util.Base64
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,13 +27,18 @@ import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
+import com.serviseyem.ui.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private val base64ImageCache = LruCache<String, ImageBitmap>(48)
 
 /**
  * 🌟 Universal Smart Image Renderer & Optimizer
  * تحسينات الأداء وتوفير البيانات:
  * 1. Memory Cache + Disk Cache Policy لتوفير استهلاك باقة الإنترنت والتحميل السريع
  * 2. Crossfade animations
- * 3. Base64 fallback & Attractive 3D placeholder graphics
+ * 3. Base64 off-main-thread decoding + LruCache & Attractive placeholder graphics
  */
 @Composable
 fun SmartAsyncImage(
@@ -54,20 +61,25 @@ fun SmartAsyncImage(
     }
 
     if (isBase64) {
-        val base64Bitmap: ImageBitmap? = remember(modelStr) {
-            try {
-                val cleanBase64 = if (modelStr.contains(",")) modelStr.substringAfter(",") else modelStr
-                val bytes = Base64.decode(cleanBase64, Base64.DEFAULT)
-                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                bmp?.asImageBitmap()
-            } catch (e: Exception) {
-                null
+        val cacheKey = remember(modelStr) { "${modelStr.hashCode()}_${modelStr.length}" }
+        val base64Bitmap by produceState<ImageBitmap?>(initialValue = base64ImageCache.get(cacheKey), key1 = cacheKey) {
+            if (value != null) return@produceState
+            value = withContext(Dispatchers.Default) {
+                try {
+                    val cleanBase64 = if (modelStr.contains(",")) modelStr.substringAfter(",") else modelStr
+                    val bytes = Base64.decode(cleanBase64, Base64.DEFAULT)
+                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                    if (bmp != null) base64ImageCache.put(cacheKey, bmp)
+                    bmp
+                } catch (_: Exception) {
+                    null
+                }
             }
         }
 
         if (base64Bitmap != null) {
             Image(
-                bitmap = base64Bitmap,
+                bitmap = base64Bitmap!!,
                 contentDescription = contentDescription,
                 modifier = modifier,
                 contentScale = contentScale

@@ -385,17 +385,33 @@ class MainViewModel @Inject constructor(
 
         viewModelScope.launch {
             authViewModel.adminRole.collect { role ->
+                val wasStaff = adminViewModel._adminRole.value in listOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR")
                 if (adminViewModel._adminRole.value != role) {
                     adminViewModel._adminRole.value = role
                 }
-                if (role in listOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR")) {
+                val isNowStaff = role in listOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR")
+                if (isNowStaff) {
                     realtimeSyncHelper?.setupStaffRealtimeListeners(appState)
                     adminViewModel.startStaffListeners()
+                    if (!wasStaff) {
+                        setupRealtimeFirestoreListeners()
+                        seedFirestoreIfEmpty()
+                    }
                 } else {
                     realtimeSyncHelper?.clearStaffListeners()
                     adminViewModel.stopStaffListeners()
                 }
             }
+        }
+        viewModelScope.launch {
+            authViewModel.currentUserId
+                .drop(1)
+                .distinctUntilChanged()
+                .collect {
+                    if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null) {
+                        setupRealtimeFirestoreListeners()
+                    }
+                }
         }
         viewModelScope.launch {
             adminViewModel.adminRole.collect { role ->
@@ -740,7 +756,9 @@ class MainViewModel @Inject constructor(
                 android.util.Log.e("MainViewModel", "❌ Error in AdminViewModel loadPendingTechnicians", e)
             }
             try {
-                seedFirestoreIfEmpty()
+                if (adminViewModel.adminRole.value in listOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR")) {
+                    seedFirestoreIfEmpty()
+                }
             } catch (e: Exception) {
                 android.util.Log.e("MainViewModel", "❌ Error in seedFirestoreIfEmpty", e)
             }
@@ -783,18 +801,27 @@ class MainViewModel @Inject constructor(
                 _isInitialized.value = true
             }
             
-            // Self-repair: If after 5 seconds no data is synced, force a seed check
+            // Self-repair: If after 6.8 seconds no data is synced, reload catalog cleanly (and only seed if staff)
             kotlinx.coroutines.delay(4000)
             if (providers.value.isEmpty() && stores.value.isEmpty()) {
-                android.util.Log.w("MainViewModel", "⚠️ No data detected after sync. Forcing seed repair...")
-                seedFirestoreIfEmpty(force = true)
+                android.util.Log.w("MainViewModel", "⚠️ No data detected after sync. Retrying delta sync...")
+                if (adminViewModel.adminRole.value in listOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR")) {
+                    seedFirestoreIfEmpty(force = true)
+                } else {
+                    realtimeSyncHelper?.loadOnDemandInitialData(appState, forceRefresh = false)
+                }
             }
         }
     }
     fun setupRealtimeFirestoreListeners() {
         appContext?.let { realtimeSyncHelper?.initContext(it) }
         realtimeSyncHelper?.clearListeners()
-        realtimeSyncHelper?.setupRealtimeFirestoreListeners(appState)
+        realtimeSyncHelper?.setupRealtimeFirestoreListeners(
+            appState = appState,
+            userId = authViewModel.currentUserId.value,
+            userPhone = authViewModel.currentUserPhone.value,
+            adminRole = adminViewModel.adminRole.value
+        )
 
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             realtimeSyncHelper?.loadOnDemandInitialData(appState, forceRefresh = false)
@@ -825,7 +852,12 @@ class MainViewModel @Inject constructor(
     }
     fun seedFirestoreIfEmpty(force: Boolean = false) {
         if (force) isSeeded = false
-        firestoreSeedHelper?.seedFirestoreIfEmpty()
+        val isStaff = adminViewModel.adminRole.value in listOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR")
+        firestoreSeedHelper?.seedFirestoreIfEmpty(
+            force = force,
+            context = appContext,
+            isStaff = isStaff
+        )
     }
     override fun getDefaultStoresList(): List<com.serviseyem.data.StoreEntity> {
         return com.serviseyem.data.helpers.DefaultDemoData.getDemoStores()

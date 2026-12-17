@@ -250,18 +250,15 @@ fun BookingDialog(
                     Button(
                         onClick = {
                             val cleanName = customerNameInput.trim()
-                            val cleanPhone = customerPhoneInput.trim().replace(" ", "").replace("+", "")
+                            val cleanPhone = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(customerPhoneInput.trim())
                             val cleanArea = customerAreaInput.trim()
                             val cleanPin = bookingPinCodeInput.trim()
 
-                            val isValidYemeniPhone = cleanPhone.length == 9 && (
-                                cleanPhone.startsWith("77") || cleanPhone.startsWith("73") || 
-                                cleanPhone.startsWith("71") || cleanPhone.startsWith("70") || cleanPhone.startsWith("78")
-                            )
+                            val isValidYemeniPhone = com.serviseyem.domain.usecases.ValidatePhoneUseCase.isValid(cleanPhone)
 
                             val missing = mutableListOf<String>()
                             if (cleanName.isEmpty()) missing.add("الاسم الثلاثي بالكامل")
-                            if (cleanPhone.isEmpty() || !isValidYemeniPhone) missing.add("رقم الهاتف اليمني المكون من 9 أرقام")
+                            if (cleanPhone.isEmpty() || !isValidYemeniPhone) missing.add("رقم الهاتف اليمني المكون من 9 أرقام (مثال: 771234567)")
                             if (cleanArea.isEmpty()) missing.add("منطقة السكن والحي")
                             if (cleanPin.isEmpty()) missing.add("كلمة المرور السرية للحجز")
 

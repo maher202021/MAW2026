@@ -353,10 +353,11 @@ fun AdminRestaurantsPanel(
                             Toast.makeText(context, "يرجى كتابة اسم المطعم", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
+                        val cleanPhone = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(restPhone.trim())
                         val newStore = StoreEntity(
                             id = "rest_${System.currentTimeMillis()}",
                             name = restName.trim(),
-                            phone = restPhone.trim(),
+                            phone = cleanPhone,
                             cityId = restCity.trim(),
                             localNeighborhood = restNeighborhood.trim(),
                             sectionId = "restaurants",

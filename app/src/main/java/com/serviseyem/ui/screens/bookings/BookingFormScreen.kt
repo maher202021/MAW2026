@@ -474,7 +474,7 @@ fun BookingFormScreen(
                         return@Button
                     }
                     val cleanPhone = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(clientPhone.trim())
-                    val isValidYemeniPhone = Regex("^(77|73|71|70|78)\\d{7}$").matches(cleanPhone)
+                    val isValidYemeniPhone = com.serviseyem.domain.usecases.ValidatePhoneUseCase.isValid(cleanPhone)
                     if (!isValidYemeniPhone) {
                         errorMessage = "يرجى إدخال رقم هاتف يمني صحيح من 9 أرقام يبدأ بـ (77 أو 73 أو 71 أو 70 أو 78)"
                         return@Button

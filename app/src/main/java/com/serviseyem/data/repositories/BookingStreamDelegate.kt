@@ -53,7 +53,7 @@ internal class BookingStreamDelegate(
         val query = if (userId.isNotBlank()) {
             val baseQuery = if (isProvider) collection.whereEqualTo("providerId", userId)
             else collection.whereEqualTo("clientId", userId)
-            baseQuery.limit(safeLimit)
+            baseQuery.orderBy("createdAt", Query.Direction.DESCENDING).limit(safeLimit)
         } else {
             collection.orderBy("createdAt", Query.Direction.DESCENDING).limit(safeLimit)
         }

@@ -1,5 +1,7 @@
 package com.serviseyem.ui.helpers
 
+import android.content.Context
+import com.google.firebase.auth.FirebaseAuth
 import com.serviseyem.data.*
 import com.serviseyem.ui.*
 import com.serviseyem.utils.SecurityCryptoUtils
@@ -7,14 +9,41 @@ import com.google.firebase.firestore.FirebaseFirestore
 
 /**
  * Helper class to initialize and seed default Firestore collections if empty.
+ * Restricted to authenticated staff (or explicit force by staff) + 24h cooldown to protect Spark free-tier quota.
  */
 class FirestoreSeedHelper(private val db: FirebaseFirestore) {
 
     private var isSeeded = false
 
-    fun seedFirestoreIfEmpty(force: Boolean = false) {
+    companion object {
+        private const val SEED_PREFS = "yemen_seed_guard_v1"
+        private const val KEY_LAST_SEED_CHECK = "last_seed_check_ms"
+        private const val SEED_COOLDOWN_MS = 24L * 60L * 60L * 1000L
+    }
+
+    fun seedFirestoreIfEmpty(
+        force: Boolean = false,
+        context: Context? = null,
+        isStaff: Boolean = false
+    ) {
         if (isSeeded && !force) return
+        val currentUser = FirebaseAuth.getInstance().currentUser
+        // لا تستهلك 6 قراءات مجانية ومحاولات كتابة مرفوضة للزوار أو غير المصرح لهم
+        if (currentUser == null || (!isStaff && !force)) {
+            return
+        }
+        val sp = context?.applicationContext?.getSharedPreferences(SEED_PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (!force && sp != null) {
+            val lastCheck = sp.getLong(KEY_LAST_SEED_CHECK, 0L)
+            if (lastCheck > 0L && (now - lastCheck) < SEED_COOLDOWN_MS) {
+                isSeeded = true
+                return
+            }
+        }
+
         isSeeded = true
+        sp?.edit()?.putLong(KEY_LAST_SEED_CHECK, now)?.apply()
 
         if (com.serviseyem.BuildConfig.DEBUG) android.util.Log.d("FirestoreSeedHelper", "🚀 Starting Firestore seed check (force=$force)...")
 
@@ -23,6 +52,7 @@ class FirestoreSeedHelper(private val db: FirebaseFirestore) {
             if (force || doc == null || !doc.exists()) {
                 if (com.serviseyem.BuildConfig.DEBUG) android.util.Log.d("FirestoreSeedHelper", "📄 Seeding main_settings...")
                 db.collection("settings").document("main_settings").set(AdminSettingsEntity(), com.google.firebase.firestore.SetOptions.merge())
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "settings")
             }
         }
 
@@ -64,9 +94,11 @@ class FirestoreSeedHelper(private val db: FirebaseFirestore) {
 
     fun writeDefaultSupervisors() {
         // Delete dummy supervisors
+        val batch = db.batch()
         listOf("2", "3", "4").forEach { id ->
-            db.collection("supervisors").document(id).delete()
+            batch.delete(db.collection("supervisors").document(id))
         }
+        batch.commit()
     }
 
     fun writeDefaultColorPalettes() {
@@ -78,8 +110,12 @@ class FirestoreSeedHelper(private val db: FirebaseFirestore) {
             ColorPaletteEntity("palette_preset_5", "🟢 زمردي راقي", "#004B49", "#50C878", "#0C1814", "#152A20"),
             ColorPaletteEntity("palette_preset_6", "⚫ الأسود الدخاني", "#121212", "#333333", "#080808", "#101010")
         )
+        val batch = db.batch()
         fbPalettes.forEach { pal ->
-            db.collection("color_themes").document(pal.id).set(pal)
+            batch.set(db.collection("color_themes").document(pal.id), pal)
+        }
+        batch.commit().addOnSuccessListener {
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "color_themes")
         }
     }
 
@@ -132,8 +168,12 @@ class FirestoreSeedHelper(private val db: FirebaseFirestore) {
             CategoryEntity("sub_prop_4", "مكاتب ومحلات تجارية", "🏪", 41, parentId = "realestate", isMainCategory = false),
             CategoryEntity("sub_prop_5", "شاليهات واستراحات", "🏊", 42, parentId = "realestate", isMainCategory = false)
         )
+        val batch = db.batch()
         fbCategories.forEach { cat ->
-            db.collection("categories").document(cat.id).set(cat)
+            batch.set(db.collection("categories").document(cat.id), cat)
+        }
+        batch.commit().addOnSuccessListener {
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
         }
     }
 
@@ -162,8 +202,12 @@ class FirestoreSeedHelper(private val db: FirebaseFirestore) {
             CityEntity("ye_dal", "الضالع", "Ad Dali"),
             CityEntity("ye_mhw", "المحويت", "Al Mahwit")
         )
+        val batch = db.batch()
         defaultCities.forEach { city ->
-            db.collection("cities").document(city.id).set(city)
+            batch.set(db.collection("cities").document(city.id), city)
+        }
+        batch.commit().addOnSuccessListener {
+            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "cities")
         }
     }
 

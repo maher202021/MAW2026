@@ -42,7 +42,15 @@ class PaymentManagementViewModel @Inject constructor(
         val finalWallet = if (wallet.id.isBlank()) wallet.copy(id = targetId) else wallet
         viewModelScope.launch {
             crud.saveEntity("internal_wallets", targetId, finalWallet,
-                onSuccess = { onTriggerNotification?.invoke("✅ تم تحديث المحفظة بنجاح") },
+                onSuccess = {
+                    val current = _internalWallets.value
+                    _internalWallets.value = if (current.any { it.id == targetId }) {
+                        current.map { if (it.id == targetId) finalWallet else it }
+                    } else {
+                        listOf(finalWallet) + current
+                    }
+                    onTriggerNotification?.invoke("✅ تم تحديث المحفظة بنجاح")
+                },
                 onError = { onTriggerNotification?.invoke("❌ فشل تحديث المحفظة: ${it.message}") }
             )
         }
@@ -138,7 +146,15 @@ class PaymentManagementViewModel @Inject constructor(
         val finalWallet = if (wallet.id.isBlank()) wallet.copy(id = targetId) else wallet
         viewModelScope.launch {
             crud.saveEntity("payment_wallets", targetId, finalWallet,
-                onSuccess = { onTriggerNotification?.invoke("✅ تم إضافة المحفظة المالية بنجاح") },
+                onSuccess = {
+                    val current = _paymentWallets.value
+                    _paymentWallets.value = if (current.any { it.id == targetId }) {
+                        current.map { if (it.id == targetId) finalWallet else it }
+                    } else {
+                        listOf(finalWallet) + current
+                    }
+                    onTriggerNotification?.invoke("✅ تم إضافة المحفظة المالية بنجاح")
+                },
                 onError = { onTriggerNotification?.invoke("❌ فشل إضافة المحفظة: ${it.message}") }
             )
         }
@@ -149,7 +165,12 @@ class PaymentManagementViewModel @Inject constructor(
         val finalWallet = if (wallet.id.isBlank()) wallet.copy(id = targetId) else wallet
         viewModelScope.launch {
             crud.saveEntity("payment_wallets", targetId, finalWallet,
-                onSuccess = { onTriggerNotification?.invoke("✏️ تم تحديث بيانات المحفظة بنجاح") },
+                onSuccess = {
+                    _paymentWallets.value = _paymentWallets.value.map {
+                        if (it.id == targetId) finalWallet else it
+                    }
+                    onTriggerNotification?.invoke("✏️ تم تحديث بيانات المحفظة بنجاح")
+                },
                 onError = { onTriggerNotification?.invoke("❌ فشل تحديث المحفظة: ${it.message}") }
             )
         }
@@ -158,14 +179,26 @@ class PaymentManagementViewModel @Inject constructor(
     fun deletePaymentWallet(walletId: String) {
         viewModelScope.launch {
             crud.deleteEntity("payment_wallets", walletId, softDelete = false,
-                onSuccess = { onTriggerNotification?.invoke("🗑️ تم حذف المحفظة بنجاح") }
+                onSuccess = {
+                    _paymentWallets.value = _paymentWallets.value.filterNot { it.id == walletId }
+                    onTriggerNotification?.invoke("🗑️ تم حذف المحفظة بنجاح")
+                },
+                onError = { onTriggerNotification?.invoke("❌ فشل حذف المحفظة: ${it.message}") }
             )
         }
     }
 
     fun togglePaymentWalletVisibility(walletId: String, currentVisible: Boolean) {
+        val nextVisible = !currentVisible
         viewModelScope.launch {
-            crud.toggleEntityStatus("payment_wallets", walletId, "isVisible", !currentVisible)
+            crud.toggleEntityStatus("payment_wallets", walletId, "isVisibleToUsers", nextVisible,
+                onSuccess = {
+                    _paymentWallets.value = _paymentWallets.value.map {
+                        if (it.id == walletId) it.copy(isVisibleToUsers = nextVisible) else it
+                    }
+                },
+                onError = { onTriggerNotification?.invoke("❌ فشل تغيير ظهور المحفظة: ${it.message}") }
+            )
         }
     }
 
@@ -175,21 +208,32 @@ class PaymentManagementViewModel @Inject constructor(
         viewModelScope.launch {
             AnalyticsEventsHelper.logPaymentInitiated(null, targetId, finalPayment.method, finalPayment.amount)
             crud.saveEntity("payments", targetId, finalPayment,
-                onSuccess = { onTriggerNotification?.invoke("💳 تم تسجيل عملية الدفع بنجاح") },
+                onSuccess = {
+                    val current = _payments.value
+                    _payments.value = listOf(finalPayment) + current.filterNot { it.id == targetId }
+                    onTriggerNotification?.invoke("💳 تم تسجيل عملية الدفع بنجاح")
+                },
                 onError = { onTriggerNotification?.invoke("❌ فشل تسجيل الدفع: ${it.message}") }
             )
         }
     }
 
     fun confirmPayment(paymentId: String, receiptNumber: String, adminName: String) {
+        val now = System.currentTimeMillis()
         viewModelScope.launch {
             crud.updateFields("payments", paymentId, mapOf(
                 "status" to "CONFIRMED",
-                "receiptNumber" to receiptNumber,
+                "transferId" to receiptNumber,
                 "verifiedBy" to adminName,
-                "verifiedAt" to System.currentTimeMillis()
+                "verifiedAt" to now,
+                "updatedAt" to now
             ), onSuccess = {
+                _payments.value = _payments.value.map {
+                    if (it.id == paymentId) it.copy(status = "CONFIRMED", transferId = receiptNumber, verifiedBy = adminName, verifiedAt = now, updatedAt = now) else it
+                }
                 onTriggerNotification?.invoke("✅ تم تأكيد استلام الدفعة")
+            }, onError = {
+                onTriggerNotification?.invoke("❌ فشل تأكيد الدفعة: ${it.message}")
             })
         }
     }
@@ -206,26 +250,40 @@ class PaymentManagementViewModel @Inject constructor(
             return
         }
         val status = if (isVerified) "VERIFIED" else "REJECTED"
+        val now = System.currentTimeMillis()
         viewModelScope.launch {
             crud.updateFields("payments", cleanId, mapOf(
                 "status" to status,
                 "adminNote" to note,
+                "verificationNote" to note,
                 "verifiedBy" to adminName,
-                "verifiedAt" to System.currentTimeMillis()
+                "verifiedAt" to now,
+                "updatedAt" to now
             ), onSuccess = {
+                _payments.value = _payments.value.map {
+                    if (it.id == cleanId) it.copy(status = status, adminNote = note, verificationNote = note, verifiedBy = adminName, verifiedAt = now, updatedAt = now) else it
+                }
                 onTriggerNotification?.invoke("تم مراجعة الدفعة: $status")
+            }, onError = {
+                onTriggerNotification?.invoke("❌ فشل مراجعة الدفعة: ${it.message}")
             })
         }
     }
 
     fun refundPayment(paymentId: String, reason: String) {
+        val now = System.currentTimeMillis()
         viewModelScope.launch {
             crud.updateFields("payments", paymentId, mapOf(
                 "status" to "REFUNDED",
-                "refundReason" to reason,
-                "refundedAt" to System.currentTimeMillis()
+                "adminNote" to reason,
+                "updatedAt" to now
             ), onSuccess = {
+                _payments.value = _payments.value.map {
+                    if (it.id == paymentId) it.copy(status = "REFUNDED", adminNote = reason, updatedAt = now) else it
+                }
                 onTriggerNotification?.invoke("تم استرجاع الدفعة بنجاح")
+            }, onError = {
+                onTriggerNotification?.invoke("❌ فشل استرجاع الدفعة: ${it.message}")
             })
         }
     }

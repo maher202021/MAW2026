@@ -17,24 +17,44 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
 
     fun updateUserFcmToken(userId: String, token: String, currentUserPhone: String) {
         if (isGuestSessionId(userId) || token.isBlank()) return
-        viewModelScope.launch {
+        if (auth.currentUser == null) return
+        val cleanPhone = com.serviseyem.domain.usecases.ValidatePhoneUseCase.normalizePhone(currentUserPhone).filter { it.isDigit() }
+        val sp = (cachedAppContext ?: appContext)?.getSharedPreferences("yemen_service_prefs", Context.MODE_PRIVATE)
+        val sig = "$userId|$cleanPhone|$token"
+        val now = System.currentTimeMillis()
+        if (sp != null) {
+            val lastSig = sp.getString("last_fcm_synced_sig", "")
+            val lastTs = sp.getLong("last_fcm_synced_ts", 0L)
+            if (lastSig == sig && (now - lastTs) < 24L * 60L * 60L * 1000L) {
+                return
+            }
+        }
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                db.collection("registered_users").document(userId).get().addOnSuccessListener { doc ->
-                    if (doc != null && doc.exists()) {
-                        doc.reference.update("fcmToken", token)
-                    }
+                val batch = db.batch()
+                var hasWrites = false
+
+                val regDoc = runCatching { db.collection("registered_users").document(userId).get().await() }.getOrNull()
+                if (regDoc != null && regDoc.exists() && regDoc.getString("fcmToken") != token) {
+                    batch.update(regDoc.reference, "fcmToken", token)
+                    hasWrites = true
                 }
-                val cleanPhone = com.serviseyem.domain.usecases.ValidatePhoneUseCase.normalizePhone(currentUserPhone).filter { it.isDigit() }
                 if (cleanPhone.length >= 7) {
                     val phoneVariants = listOf(cleanPhone, "0$cleanPhone", "+967$cleanPhone", "967$cleanPhone", "00967$cleanPhone").distinct().take(10)
                     for (col in listOf("providers", "stores", "properties", "users", "registered_users")) {
-                        db.collection(col).whereIn("phone", phoneVariants).limit(5).get().addOnSuccessListener { snaps ->
-                            for (doc in snaps.documents) {
-                                doc.reference.update("fcmToken", token)
+                        val snaps = runCatching { db.collection(col).whereIn("phone", phoneVariants).limit(3).get().await() }.getOrNull()
+                        snaps?.documents?.forEach { doc ->
+                            if (doc.getString("fcmToken") != token) {
+                                batch.update(doc.reference, "fcmToken", token)
+                                hasWrites = true
                             }
                         }
                     }
                 }
+                if (hasWrites) {
+                    batch.commit().await()
+                }
+                sp?.edit()?.putString("last_fcm_synced_sig", sig)?.putLong("last_fcm_synced_ts", now)?.apply()
             } catch (e: Exception) {
                 android.util.Log.e("AuthViewModel", "Error updating fcmToken: ", e)
             }
@@ -251,13 +271,20 @@ open class AuthViewModel @Inject constructor() : BaseViewModel() {
     private fun autoSyncProviderCredentials(
         context: Context,
         savedJoinPhone: String,
-        @Suppress("UNUSED_PARAMETER") savedId: String,
+        savedId: String,
         sp: android.content.SharedPreferences
     ) {
         val phoneToLookup = com.serviseyem.domain.usecases.ValidatePhoneUseCase.normalizePhone(
             savedJoinPhone.ifEmpty { _currentUserPhone.value }
         ).filter { it.isDigit() }
+        val lastSyncTs = sp.getLong("last_identity_probe_ts", 0L)
+        val now = System.currentTimeMillis()
+        // إذا كان الحساب مصادقاً في Firebase Auth ومخزناً محلياً خلال آخر 6 ساعات، لا تعيد مسح 3 مجموعات في كل إقلاع
+        if (auth.currentUser != null && savedId.isNotBlank() && !isGuestSessionId(savedId) && lastSyncTs > 0L && (now - lastSyncTs) < 6L * 60L * 60L * 1000L) {
+            return
+        }
         if (phoneToLookup.length >= 7) {
+            sp.edit().putLong("last_identity_probe_ts", now).apply()
             db.collection("providers").whereEqualTo("phone", phoneToLookup).limit(5).get().addOnSuccessListener { snapshot ->
                 if (snapshot != null && !snapshot.isEmpty) {
                     val candidates = snapshot.documents.mapNotNull { doc ->

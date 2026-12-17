@@ -2608,9 +2608,19 @@ fun togglePinCategory(categoryId: String) {
             if (cat != null) {
                 val updated = cat.copy(isPinned = !cat.isPinned, updatedAt = System.currentTimeMillis())
                 db.collection("categories").document(categoryId).set(updated)
-                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
-                mainViewModel.triggerNotification(if (updated.isPinned) "📌 تم تثبيت القسم في البداية" else "🔓 تم إلغاء تثبيت القسم")
+                    .addOnSuccessListener {
+                        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
+                        mainViewModel.homeViewModel._categories.value = mainViewModel.homeViewModel._categories.value.map {
+                            if (it.id == categoryId) updated else it
+                        }
+                        mainViewModel.triggerNotification(if (updated.isPinned) "📌 تم تثبيت القسم في البداية" else "🔓 تم إلغاء تثبيت القسم")
+                    }
+                    .addOnFailureListener { e ->
+                        mainViewModel.triggerNotification("❌ فشل تثبيت القسم: ${e.message}")
+                    }
             }
+        }.addOnFailureListener { e ->
+            mainViewModel.triggerNotification("❌ فشل جلب بيانات القسم: ${e.message}")
         }
     }
 
@@ -2647,7 +2657,10 @@ fun mergeCategories(sourceCategoryId: String, targetCategoryId: String) {
         // 3. Delete the source category
         db.collection("categories").document(sourceCategoryId).delete().addOnSuccessListener {
             com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
+            mainViewModel.homeViewModel._categories.value = mainViewModel.homeViewModel._categories.value.filterNot { it.id == sourceCategoryId }
             mainViewModel.triggerNotification("✅ تم دمج القسمين وتحويل كافة الفنيين والمتاجر بنجاح!")
+        }.addOnFailureListener { e ->
+            mainViewModel.triggerNotification("❌ فشل حذف القسم المدمج: ${e.message}")
         }
     }
 
@@ -2655,8 +2668,20 @@ fun saveCategoryEntity(cat: CategoryEntity) {
         val catId = cat.id.ifEmpty { UUID.randomUUID().toString().take(6) }
         val updated = cat.copy(id = catId, updatedAt = System.currentTimeMillis())
         db.collection("categories").document(catId).set(updated)
-        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
-        mainViewModel.triggerNotification("📁 تم حفظ وتحديث بيانات القسم: ${updated.name}")
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
+                val current = mainViewModel.homeViewModel._categories.value
+                mainViewModel.homeViewModel._categories.value = if (current.any { it.id == catId }) {
+                    current.map { if (it.id == catId) updated else it }
+                } else {
+                    current + updated
+                }
+                mainViewModel.triggerNotification("📁 تم حفظ وتحديث بيانات القسم: ${updated.name}")
+            }
+            .addOnFailureListener { e ->
+                com.serviseyem.utils.AppErrorLogManager.logFirestoreError("AdminViewModel", "Failed to save category: $catId", e)
+                mainViewModel.triggerNotification("❌ فشل حفظ بيانات القسم: ${e.message}")
+            }
     }
 
 fun addSubCategory(parentId: String, nameAr: String, icon: String) {
@@ -2671,8 +2696,14 @@ fun addSubCategory(parentId: String, nameAr: String, icon: String) {
             updatedAt = System.currentTimeMillis()
         )
         db.collection("categories").document(nextId).set(subCat)
-        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
-        mainViewModel.triggerNotification("📂 تم إضافة قسم فرعي جديد: $nameAr")
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
+                mainViewModel.homeViewModel._categories.value = mainViewModel.homeViewModel._categories.value + subCat
+                mainViewModel.triggerNotification("📂 تم إضافة قسم فرعي جديد: $nameAr")
+            }
+            .addOnFailureListener { e ->
+                mainViewModel.triggerNotification("❌ فشل إضافة القسم الفرعي: ${e.message}")
+            }
     }
 
 fun convertCategoryType(catId: String, newParentId: String, isMain: Boolean) {
@@ -2680,39 +2711,82 @@ fun convertCategoryType(catId: String, newParentId: String, isMain: Boolean) {
         if (cat != null) {
             val updated = cat.copy(parentId = newParentId, isMainCategory = isMain, updatedAt = System.currentTimeMillis())
             db.collection("categories").document(catId).set(updated)
-            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
-            mainViewModel.triggerNotification("🔄 تم تغيير تصنيف القسم بنجاح")
+                .addOnSuccessListener {
+                    com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
+                    mainViewModel.homeViewModel._categories.value = mainViewModel.homeViewModel._categories.value.map {
+                        if (it.id == catId) updated else it
+                    }
+                    mainViewModel.triggerNotification("🔄 تم تغيير تصنيف القسم بنجاح")
+                }
+                .addOnFailureListener { e ->
+                    mainViewModel.triggerNotification("❌ فشل تغيير تصنيف القسم: ${e.message}")
+                }
         }
     }
 
 fun reorderCategories(newOrderedList: List<CategoryEntity>) {
+        if (newOrderedList.isEmpty()) return
         val now = System.currentTimeMillis()
-        newOrderedList.forEachIndexed { index, cat ->
+        val batch = db.batch()
+        val updatedList = newOrderedList.mapIndexed { index, cat ->
             val updated = cat.copy(order = index + 1, updatedAt = now)
-            db.collection("categories").document(cat.id).set(updated)
+            batch.set(db.collection("categories").document(cat.id), updated)
+            updated
         }
-        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
+        batch.commit()
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "categories")
+                mainViewModel.homeViewModel._categories.value = updatedList
+            }
+            .addOnFailureListener { e ->
+                com.serviseyem.utils.AppErrorLogManager.logFirestoreError("AdminViewModel", "Failed to batch reorder categories", e)
+            }
     }
 
 fun addNewCity(nameAr: String, nameEn: String, icon: String = "📍", photoUrl: String = "", sortOrder: Int = 0) {
         val nextId = "city_" + UUID.randomUUID().toString().take(4)
         val city = CityEntity(nextId, nameAr, nameEn, icon.ifEmpty { "📍" }, photoUrl, sortOrder, System.currentTimeMillis())
         db.collection("cities").document(nextId).set(city)
-        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "cities")
-        mainViewModel.triggerNotification("🏙️ تم إضافة مدينة/محافظة: $nameAr")
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "cities")
+                appState._cities.value = (appState._cities.value + city).sortedBy { it.sortOrder }
+                mainViewModel.triggerNotification("🏙️ تم إضافة مدينة/محافظة: $nameAr")
+            }
+            .addOnFailureListener { e ->
+                com.serviseyem.utils.AppErrorLogManager.logFirestoreError("AdminViewModel", "Failed to add city: $nextId", e)
+                mainViewModel.triggerNotification("❌ فشل إضافة المدينة: ${e.message}")
+            }
     }
 
 fun updateCity(city: CityEntity) {
         if (city.id.isEmpty()) return
-        db.collection("cities").document(city.id).set(city.copy(updatedAt = System.currentTimeMillis()))
-        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "cities")
-        mainViewModel.triggerNotification("💾 تم تحديث بيانات المدينة/المحافظة: ${city.nameAr}")
+        val updated = city.copy(updatedAt = System.currentTimeMillis())
+        db.collection("cities").document(city.id).set(updated)
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "cities")
+                appState._cities.value = appState._cities.value.map {
+                    if (it.id == city.id) updated else it
+                }.sortedBy { it.sortOrder }
+                mainViewModel.triggerNotification("💾 تم تحديث بيانات المدينة/المحافظة: ${city.nameAr}")
+            }
+            .addOnFailureListener { e ->
+                com.serviseyem.utils.AppErrorLogManager.logFirestoreError("AdminViewModel", "Failed to update city: ${city.id}", e)
+                mainViewModel.triggerNotification("❌ فشل تحديث المدينة: ${e.message}")
+            }
     }
 
 fun removeCity(cityId: String) {
+        if (cityId.isBlank()) return
         db.collection("cities").document(cityId).delete()
-        com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "cities")
-        mainViewModel.triggerNotification("🗑️ تم حذف المدينة")
+            .addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "cities")
+                appState._cities.value = appState._cities.value.filterNot { it.id == cityId }
+                mainViewModel.triggerNotification("🗑️ تم حذف المدينة")
+            }
+            .addOnFailureListener { e ->
+                com.serviseyem.utils.AppErrorLogManager.logFirestoreError("AdminViewModel", "Failed to delete city: $cityId", e)
+                mainViewModel.triggerNotification("❌ فشل حذف المدينة: ${e.message}")
+            }
     }
 
     fun removeProvider(providerId: String) {

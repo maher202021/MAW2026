@@ -42,18 +42,12 @@ object BookingValidation {
     ): List<String> {
         val missing = mutableListOf<String>()
         val cleanName = name.trim()
-        val cleanPhone = phone.trim().replace(" ", "").replace("+", "")
+        val cleanPhone = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(phone.trim())
         val cleanAddr = address.trim()
         val cleanPass = password.trim()
 
         if (cleanName.isEmpty()) missing.add("الاسم الثلاثي بالكامل")
-        val isValidYemeniPhone = cleanPhone.length == 9 && (
-            cleanPhone.startsWith("77") ||
-            cleanPhone.startsWith("73") ||
-            cleanPhone.startsWith("71") ||
-            cleanPhone.startsWith("70") ||
-            cleanPhone.startsWith("78")
-        )
+        val isValidYemeniPhone = com.serviseyem.domain.usecases.ValidatePhoneUseCase.isValid(cleanPhone)
         if (cleanPhone.isEmpty()) {
             missing.add("رقم الهاتف اليمني")
         } else if (!isValidYemeniPhone) {

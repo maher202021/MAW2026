@@ -35,7 +35,12 @@ class DashboardExtensionsRepositoryImpl : IDashboardExtensionsRepository {
             firestore.collection("special_offers")
                 .document(offerId)
                 .update(mapOf("isEnabled" to isEnabled, "updatedAt" to System.currentTimeMillis()))
-            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "offers")
+                .addOnSuccessListener {
+                    com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "offers")
+                }
+                .addOnFailureListener { e ->
+                    com.serviseyem.utils.AppErrorLogManager.logFirestoreError("DashboardExtRepo", "Failed to update offer status: $offerId", e)
+                }
         } catch (e: Exception) {
             android.util.Log.e("DashboardExtRepo", "Failed to update offer status", e)
         }
@@ -45,10 +50,19 @@ class DashboardExtensionsRepositoryImpl : IDashboardExtensionsRepository {
         if (offerId.isBlank()) return
         try {
             val docRef = firestore.collection("special_offers").document(offerId)
-            docRef.delete().addOnFailureListener {
-                docRef.update(mapOf("isDeleted" to true, "deleted" to true, "isEnabled" to false, "updatedAt" to System.currentTimeMillis()))
-            }
-            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "offers")
+            docRef.delete()
+                .addOnSuccessListener {
+                    com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "offers")
+                }
+                .addOnFailureListener {
+                    docRef.update(mapOf("isDeleted" to true, "deleted" to true, "isEnabled" to false, "updatedAt" to System.currentTimeMillis()))
+                        .addOnSuccessListener {
+                            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "offers")
+                        }
+                        .addOnFailureListener { e ->
+                            com.serviseyem.utils.AppErrorLogManager.logFirestoreError("DashboardExtRepo", "Failed to delete/soft-delete offer: $offerId", e)
+                        }
+                }
         } catch (e: Exception) {
             android.util.Log.e("DashboardExtRepo", "Failed to delete offer", e)
         }
@@ -60,7 +74,12 @@ class DashboardExtensionsRepositoryImpl : IDashboardExtensionsRepository {
             firestore.collection("special_offers")
                 .document(docId)
                 .set(offer.copy(id = docId, updatedAt = System.currentTimeMillis()))
-            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "offers")
+                .addOnSuccessListener {
+                    com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "offers")
+                }
+                .addOnFailureListener { e ->
+                    com.serviseyem.utils.AppErrorLogManager.logFirestoreError("DashboardExtRepo", "Failed to add offer: $docId", e)
+                }
         } catch (e: Exception) {
             android.util.Log.e("DashboardExtRepo", "Failed to add offer", e)
         }
@@ -105,7 +124,12 @@ class DashboardExtensionsRepositoryImpl : IDashboardExtensionsRepository {
             firestore.collection("coupons")
                 .document(couponId)
                 .update(mapOf("isEnabled" to isEnabled, "isActive" to isEnabled, "updatedAt" to System.currentTimeMillis()))
-            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "coupons")
+                .addOnSuccessListener {
+                    com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "coupons")
+                }
+                .addOnFailureListener { e ->
+                    com.serviseyem.utils.AppErrorLogManager.logFirestoreError("DashboardExtRepo", "Failed to update coupon status: $couponId", e)
+                }
         } catch (e: Exception) {
             android.util.Log.e("DashboardExtRepo", "Failed to update coupon status", e)
         }
@@ -115,10 +139,19 @@ class DashboardExtensionsRepositoryImpl : IDashboardExtensionsRepository {
         if (couponId.isBlank()) return
         try {
             val docRef = firestore.collection("coupons").document(couponId)
-            docRef.delete().addOnFailureListener {
-                docRef.update(mapOf("isDeleted" to true, "deleted" to true, "isEnabled" to false, "isActive" to false, "updatedAt" to System.currentTimeMillis()))
-            }
-            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "coupons")
+            docRef.delete()
+                .addOnSuccessListener {
+                    com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "coupons")
+                }
+                .addOnFailureListener {
+                    docRef.update(mapOf("isDeleted" to true, "deleted" to true, "isEnabled" to false, "isActive" to false, "updatedAt" to System.currentTimeMillis()))
+                        .addOnSuccessListener {
+                            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "coupons")
+                        }
+                        .addOnFailureListener { e ->
+                            com.serviseyem.utils.AppErrorLogManager.logFirestoreError("DashboardExtRepo", "Failed to delete/soft-delete coupon: $couponId", e)
+                        }
+                }
         } catch (e: Exception) {
             android.util.Log.e("DashboardExtRepo", "Failed to delete coupon", e)
         }
@@ -130,7 +163,12 @@ class DashboardExtensionsRepositoryImpl : IDashboardExtensionsRepository {
             firestore.collection("coupons")
                 .document(docId)
                 .set(coupon.copy(id = docId, updatedAt = System.currentTimeMillis()))
-            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "coupons")
+                .addOnSuccessListener {
+                    com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "coupons")
+                }
+                .addOnFailureListener { e ->
+                    com.serviseyem.utils.AppErrorLogManager.logFirestoreError("DashboardExtRepo", "Failed to add coupon: $docId", e)
+                }
         } catch (e: Exception) {
             android.util.Log.e("DashboardExtRepo", "Failed to add coupon", e)
         }
@@ -161,7 +199,10 @@ class DashboardExtensionsRepositoryImpl : IDashboardExtensionsRepository {
         try {
             firestore.collection("inventory")
                 .document(itemId)
-                .update("quantity", newQty, "inStock", inStock)
+                .update("quantity", newQty, "inStock", inStock, "updatedAt", System.currentTimeMillis())
+                .addOnFailureListener { e ->
+                    com.serviseyem.utils.AppErrorLogManager.logFirestoreError("DashboardExtRepo", "Failed to update inventory quantity: $itemId", e)
+                }
         } catch (e: Exception) {
             android.util.Log.e("DashboardExtRepo", "Failed to update inventory", e)
         }
@@ -172,7 +213,10 @@ class DashboardExtensionsRepositoryImpl : IDashboardExtensionsRepository {
         try {
             val docRef = firestore.collection("inventory").document(itemId)
             docRef.delete().addOnFailureListener {
-                docRef.update(mapOf("isDeleted" to true, "deleted" to true, "inStock" to false))
+                docRef.update(mapOf("isDeleted" to true, "deleted" to true, "inStock" to false, "updatedAt" to System.currentTimeMillis()))
+                    .addOnFailureListener { e ->
+                        com.serviseyem.utils.AppErrorLogManager.logFirestoreError("DashboardExtRepo", "Failed to delete inventory item: $itemId", e)
+                    }
             }
         } catch (e: Exception) {
             android.util.Log.e("DashboardExtRepo", "Failed to delete inventory", e)
@@ -185,6 +229,9 @@ class DashboardExtensionsRepositoryImpl : IDashboardExtensionsRepository {
             firestore.collection("inventory")
                 .document(docId)
                 .set(item.copy(id = docId))
+                .addOnFailureListener { e ->
+                    com.serviseyem.utils.AppErrorLogManager.logFirestoreError("DashboardExtRepo", "Failed to add inventory item: $docId", e)
+                }
         } catch (e: Exception) {
             android.util.Log.e("DashboardExtRepo", "Failed to add inventory", e)
         }
@@ -215,7 +262,10 @@ class DashboardExtensionsRepositoryImpl : IDashboardExtensionsRepository {
         try {
             firestore.collection("loyalty_programs")
                 .document(programId)
-                .update("isEnabled", isEnabled)
+                .update("isEnabled", isEnabled, "updatedAt", System.currentTimeMillis())
+                .addOnFailureListener { e ->
+                    com.serviseyem.utils.AppErrorLogManager.logFirestoreError("DashboardExtRepo", "Failed to update loyalty status: $programId", e)
+                }
         } catch (e: Exception) {
             android.util.Log.e("DashboardExtRepo", "Failed to update loyalty program", e)
         }
@@ -226,7 +276,10 @@ class DashboardExtensionsRepositoryImpl : IDashboardExtensionsRepository {
         try {
             val docRef = firestore.collection("loyalty_programs").document(programId)
             docRef.delete().addOnFailureListener {
-                docRef.update(mapOf("isDeleted" to true, "deleted" to true, "isEnabled" to false))
+                docRef.update(mapOf("isDeleted" to true, "deleted" to true, "isEnabled" to false, "updatedAt" to System.currentTimeMillis()))
+                    .addOnFailureListener { e ->
+                        com.serviseyem.utils.AppErrorLogManager.logFirestoreError("DashboardExtRepo", "Failed to delete loyalty program: $programId", e)
+                    }
             }
         } catch (e: Exception) {
             android.util.Log.e("DashboardExtRepo", "Failed to delete loyalty program", e)
@@ -239,6 +292,9 @@ class DashboardExtensionsRepositoryImpl : IDashboardExtensionsRepository {
             firestore.collection("loyalty_programs")
                 .document(docId)
                 .set(program.copy(id = docId))
+                .addOnFailureListener { e ->
+                    com.serviseyem.utils.AppErrorLogManager.logFirestoreError("DashboardExtRepo", "Failed to add loyalty program: $docId", e)
+                }
         } catch (e: Exception) {
             android.util.Log.e("DashboardExtRepo", "Failed to add loyalty program", e)
         }
@@ -269,7 +325,10 @@ class DashboardExtensionsRepositoryImpl : IDashboardExtensionsRepository {
         try {
             val docRef = firestore.collection("staff").document(staffId)
             docRef.delete().addOnFailureListener {
-                docRef.update(mapOf("isDeleted" to true, "deleted" to true))
+                docRef.update(mapOf("isDeleted" to true, "deleted" to true, "updatedAt" to System.currentTimeMillis()))
+                    .addOnFailureListener { e ->
+                        com.serviseyem.utils.AppErrorLogManager.logFirestoreError("DashboardExtRepo", "Failed to delete staff: $staffId", e)
+                    }
             }
         } catch (e: Exception) {
             android.util.Log.e("DashboardExtRepo", "Failed to delete staff", e)
@@ -282,6 +341,9 @@ class DashboardExtensionsRepositoryImpl : IDashboardExtensionsRepository {
             firestore.collection("staff")
                 .document(docId)
                 .set(staffMember.copy(id = docId))
+                .addOnFailureListener { e ->
+                    com.serviseyem.utils.AppErrorLogManager.logFirestoreError("DashboardExtRepo", "Failed to add staff: $docId", e)
+                }
         } catch (e: Exception) {
             android.util.Log.e("DashboardExtRepo", "Failed to add staff", e)
         }

@@ -291,10 +291,16 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
 
     /**
      * الاستماع الحي يقتصر فقط على العناصر الفورية الحرجة لتوفير استهلاك حصة Firebase Spark المجانية:
-     * (الإعدادات الرئيسية + الإشعارات + قنوات المحادثات). أما الأدلة والكتالوجات فَتُجلب تفاضلياً عبر FirestoreDeltaSyncManager.
+     * (الإعدادات الرئيسية + الإشعارات المخصصة + قنوات المحادثات الخاصة بالمستخدم).
+     * الأدلة والكتالوجات فَتُجلب تفاضلياً عبر FirestoreDeltaSyncManager.
      */
-    fun setupRealtimeFirestoreListeners(appState: com.serviseyem.ui.helpers.AppState) {
-        // 1. Settings (Document main_settings)
+    fun setupRealtimeFirestoreListeners(
+        appState: com.serviseyem.ui.helpers.AppState,
+        userId: String = "",
+        userPhone: String = "",
+        adminRole: String = "GUEST"
+    ) {
+        // 1. Settings (Document main_settings) - قراءة عامة خفيفة
         db.collection("settings").document("main_settings").addSnapshotListenerReg { snapshot, error ->
             if (error != null) {
                 android.util.Log.w("RealtimeSyncHelper", "Firestore sync listener error: ${error.message}", error)
@@ -320,49 +326,138 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
             }
         }
 
-        // 2. Notifications (Realtime limit 20)
-        db.collection("notifications").orderBy("timestamp", Query.Direction.DESCENDING).limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
-            if (error != null) {
-                android.util.Log.w("RealtimeSyncHelper", "Firestore sync listener error: ${error.message}", error)
-                return@addSnapshotListenerReg
+        val currentAuthUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+        if (currentAuthUser == null) {
+            // الزوار غير المسجلين في Firebase Auth لا يملكون صلاحية قراءة الإشعارات أو المحادثات
+            // تجنّب فتح مستمعات تسبب PERMISSION_DENIED وإعادة محاولات تستهلك الشبكة
+            appState._isChatChannelsLoading.value = false
+            return
+        }
+
+        val isStaffUser = adminRole.trim().uppercase() in setOf("OWNER", "SUPER_ADMIN", "MAIN_ADMIN", "ADMIN", "SUPERVISOR")
+        val cleanPhone = AppPreferenceHelper.normalizePhoneNumber(userPhone)
+        val identityKeys = listOfNotNull(
+            currentAuthUser.uid.takeIf { it.isNotBlank() },
+            userId.trim().takeIf { it.isNotBlank() && !it.startsWith("USR_GUEST_") && it != "guest" },
+            cleanPhone.takeIf { it.length >= 7 },
+            userPhone.trim().takeIf { it.length >= 7 }
+        ).distinct().take(10)
+
+        // 2. Notifications (Scoped by role/identity to comply strictly with Firestore Rules)
+        if (isStaffUser) {
+            db.collection("notifications").orderBy("timestamp", Query.Direction.DESCENDING).limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
+                if (error != null) {
+                    android.util.Log.w("RealtimeSyncHelper", "Notifications listener error: ${error.message}", error)
+                    return@addSnapshotListenerReg
+                }
+                if (snapshot != null) {
+                    val fetched = snapshot.documents.mapNotNull { doc ->
+                        try {
+                            val obj = doc.toObject(NotificationEntity::class.java)
+                            val finalObj = if (obj != null && obj.id.isEmpty()) obj.copy(id = doc.id) else obj
+                            if (finalObj != null && finalObj.isValid()) finalObj else null
+                        } catch (_: Exception) { null }
+                    }.distinctBy { it.id.ifBlank { "${it.title}_${it.timestamp}" } }.sortedByDescending { it.timestamp }
+                    appState._notifications.value = fetched
+                }
             }
-            if (snapshot != null) {
-                val fetched = snapshot.documents.mapNotNull { doc ->
-                    try {
-                        val obj = doc.toObject(NotificationEntity::class.java)
-                        val finalObj = if (obj != null && obj.id.isEmpty()) {
-                            obj.copy(id = doc.id)
-                        } else {
-                            obj
-                        }
-                        if (finalObj != null && finalObj.isValid()) finalObj else null
-                    } catch (e: Exception) {
-                        android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
-                        null
+        } else {
+            val notifLock = Any()
+            var broadcastNotifs = emptyList<NotificationEntity>()
+            var targetedNotifs = emptyList<NotificationEntity>()
+            fun publishScopedNotifs() {
+                synchronized(notifLock) {
+                    val merged = (targetedNotifs + broadcastNotifs)
+                        .distinctBy { it.id.ifBlank { "${it.title}_${it.timestamp}" } }
+                        .sortedByDescending { it.timestamp }
+                    appState._notifications.value = merged
+                }
+            }
+
+            db.collection("notifications")
+                .whereEqualTo("isBroadcast", true)
+                .orderBy("timestamp", Query.Direction.DESCENDING)
+                .limit(10L)
+                .addSnapshotListenerReg { snapshot, error ->
+                    if (error != null) {
+                        android.util.Log.w("RealtimeSyncHelper", "Broadcast notifications listener error: ${error.message}")
+                        return@addSnapshotListenerReg
                     }
-                }.distinctBy { it.id.ifBlank { "${it.title}_${it.timestamp}" } }.sortedByDescending { it.timestamp }
-                appState._notifications.value = fetched
+                    if (snapshot != null) {
+                        broadcastNotifs = snapshot.documents.mapNotNull { doc ->
+                            runCatching {
+                                val obj = doc.toObject(NotificationEntity::class.java)
+                                val finalObj = if (obj != null && obj.id.isEmpty()) obj.copy(id = doc.id) else obj
+                                if (finalObj != null && finalObj.isValid()) finalObj else null
+                            }.getOrNull()
+                        }
+                        publishScopedNotifs()
+                    }
+                }
+
+            if (identityKeys.isNotEmpty()) {
+                db.collection("notifications")
+                    .whereIn("targetValue", identityKeys)
+                    .orderBy("timestamp", Query.Direction.DESCENDING)
+                    .limit(REALTIME_QUERY_LIMIT)
+                    .addSnapshotListenerReg { snapshot, error ->
+                        if (error != null) {
+                            android.util.Log.w("RealtimeSyncHelper", "Targeted notifications listener error: ${error.message}")
+                            return@addSnapshotListenerReg
+                        }
+                        if (snapshot != null) {
+                            targetedNotifs = snapshot.documents.mapNotNull { doc ->
+                                runCatching {
+                                    val obj = doc.toObject(NotificationEntity::class.java)
+                                    val finalObj = if (obj != null && obj.id.isEmpty()) obj.copy(id = doc.id) else obj
+                                    if (finalObj != null && finalObj.isValid()) finalObj else null
+                                }.getOrNull()
+                            }
+                            publishScopedNotifs()
+                        }
+                    }
             }
         }
 
-        // 3. Chat Channels (Realtime limit 20)
-        db.collection("chat_channels").orderBy("timestamp", Query.Direction.DESCENDING).limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
-            appState._isChatChannelsLoading.value = false
-            if (error != null) {
-                android.util.Log.w("RealtimeSyncHelper", "Firestore sync listener error: ${error.message}", error)
-                return@addSnapshotListenerReg
+        // 3. Chat Channels (Scoped to participant or staff)
+        if (isStaffUser) {
+            db.collection("chat_channels").orderBy("timestamp", Query.Direction.DESCENDING).limit(REALTIME_QUERY_LIMIT).addSnapshotListenerReg { snapshot, error ->
+                appState._isChatChannelsLoading.value = false
+                if (error != null) {
+                    android.util.Log.w("RealtimeSyncHelper", "Chat channels listener error: ${error.message}", error)
+                    return@addSnapshotListenerReg
+                }
+                if (snapshot != null) {
+                    val fetched = snapshot.documents.mapNotNull { doc ->
+                        try {
+                            doc.toObject(ChatChannelEntity::class.java)?.copy(id = doc.id)?.toCanonicalChannel()
+                        } catch (_: Exception) { null }
+                    }.sortedByDescending { it.lastMessageTime.coerceAtLeast(it.timestamp) }
+                    appState._chatChannels.value = fetched
+                }
             }
-            if (snapshot != null) {
-                val fetched = snapshot.documents.mapNotNull { doc ->
-                    try {
-                        doc.toObject(ChatChannelEntity::class.java)?.copy(id = doc.id)?.toCanonicalChannel()
-                    } catch (e: Exception) {
-                        android.util.Log.w("RealtimeSyncHelper", "Sync parse/operation error: ${e.message}", e)
-                        null
+        } else if (identityKeys.isNotEmpty()) {
+            db.collection("chat_channels")
+                .whereArrayContainsAny("participants", identityKeys)
+                .orderBy("timestamp", Query.Direction.DESCENDING)
+                .limit(REALTIME_QUERY_LIMIT)
+                .addSnapshotListenerReg { snapshot, error ->
+                    appState._isChatChannelsLoading.value = false
+                    if (error != null) {
+                        android.util.Log.w("RealtimeSyncHelper", "User chat channels listener error: ${error.message}")
+                        return@addSnapshotListenerReg
                     }
-                }.sortedByDescending { it.lastMessageTime.coerceAtLeast(it.timestamp) }
-                appState._chatChannels.value = fetched
-            }
+                    if (snapshot != null) {
+                        val fetched = snapshot.documents.mapNotNull { doc ->
+                            try {
+                                doc.toObject(ChatChannelEntity::class.java)?.copy(id = doc.id)?.toCanonicalChannel()
+                            } catch (_: Exception) { null }
+                        }.sortedByDescending { it.lastMessageTime.coerceAtLeast(it.timestamp) }
+                        appState._chatChannels.value = fetched
+                    }
+                }
+        } else {
+            appState._isChatChannelsLoading.value = false
         }
     }
 
@@ -751,7 +846,24 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                 force = forceRefresh, limit = ON_DEMAND_FETCH_LIMIT
             )
 
-            appState._jobListings.value = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
+            val syncedJobs = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
+                db = db, context = ctx, collection = "jobs", versionKey = "jobs",
+                clazz = JobEntity::class.java, idSelector = { it.id },
+                docParser = { doc ->
+                    try {
+                        val obj = doc.toObject(JobEntity::class.java)
+                        if (obj != null) {
+                            val isDel = doc.getBoolean("isDeleted") == true || doc.getBoolean("deleted") == true
+                            val act = doc.getBoolean("isActive") ?: doc.getBoolean("active") ?: true
+                            val pin = doc.getBoolean("isPinned") == true || doc.getBoolean("pinned") == true
+                            obj.copy(id = doc.id, isDeleted = isDel, isActive = act, isPinned = pin)
+                        } else null
+                    } catch (_: Exception) { null }
+                },
+                force = forceRefresh, limit = ON_DEMAND_FETCH_LIMIT
+            )
+
+            val syncedJobListings = com.serviseyem.sync.FirestoreDeltaSyncManager.syncCollectionDelta(
                 db = db, context = ctx, collection = "job_listings", versionKey = "job_listings",
                 clazz = JobEntity::class.java, idSelector = { it.id },
                 docParser = { doc ->
@@ -767,6 +879,10 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
                 },
                 force = forceRefresh, limit = ON_DEMAND_FETCH_LIMIT
             )
+            appState._jobListings.value = syncedJobListings
+            appState._jobs.value = (syncedJobs + syncedJobListings)
+                .distinctBy { it.id }
+                .sortedWith(compareByDescending<JobEntity> { it.isPinned }.thenByDescending { it.createdAt })
 
             appState._jobSeekers.value = com.serviseyem.sync.FirestoreDeltaSyncManager.syncMapCollectionDelta(
                 db = db, context = ctx, collection = "job_seekers", versionKey = "job_seekers",
@@ -785,7 +901,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
         appState._isLoadingMore.value = true
         return try {
             val snap = if (cursor != null) {
-                db.collection("providers").startAfter(cursor).limit(pageSize).get().await()
+                db.collection("providers").orderBy(FieldPath.documentId()).startAfter(cursor).limit(pageSize).get().await()
             } else {
                 db.collection("providers").orderBy(FieldPath.documentId()).startAfter(lastId).limit(pageSize).get().await()
             }
@@ -817,7 +933,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
         appState._isLoadingMore.value = true
         return try {
             val snap = if (cursor != null) {
-                db.collection("stores").startAfter(cursor).limit(pageSize).get().await()
+                db.collection("stores").orderBy(FieldPath.documentId()).startAfter(cursor).limit(pageSize).get().await()
             } else {
                 db.collection("stores").orderBy(FieldPath.documentId()).startAfter(lastId).limit(pageSize).get().await()
             }
@@ -849,7 +965,7 @@ class RealtimeSyncHelper(private val db: FirebaseFirestore) {
         appState._isLoadingMore.value = true
         return try {
             val snap = if (cursor != null) {
-                db.collection("properties").startAfter(cursor).limit(pageSize).get().await()
+                db.collection("properties").orderBy(FieldPath.documentId()).startAfter(cursor).limit(pageSize).get().await()
             } else {
                 db.collection("properties").orderBy(FieldPath.documentId()).startAfter(lastId).limit(pageSize).get().await()
             }

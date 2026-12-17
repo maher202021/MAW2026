@@ -429,14 +429,8 @@ fun PropertyCreateEditDialog(
                             android.widget.Toast.makeText(context, "❌ يرجى إدخال رقم الهاتف للتواصل بخصوص العقار!", android.widget.Toast.LENGTH_LONG).show()
                             return@Button
                         }
-                        val cleanPhone = phone.trim().replace(" ", "").replace("+", "")
-                        val isValidYemeniPhone = cleanPhone.length == 9 && (
-                            cleanPhone.startsWith("77") || 
-                            cleanPhone.startsWith("73") || 
-                            cleanPhone.startsWith("71") || 
-                            cleanPhone.startsWith("70") || 
-                            cleanPhone.startsWith("78")
-                        )
+                        val cleanPhone = com.serviseyem.ui.helpers.AppPreferenceHelper.normalizePhoneNumber(phone.trim())
+                        val isValidYemeniPhone = com.serviseyem.domain.usecases.ValidatePhoneUseCase.isValid(cleanPhone)
                         if (!isValidYemeniPhone) {
                             android.widget.Toast.makeText(context, "❌ رقم الهاتف المدخل غير صحيح! يجب أن يبدأ بـ (77، 73، 71، 70، 78) ويتكون من 9 أرقام.", android.widget.Toast.LENGTH_LONG).show()
                             return@Button
@@ -460,7 +454,7 @@ fun PropertyCreateEditDialog(
                                 title = title,
                                 description = description,
                                 price = priceInput.toDoubleOrNull() ?: 0.0,
-                                phone = phone,
+                                phone = cleanPhone,
                                 ownerId = currentUserId,
                                 ownerName = currentUserName.ifEmpty { "معلن عقاري" },
                                 cityId = selectedCityId,

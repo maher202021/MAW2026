@@ -148,8 +148,7 @@ object BookingUtils {
     }
 
     fun isValidYemeniPhone(phone: String): Boolean {
-        val clean = phone.trim().replace(" ", "").replace("+967", "").replace("00967", "")
-        return clean.length >= 7 && (clean.startsWith("7") || clean.startsWith("0"))
+        return com.serviseyem.domain.usecases.ValidatePhoneUseCase.isValid(phone)
     }
 
     fun validateBookingForm(clientName: String, phone: String, service: String, date: String): Pair<Boolean, String> {
