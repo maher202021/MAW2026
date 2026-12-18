@@ -26,8 +26,12 @@ class SettingsViewModel @Inject constructor(
         try {
             db.collection("settings").document("main_settings").update(
                 mapOf("appLanguage" to lang, "updatedAt" to System.currentTimeMillis())
-            )
-            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "settings")
+            ).addOnSuccessListener {
+                com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "settings")
+            }.addOnFailureListener { e ->
+                android.util.Log.w("SettingsViewModel", "Language sync deferred: ${e.message}")
+                mainViewModel.triggerNotification("⚠️ تم تغيير اللغة محلياً، تعذر الحفظ السحابي مؤقتاً")
+            }
         } catch (e: Exception) {
             android.util.Log.e("SettingsViewModel", "Error: ", e)
         }
@@ -123,8 +127,16 @@ data class CardSettings(
         _cardSettings.value = settings
         try {
             db.collection("settings").document("card_settings").set(settings)
-            com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "settings")
-        } catch (e: Exception) {}
+                .addOnSuccessListener {
+                    com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(db, "settings")
+                }
+                .addOnFailureListener { e ->
+                    android.util.Log.w("SettingsViewModel", "Card settings sync failed: ${e.message}")
+                    mainViewModel.triggerNotification("⚠️ تعذر مزامنة إعدادات البطاقة سحابياً: ${e.localizedMessage}")
+                }
+        } catch (e: Exception) {
+            android.util.Log.e("SettingsViewModel", "Error updating card settings", e)
+        }
     }
 
 enum class ChatParticipantType {
@@ -721,110 +733,114 @@ fun exportPerformanceReportToPDF() {
     }
 
 fun createSystemBackup(onComplete: (Boolean, String) -> Unit) {
-        try {
-            val root = org.json.JSONObject()
-            
-            // Serialize mainViewModel.homeViewModel.providers
-            val provArray = org.json.JSONArray()
-            mainViewModel.homeViewModel._providers.value.forEach { prov ->
-                val obj = org.json.JSONObject()
-                obj.put("id", prov.id)
-                obj.put("name", prov.name)
-                obj.put("phone", prov.phone)
-                obj.put("customCategoryName", prov.customCategoryName)
-                obj.put("cityId", prov.cityId)
-                obj.put("localNeighborhood", prov.localNeighborhood)
-                obj.put("isAvailable", prov.isAvailable)
-                obj.put("rating", prov.rating.toDouble())
-                obj.put("numReviews", prov.numReviews)
-                provArray.put(obj)
-            }
-            root.put("providers", provArray)
+        viewModelScope.launch {
+            try {
+                val providersSnapshot = mainViewModel.homeViewModel._providers.value
+                val bookingsSnapshot = mainViewModel.bookingViewModel._bookings.value
+                val categoriesSnapshot = mainViewModel.homeViewModel._categories.value
+                val storesSnapshot = mainViewModel.adminViewModel._stores.value
+                val propertiesSnapshot = mainViewModel.adminViewModel._properties.value
 
-            // Serialize mainViewModel.bookingViewModel.bookings
-            val bookArray = org.json.JSONArray()
-            mainViewModel.bookingViewModel._bookings.value.forEach { b ->
-                val obj = org.json.JSONObject()
-                obj.put("id", b.id)
-                obj.put("customerPhone", b.customerPhone)
-                obj.put("customerName", b.customerName)
-                obj.put("customerArea", b.customerArea)
-                obj.put("providerId", b.providerId)
-                obj.put("providerName", b.providerName)
-                obj.put("dateString", b.dateString)
-                obj.put("timeString", b.timeString)
-                obj.put("serviceType", b.serviceType)
-                obj.put("status", b.status)
-                bookArray.put(obj)
-            }
-            root.put("bookings", bookArray)
+                val jsonStr = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val root = org.json.JSONObject()
 
-            // Serialize mainViewModel.homeViewModel.categories
-            val catArray = org.json.JSONArray()
-            mainViewModel.homeViewModel._categories.value.forEach { c ->
-                val obj = org.json.JSONObject()
-                obj.put("id", c.id)
-                obj.put("name", c.name)
-                obj.put("icon", c.icon)
-                obj.put("parentId", c.parentId)
-                obj.put("isMainCategory", c.isMainCategory)
-                catArray.put(obj)
-            }
-            root.put("categories", catArray)
+                    val provArray = org.json.JSONArray()
+                    providersSnapshot.forEach { prov ->
+                        val obj = org.json.JSONObject()
+                        obj.put("id", prov.id)
+                        obj.put("name", prov.name)
+                        obj.put("phone", prov.phone)
+                        obj.put("customCategoryName", prov.customCategoryName)
+                        obj.put("cityId", prov.cityId)
+                        obj.put("localNeighborhood", prov.localNeighborhood)
+                        obj.put("isAvailable", prov.isAvailable)
+                        obj.put("rating", prov.rating.toDouble())
+                        obj.put("numReviews", prov.numReviews)
+                        provArray.put(obj)
+                    }
+                    root.put("providers", provArray)
 
-            // Serialize mainViewModel.adminViewModel.stores
-            val storeArray = org.json.JSONArray()
-            mainViewModel.adminViewModel._stores.value.forEach { s ->
-                val obj = org.json.JSONObject()
-                obj.put("id", s.id)
-                obj.put("name", s.name)
-                obj.put("description", s.description)
-                obj.put("phone", s.phone)
-                obj.put("ownerName", s.ownerName)
-                obj.put("cityId", s.cityId)
-                obj.put("localNeighborhood", s.localNeighborhood)
-                obj.put("isActive", s.isActive)
-                storeArray.put(obj)
-            }
-            root.put("stores", storeArray)
+                    val bookArray = org.json.JSONArray()
+                    bookingsSnapshot.forEach { b ->
+                        val obj = org.json.JSONObject()
+                        obj.put("id", b.id)
+                        obj.put("customerPhone", b.customerPhone)
+                        obj.put("customerName", b.customerName)
+                        obj.put("customerArea", b.customerArea)
+                        obj.put("providerId", b.providerId)
+                        obj.put("providerName", b.providerName)
+                        obj.put("dateString", b.dateString)
+                        obj.put("timeString", b.timeString)
+                        obj.put("serviceType", b.serviceType)
+                        obj.put("status", b.status)
+                        bookArray.put(obj)
+                    }
+                    root.put("bookings", bookArray)
 
-            // Serialize mainViewModel.adminViewModel.properties
-            val propArray = org.json.JSONArray()
-            mainViewModel.adminViewModel._properties.value.forEach { p ->
-                val obj = org.json.JSONObject()
-                obj.put("id", p.id)
-                obj.put("title", p.title)
-                obj.put("description", p.description)
-                obj.put("price", p.price)
-                obj.put("phone", p.phone)
-                obj.put("cityId", p.cityId)
-                obj.put("ownerName", p.ownerName)
-                obj.put("isActive", p.isActive)
-                propArray.put(obj)
-            }
-            root.put("properties", propArray)
+                    val catArray = org.json.JSONArray()
+                    categoriesSnapshot.forEach { c ->
+                        val obj = org.json.JSONObject()
+                        obj.put("id", c.id)
+                        obj.put("name", c.name)
+                        obj.put("icon", c.icon)
+                        obj.put("parentId", c.parentId)
+                        obj.put("isMainCategory", c.isMainCategory)
+                        catArray.put(obj)
+                    }
+                    root.put("categories", catArray)
 
-            val jsonStr = root.toString(2)
-            
-            // Also write to cloud Firestore "database_backups" collection for periodic backup logging
-            val backupId = "backup_" + System.currentTimeMillis()
-            val backupData = hashMapOf(
-                "id" to backupId,
-                "timestamp" to com.google.firebase.Timestamp.now(),
-                "data" to jsonStr,
-                "summary" to "Providers: ${mainViewModel._providers.value.size}, Bookings: ${mainViewModel._bookings.value.size}, Categories: ${mainViewModel._categories.value.size}, Stores: ${mainViewModel._stores.value.size}"
-            )
-            db.collection("database_backups").document(backupId).set(backupData)
-                .addOnSuccessListener {
-                    mainViewModel.triggerNotification("💾 تم إنشاء النسخة الاحتياطية الدورية السحابية الأسبوعية وحفظها بنجاح!")
-                    onComplete(true, jsonStr)
+                    val storeArray = org.json.JSONArray()
+                    storesSnapshot.forEach { s ->
+                        val obj = org.json.JSONObject()
+                        obj.put("id", s.id)
+                        obj.put("name", s.name)
+                        obj.put("description", s.description)
+                        obj.put("phone", s.phone)
+                        obj.put("ownerName", s.ownerName)
+                        obj.put("cityId", s.cityId)
+                        obj.put("localNeighborhood", s.localNeighborhood)
+                        obj.put("isActive", s.isActive)
+                        storeArray.put(obj)
+                    }
+                    root.put("stores", storeArray)
+
+                    val propArray = org.json.JSONArray()
+                    propertiesSnapshot.forEach { p ->
+                        val obj = org.json.JSONObject()
+                        obj.put("id", p.id)
+                        obj.put("title", p.title)
+                        obj.put("description", p.description)
+                        obj.put("price", p.price)
+                        obj.put("phone", p.phone)
+                        obj.put("cityId", p.cityId)
+                        obj.put("ownerName", p.ownerName)
+                        obj.put("isActive", p.isActive)
+                        propArray.put(obj)
+                    }
+                    root.put("properties", propArray)
+
+                    root.toString(2)
                 }
-                .addOnFailureListener { e ->
-                    onComplete(true, jsonStr)
-                }
-        } catch (e: Exception) {
-            android.util.Log.w("SettingsViewModel", "Settings operation error: ${e.message}", e)
-            onComplete(false, e.message ?: "Unknown error")
+
+                val backupId = "backup_" + System.currentTimeMillis()
+                val backupData = hashMapOf(
+                    "id" to backupId,
+                    "timestamp" to com.google.firebase.Timestamp.now(),
+                    "data" to jsonStr,
+                    "summary" to "Providers: ${providersSnapshot.size}, Bookings: ${bookingsSnapshot.size}, Categories: ${categoriesSnapshot.size}, Stores: ${storesSnapshot.size}"
+                )
+                db.collection("database_backups").document(backupId).set(backupData)
+                    .addOnSuccessListener {
+                        mainViewModel.triggerNotification("💾 تم إنشاء النسخة الاحتياطية الدورية السحابية الأسبوعية وحفظها بنجاح!")
+                        onComplete(true, jsonStr)
+                    }
+                    .addOnFailureListener {
+                        onComplete(true, jsonStr)
+                    }
+            } catch (e: Exception) {
+                android.util.Log.w("SettingsViewModel", "Settings operation error: ${e.message}", e)
+                onComplete(false, e.message ?: "Unknown error")
+            }
         }
     }
 

@@ -281,7 +281,7 @@ object FirestoreDeltaSyncManager {
             // 2. فحص الحزمة التجميعية في Firestore (Catalog Bundle - 1 Single Read Document!)
             // توفر 99.9% من القراءات عبر جلب مئات العناصر في قراءة مستند واحدة فقط
             var bundleLoaded = false
-            if (lastSyncTime <= BASELINE_SEED_TIMESTAMP || force) {
+            if ((lastSyncTime <= BASELINE_SEED_TIMESTAMP && remoteVer > 0L) || force) {
                 try {
                     val bundleSnap = db.collection("catalogs_bundle").document(versionKey).get().await()
                     if (bundleSnap.exists()) {

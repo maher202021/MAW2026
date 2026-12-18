@@ -509,8 +509,8 @@ class MainActivity : ComponentActivity() {
                         }
 
                         Box(modifier = Modifier.fillMaxSize()) {
-                            LivingSkyAtmosphere(
-                                cityName = viewModel.filterCityId.collectAsState().value.orEmpty().ifBlank { "صنعاء" },
+                            LivingSkyBackdrop(
+                                viewModel = viewModel,
                                 themeColors = colors,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -566,4 +566,18 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+@Composable
+private fun LivingSkyBackdrop(
+    viewModel: MainViewModel,
+    themeColors: com.serviseyem.utils.VisualThemePalette,
+    modifier: Modifier = Modifier
+) {
+    val selectedCity by viewModel.filterCityId.collectAsState()
+    LivingSkyAtmosphere(
+        cityName = selectedCity.orEmpty().ifBlank { "صنعاء" },
+        themeColors = themeColors,
+        modifier = modifier
+    )
 }

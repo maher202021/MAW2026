@@ -94,7 +94,11 @@ open class HomeViewModel @Inject constructor(
     internal val _isManualLocationMode = MutableStateFlow(false)
     val isManualLocationMode: StateFlow<Boolean> = _isManualLocationMode.asStateFlow()
 
-    private val cachedFilteredResults = mutableMapOf<String, List<ProviderEntity>>()
+    private val cachedFilteredResults = object : java.util.LinkedHashMap<String, List<ProviderEntity>>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<ProviderEntity>>?): Boolean = size > 30
+    }
+    private val cacheLock = Any()
+    private var lastStorePropCacheKey: String = ""
 
     init {
         viewModelScope.launch {
@@ -106,7 +110,10 @@ open class HomeViewModel @Inject constructor(
     }
 
     fun clearCache() {
-        cachedFilteredResults.clear()
+        synchronized(cacheLock) {
+            cachedFilteredResults.clear()
+            lastStorePropCacheKey = ""
+        }
     }
 
     private fun generateCacheKey(vararg params: Any?): String {
@@ -116,12 +123,13 @@ open class HomeViewModel @Inject constructor(
     fun applyFilters(userResidence: String = "") {
         val allProviders = _providers.value
         val selectedCat = _selectedCategoryId.value
-        val query = _searchQuery.value.trim().lowercase()
+        val rawQuery = _searchQuery.value.trim().lowercase()
+        val normQuery = com.serviseyem.utils.ArabicNormalizer.normalize(rawQuery)
         val vipOnly = _filterVipOnly.value
         val availOnly = _filterAvailableOnly.value
         val cityId = _filterCityId.value
-        val neighborhood = _filterNeighborhoodName.value.trim().lowercase()
-        val phoneName = _phoneOrNameFilter.value.trim().lowercase()
+        val neighborhood = com.serviseyem.utils.ArabicNormalizer.normalize(_filterNeighborhoodName.value)
+        val phoneName = com.serviseyem.utils.ArabicNormalizer.normalize(_phoneOrNameFilter.value)
         val currentCityOnly = _filterByCurrentCityOnly.value
 
         val radiusKm = _maxKmRadius.value
@@ -131,7 +139,7 @@ open class HomeViewModel @Inject constructor(
         val cacheKey = generateCacheKey(
             allProviders.hashCode(),
             selectedCat,
-            query,
+            normQuery,
             vipOnly,
             availOnly,
             cityId,
@@ -144,34 +152,39 @@ open class HomeViewModel @Inject constructor(
             userLng
         )
 
-        // Store and Property filtering
+        // Store and Property filtering (memoized when query & source collections are unchanged)
         val allStores = appState._stores.value
         val allProperties = appState._properties.value
         val allProducts = appState._products.value
+        val storePropKey = "${normQuery}_${allStores.size}_${allProperties.size}_${allProducts.size}"
+        if (storePropKey != lastStorePropCacheKey) {
+            val matchedStoreIds = if (normQuery.isEmpty()) emptySet() else allProducts.filter {
+                com.serviseyem.utils.ArabicNormalizer.normalize(it.name).contains(normQuery) ||
+                    com.serviseyem.utils.ArabicNormalizer.normalize(it.description).contains(normQuery)
+            }.map { it.storeId }.toSet()
 
-        val matchedStoreIds = if (query.isEmpty()) emptySet() else allProducts.filter { 
-            it.name.lowercase().contains(query) || it.description.lowercase().contains(query) 
-        }.map { it.storeId }.toSet()
+            _filteredStores.value = allStores.filter { s ->
+                normQuery.isEmpty() ||
+                    com.serviseyem.utils.ArabicNormalizer.normalize(s.name).contains(normQuery) ||
+                    s.phone.contains(rawQuery) ||
+                    s.categoryId.lowercase().contains(rawQuery) ||
+                    matchedStoreIds.contains(s.id)
+            }.take(50)
 
-        _filteredStores.value = allStores.filter { s ->
-            query.isEmpty() ||
-            s.name.lowercase().contains(query) ||
-            s.phone.contains(query) ||
-            s.categoryId.lowercase().contains(query) ||
-            matchedStoreIds.contains(s.id)
-        }.take(50)
+            _filteredProperties.value = allProperties.filter { p ->
+                normQuery.isEmpty() ||
+                    com.serviseyem.utils.ArabicNormalizer.normalize(p.title).contains(normQuery) ||
+                    p.phone.contains(rawQuery) ||
+                    p.cityId.lowercase().contains(rawQuery) ||
+                    com.serviseyem.utils.ArabicNormalizer.normalize(p.localNeighborhood).contains(normQuery) ||
+                    com.serviseyem.utils.ArabicNormalizer.normalize(p.propertyType).contains(normQuery)
+            }.take(50)
+            lastStorePropCacheKey = storePropKey
+        }
 
-        _filteredProperties.value = allProperties.filter { p ->
-            query.isEmpty() ||
-            p.title.lowercase().contains(query) ||
-            p.phone.contains(query) ||
-            p.cityId.lowercase().contains(query) ||
-            p.localNeighborhood.lowercase().contains(query) ||
-            p.propertyType.lowercase().contains(query)
-        }.take(50)
-
-        cachedFilteredResults[cacheKey]?.let {
-            _filteredProviders.value = it
+        val cachedHit = synchronized(cacheLock) { cachedFilteredResults[cacheKey] }
+        if (cachedHit != null) {
+            _filteredProviders.value = cachedHit
             return
         }
 
@@ -180,15 +193,15 @@ open class HomeViewModel @Inject constructor(
         if (!selectedCat.isNullOrBlank() && selectedCat != "ALL" && selectedCat != "الكل") {
             filtered = filtered.filter { it.categoryId == selectedCat }
         }
-        if (query.isNotEmpty()) {
-            filtered = filtered.filter { 
-                it.name.lowercase().contains(query) || 
-                it.profession.lowercase().contains(query) ||
-                it.specialization.lowercase().contains(query) ||
-                it.customCategoryName.lowercase().contains(query) ||
-                it.area.lowercase().contains(query) || 
-                it.localNeighborhood.lowercase().contains(query) ||
-                it.phone.contains(query)
+        if (normQuery.isNotEmpty()) {
+            filtered = filtered.filter {
+                com.serviseyem.utils.ArabicNormalizer.normalize(it.name).contains(normQuery) ||
+                    com.serviseyem.utils.ArabicNormalizer.normalize(it.profession).contains(normQuery) ||
+                    com.serviseyem.utils.ArabicNormalizer.normalize(it.specialization).contains(normQuery) ||
+                    com.serviseyem.utils.ArabicNormalizer.normalize(it.customCategoryName).contains(normQuery) ||
+                    com.serviseyem.utils.ArabicNormalizer.normalize(it.area).contains(normQuery) ||
+                    com.serviseyem.utils.ArabicNormalizer.normalize(it.localNeighborhood).contains(normQuery) ||
+                    it.phone.contains(rawQuery)
             }
         }
 
@@ -213,12 +226,12 @@ open class HomeViewModel @Inject constructor(
             }
         }
         if (neighborhood.isNotEmpty()) {
-            filtered = filtered.filter { it.localNeighborhood.lowercase().contains(neighborhood) }
+            filtered = filtered.filter { com.serviseyem.utils.ArabicNormalizer.normalize(it.localNeighborhood).contains(neighborhood) }
         }
         if (phoneName.isNotEmpty()) {
-            filtered = filtered.filter { 
-                it.name.lowercase().contains(phoneName) || 
-                it.phone.contains(phoneName) 
+            filtered = filtered.filter {
+                com.serviseyem.utils.ArabicNormalizer.normalize(it.name).contains(phoneName) ||
+                    it.phone.contains(phoneName)
             }
         }
         if (radiusKm in 1..499 && userLat != 0.0 && userLng != 0.0) {
@@ -233,7 +246,9 @@ open class HomeViewModel @Inject constructor(
         }
 
         val finalResult = filtered.take(100)
-        cachedFilteredResults[cacheKey] = finalResult
+        synchronized(cacheLock) {
+            cachedFilteredResults[cacheKey] = finalResult
+        }
         _filteredProviders.value = finalResult
     }
 
