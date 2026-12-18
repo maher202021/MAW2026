@@ -60,8 +60,8 @@
     <!-- ═══════════════════════════════════════ -->
     <!-- COMPONENT SIZES                          -->
     <!-- ═══════════════════════════════════════ -->
-    <dimen name="button_height_sm">36dp</dimen>
-    <dimen name="button_height_md">44dp</dimen>
+    <dimen name="button_height_sm">48dp</dimen>
+    <dimen name="button_height_md">48dp</dimen>
     <dimen name="button_height_lg">52dp</dimen>
     <dimen name="input_height">56dp</dimen>
     <dimen name="card_min_height">80dp</dimen>

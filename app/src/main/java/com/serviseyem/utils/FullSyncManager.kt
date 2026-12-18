@@ -46,11 +46,11 @@ class FullSyncManager @Inject constructor(
         private const val DOC_MAIN_CONFIG = "main_settings"
         private const val DOC_FORMS_CONFIG = "forms_config"
         private const val DOC_THEME_CONFIG = "theme_config"
-        private const val SYNC_INTERVAL_MS = 5 * 60 * 1000L // 5 minutes
+        private const val SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000L // 6 hours to conserve Firebase Spark free-tier quota
     }
 
     /**
-     * بدء المزامنة التلقائية كل 5 دقائق (استرجاع آمن من السحابة للكاش المحلي دون الكتابة العشوائية)
+     * بدء المزامنة التلقائية كل 6 ساعات (استرجاع آمن من السحابة للكاش المحلي دون الكتابة العشوائية)
      */
     fun startAutoSync() {
         autoSyncJob?.cancel()
@@ -62,6 +62,11 @@ class FullSyncManager @Inject constructor(
                 delay(SYNC_INTERVAL_MS)
             }
         }
+    }
+
+    fun stopAutoSync() {
+        autoSyncJob?.cancel()
+        autoSyncJob = null
     }
 
     /**
@@ -114,11 +119,6 @@ class FullSyncManager @Inject constructor(
         } finally {
             _isSyncing.value = false
         }
-    }
-
-    fun stopAutoSync() {
-        autoSyncJob?.cancel()
-        autoSyncJob = null
     }
 
     /**
@@ -283,6 +283,7 @@ class FullSyncManager @Inject constructor(
                 .document(DOC_FORMS_CONFIG)
                 .set(payload, SetOptions.merge())
                 .addOnSuccessListener {
+                    com.serviseyem.sync.FirestoreDeltaSyncManager.bumpVersionAsync(firestore, "forms")
                     if (continuation.isActive) continuation.resume(true) {}
                 }
                 .addOnFailureListener {

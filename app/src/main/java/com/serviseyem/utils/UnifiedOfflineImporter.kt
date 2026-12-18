@@ -308,14 +308,22 @@ object UnifiedOfflineImporter {
                         var entry = zis.nextEntry
                         while (entry != null) {
                             if (!entry.isDirectory) {
+                                val maxArchiveEntryBytes = 1024L * 1024L * 1024L // 1 GB safety cap
                                 val entryName = entry.name
                                 val baseName = entryName.substringAfterLast('/')
                                 when {
                                     entryName.endsWith(".tar", ignoreCase = true) || baseName == "valhalla_tiles.tar" -> {
                                         val cand = File(workDir, "cand_${System.nanoTime()}.tar")
+                                        var written = 0L
                                         FileOutputStream(cand).use { fos ->
                                             var len: Int
-                                            while (zis.read(buf).also { len = it } > 0) fos.write(buf, 0, len)
+                                            while (zis.read(buf).also { len = it } > 0) {
+                                                written += len
+                                                if (written > maxArchiveEntryBytes) {
+                                                    throw java.io.IOException("تجاوز الملف المضغوط الحد الأقصى المسموح به (1GB)")
+                                                }
+                                                fos.write(buf, 0, len)
+                                            }
                                             fos.fd.sync()
                                         }
                                         if (cand.length() > (largestTar?.length() ?: 0L)) {
@@ -327,9 +335,16 @@ object UnifiedOfflineImporter {
                                     }
                                     entryName.endsWith(".mbtiles", ignoreCase = true) -> {
                                         val cand = File(workDir, "cand_${System.nanoTime()}.mbtiles")
+                                        var written = 0L
                                         FileOutputStream(cand).use { fos ->
                                             var len: Int
-                                            while (zis.read(buf).also { len = it } > 0) fos.write(buf, 0, len)
+                                            while (zis.read(buf).also { len = it } > 0) {
+                                                written += len
+                                                if (written > maxArchiveEntryBytes) {
+                                                    throw java.io.IOException("تجاوز الملف المضغوط الحد الأقصى المسموح به (1GB)")
+                                                }
+                                                fos.write(buf, 0, len)
+                                            }
                                             fos.fd.sync()
                                         }
                                         if (RegionPackManager.looksLikeMbtiles(cand)) {
@@ -341,9 +356,16 @@ object UnifiedOfflineImporter {
                                     }
                                     baseName == "places.db" || entryName.endsWith(".db", ignoreCase = true) || entryName.endsWith(".sqlite", ignoreCase = true) -> {
                                         val cand = File(workDir, "cand_${System.nanoTime()}.db")
+                                        var written = 0L
                                         FileOutputStream(cand).use { fos ->
                                             var len: Int
-                                            while (zis.read(buf).also { len = it } > 0) fos.write(buf, 0, len)
+                                            while (zis.read(buf).also { len = it } > 0) {
+                                                written += len
+                                                if (written > maxArchiveEntryBytes) {
+                                                    throw java.io.IOException("تجاوز الملف المضغوط الحد الأقصى المسموح به (1GB)")
+                                                }
+                                                fos.write(buf, 0, len)
+                                            }
                                             fos.fd.sync()
                                         }
                                         if (sqliteHasTable(cand, "tiles")) {
@@ -378,7 +400,20 @@ object UnifiedOfflineImporter {
                                                         xyzFormat = if (ext == "jpeg") "jpg" else ext
                                                         db
                                                     }
-                                                    val tileBytes = zis.readBytes()
+                                                    val maxTileBytes = 2 * 1024 * 1024
+                                                    val baos = java.io.ByteArrayOutputStream()
+                                                    var tileTotal = 0
+                                                    var readLen: Int
+                                                    var oversized = false
+                                                    while (zis.read(buf).also { readLen = it } > 0) {
+                                                        tileTotal += readLen
+                                                        if (tileTotal > maxTileBytes) {
+                                                            oversized = true
+                                                            break
+                                                        }
+                                                        baos.write(buf, 0, readLen)
+                                                    }
+                                                    val tileBytes = if (oversized) ByteArray(0) else baos.toByteArray()
                                                     if (tileBytes.size >= 64) {
                                                         val tmsY = maxC - 1 - y
                                                         val stmt = activeDb.compileStatement(

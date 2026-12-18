@@ -19,13 +19,13 @@ object NotificationAudienceFilter {
     ): Boolean {
         if (!notif.isValid()) return false
 
-        // التحقق من الحساسية والأمان للإشعارات (تم التحقق من دقة الجمهور)
-        val isSensitive = notif.title.contains("كلمة مرور") || notif.message.contains("كلمة المرور") || 
-                          notif.title.contains("استعادة") || notif.title.contains("رمز التحقق")
+        // التحقق من الحساسية والأمان للإشعارات (مقيّدة بالمستلم الفعلي فقط)
+        val isSensitive = notif.title.contains("كلمة مرور") || notif.message.contains("كلمة المرور") ||
+            notif.title.contains("استعادة") || notif.title.contains("رمز التحقق")
         if (isSensitive) {
             val isMyTarget = (cleanPhone.isNotEmpty() && notif.targetValue.contains(cleanPhone)) ||
-                             (cleanUserId.isNotEmpty() && notif.targetUserIds.contains(cleanUserId))
-            if (!isAdmin && !isMyTarget) return false
+                (cleanUserId.isNotEmpty() && notif.targetUserIds.contains(cleanUserId))
+            return isMyTarget
         }
 
         if (isAdmin) return true
@@ -46,13 +46,13 @@ object NotificationAudienceFilter {
             }
             "SPECIFIC_USERS", "SPECIFIC_USER" -> {
                 (cleanPhone.isNotEmpty() && (notif.targetValue.contains(cleanPhone) || notif.targetUserIds.contains(cleanPhone))) ||
-                (cleanUserId.isNotEmpty() && notif.targetUserIds.contains(cleanUserId))
+                    (cleanUserId.isNotEmpty() && notif.targetUserIds.contains(cleanUserId))
             }
             "REGION" -> {
-                notif.targetValue.isEmpty() || currentResidence.contains(notif.targetValue)
+                notif.targetValue.isNotBlank() && currentResidence.contains(notif.targetValue)
             }
-            "CATEGORY" -> true
-            "ALL" -> notif.targetAudience != "ADMIN_ONLY"
+            "CATEGORY" -> isRegistered && notif.targetValue.isNotBlank()
+            "ALL" -> true
             else -> false
         }
     }

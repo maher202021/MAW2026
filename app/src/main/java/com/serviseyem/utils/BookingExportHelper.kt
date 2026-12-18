@@ -20,6 +20,25 @@ import java.util.Locale
  */
 object BookingExportHelper {
 
+    private fun csvCell(raw: Any?): String {
+        val text = raw?.toString().orEmpty()
+        val safe = if (text.isNotEmpty() && text[0] in charArrayOf('=', '+', '-', '@', '\t', '\r')) {
+            "'$text"
+        } else {
+            text
+        }
+        return "\"${safe.replace("\"", "\"\"")}\""
+    }
+
+    private fun htmlEscape(raw: Any?): String {
+        return raw?.toString().orEmpty()
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&#39;")
+    }
+
     /**
      * تصدير الحجوزات إلى ملف CSV متوافق مع Excel والأحرف العربية
      */
@@ -28,30 +47,30 @@ object BookingExportHelper {
             val exportDir = File(context.cacheDir, "exports")
             if (!exportDir.exists()) exportDir.mkdirs()
 
-            // ✨ م2-ج3: استخدام DateFormatter
             val timeStamp = DateFormatter.formatCustom(System.currentTimeMillis(), "yyyyMMdd_HHmmss")
             val file = File(exportDir, "YemenServices_Bookings_$timeStamp.csv")
 
             file.bufferedWriter(Charsets.UTF_8).use { writer ->
                 // UTF-8 BOM for Excel Arabic compatibility
                 writer.write("\uFEFF")
-                // Headers
+                // Headers (PIN intentionally masked in bulk exports for security)
                 writer.write("رقم الحجز,الخدمة,العميل,الهاتف,المزود,المدينة,التاريخ,الوقت,السعر,العملة,الحالة,رمز الأمان\n")
 
                 bookings.forEach { b ->
+                    val maskedPin = if (b.effectivePin.isNotBlank()) "****" else ""
                     val line = listOf(
-                        "\"${b.bookingCode.ifBlank { b.id }}\"",
-                        "\"${b.serviceName}\"",
-                        "\"${b.effectiveCustomerName}\"",
-                        "\"${b.effectiveCustomerPhone}\"",
-                        "\"${b.providerName}\"",
-                        "\"${listOf(b.userCity, b.effectiveCustomerArea).filter { it.isNotBlank() }.joinToString(" - ")}\"",
-                        "\"${b.effectiveDate}\"",
-                        "\"${b.effectiveTime}\"",
-                        "\"${b.price}\"",
-                        "\"${b.currency.ifBlank { "YER" }}\"",
-                        "\"${b.status}\"",
-                        "\"${b.effectivePin}\""
+                        csvCell(b.bookingCode.ifBlank { b.id }),
+                        csvCell(b.serviceName),
+                        csvCell(b.effectiveCustomerName),
+                        csvCell(b.effectiveCustomerPhone),
+                        csvCell(b.providerName),
+                        csvCell(listOf(b.userCity, b.effectiveCustomerArea).filter { it.isNotBlank() }.joinToString(" - ")),
+                        csvCell(b.effectiveDate),
+                        csvCell(b.effectiveTime),
+                        csvCell(b.price),
+                        csvCell(b.currency.ifBlank { "YER" }),
+                        csvCell(b.status),
+                        csvCell(maskedPin)
                     ).joinToString(",")
                     writer.write(line + "\n")
                 }
@@ -469,17 +488,17 @@ object BookingExportHelper {
 
                 bookings.forEach { b ->
                     writer.write("<tr>")
-                    writer.write("<td>${b.bookingCode.ifBlank { b.id }}</td>")
-                    writer.write("<td>${b.serviceName}</td>")
-                    writer.write("<td>${b.effectiveCustomerName}</td>")
-                    writer.write("<td>${b.effectiveCustomerPhone}</td>")
-                    writer.write("<td>${b.providerName}</td>")
-                    writer.write("<td>${b.userCity.ifBlank { b.effectiveCustomerArea }}</td>")
-                    writer.write("<td>${b.effectiveDate}</td>")
-                    writer.write("<td>${b.effectiveTime}</td>")
-                    writer.write("<td>${b.price}</td>")
-                    writer.write("<td>${b.currency.ifBlank { "YER" }}</td>")
-                    writer.write("<td>${b.status}</td>")
+                    writer.write("<td>${htmlEscape(b.bookingCode.ifBlank { b.id })}</td>")
+                    writer.write("<td>${htmlEscape(b.serviceName)}</td>")
+                    writer.write("<td>${htmlEscape(b.effectiveCustomerName)}</td>")
+                    writer.write("<td>${htmlEscape(b.effectiveCustomerPhone)}</td>")
+                    writer.write("<td>${htmlEscape(b.providerName)}</td>")
+                    writer.write("<td>${htmlEscape(b.userCity.ifBlank { b.effectiveCustomerArea })}</td>")
+                    writer.write("<td>${htmlEscape(b.effectiveDate)}</td>")
+                    writer.write("<td>${htmlEscape(b.effectiveTime)}</td>")
+                    writer.write("<td>${htmlEscape(b.price)}</td>")
+                    writer.write("<td>${htmlEscape(b.currency.ifBlank { "YER" })}</td>")
+                    writer.write("<td>${htmlEscape(b.status)}</td>")
                     writer.write("</tr>")
                 }
 

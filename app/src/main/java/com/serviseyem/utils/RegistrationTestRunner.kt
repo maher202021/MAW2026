@@ -351,6 +351,9 @@ class RegistrationTestRunner(private val context: Context) {
         // Save report as a text file
         saveReportToFile(report)
 
+        // Cleanup synthetic test entries so production Firestore is not polluted
+        cleanAllTestData(onProgress)
+
         onComplete(report)
     }
 

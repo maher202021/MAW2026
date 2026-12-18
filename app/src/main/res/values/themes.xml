@@ -10,7 +10,7 @@
     <!-- [FIX-MEDIUM] إضافة خصائص YemenTheme مع الحفاظ على parent الأصلي
          ⚠️ لا تغيّر parent: المشروع لا يحتوي MaterialComponents أو AppCompat -->
     <style name="Theme.AlYemenServices" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="android:windowBackground">#0A1929</item>
+        <item name="android:windowBackground">#070A13</item>
         <item name="ysColorPrimary">#FFD700</item> <!-- Gold -->
         <item name="ysColorSecondary">#00838F</item> <!-- Dark Cyan -->
         <item name="ysColorAccent">#00838F</item>
@@ -22,8 +22,6 @@
         <item name="ysColorSuccess">#00BFA5</item>
         <item name="ysColorWarning">#FFC107</item>
         <item name="ysColorError">#FF5252</item>
-        <item name="android:statusBarColor">#070A13</item>
-        <item name="android:navigationBarColor">#070A13</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>

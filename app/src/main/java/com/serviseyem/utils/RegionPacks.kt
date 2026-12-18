@@ -454,7 +454,22 @@ object RegionPackManager {
                         IOException("تعذر جلب قائمة المناطق (HTTP $code)")
                     )
                 }
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val maxManifestBytes = 2 * 1024 * 1024
+                val baos = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(8192)
+                var totalRead = 0
+                conn.inputStream.use { ins ->
+                    while (true) {
+                        val n = ins.read(buf)
+                        if (n <= 0) break
+                        totalRead += n
+                        if (totalRead > maxManifestBytes) {
+                            return@withContext Result.failure(IOException("حجم قائمة المناطق يتجاوز الحد المسموح به"))
+                        }
+                        baos.write(buf, 0, n)
+                    }
+                }
+                val body = baos.toString("UTF-8")
                 Result.success(parseManifest(body))
             } catch (e: Exception) {
                 Result.failure(e)

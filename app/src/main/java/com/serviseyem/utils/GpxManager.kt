@@ -84,7 +84,15 @@ object GpxManager {
      */
     fun importGpxFromInputStream(inputStream: InputStream): Result<GpxTrack> {
         return try {
-            val factory = DocumentBuilderFactory.newInstance()
+            val factory = DocumentBuilderFactory.newInstance().apply {
+                isNamespaceAware = false
+                isXIncludeAware = false
+                isExpandEntityReferences = false
+                runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+                runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+                runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+                runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
+            }
             val builder = factory.newDocumentBuilder()
             val doc = builder.parse(inputStream)
             doc.documentElement.normalize()

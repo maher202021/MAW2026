@@ -51,20 +51,16 @@ object OfflinePaymentVoucherManager {
     private val syncMutex = Mutex()
 
     private fun prefs(context: Context): SharedPreferences {
-        return try {
-            val masterKey = androidx.security.crypto.MasterKey.Builder(context.applicationContext)
-                .setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM)
-                .build()
-            androidx.security.crypto.EncryptedSharedPreferences.create(
-                context.applicationContext,
-                PREF_FILE,
-                masterKey,
-                androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-        } catch (_: Throwable) {
-            context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
-        }
+        val masterKey = androidx.security.crypto.MasterKey.Builder(context.applicationContext)
+            .setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM)
+            .build()
+        return androidx.security.crypto.EncryptedSharedPreferences.create(
+            context.applicationContext,
+            PREF_FILE,
+            masterKey,
+            androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
     }
 
     private fun sha256Hex(input: String): String {

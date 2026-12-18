@@ -93,7 +93,7 @@ class PaymentTestRunner(private val context: Context) {
                 note = "إيداع تجريبي للاختبار التلقائي",
                 timestamp = System.currentTimeMillis()
             )
-            db.collection("transactions").document(txId1).set(tx1).await()
+            db.collection("wallet_transactions").document(txId1).set(tx1).await()
 
             // Update wallet balance
             db.collection("wallets").document(testUserId).update(
@@ -124,7 +124,7 @@ class PaymentTestRunner(private val context: Context) {
                 note = "سحب رصيد تجريبي للاختبار",
                 timestamp = System.currentTimeMillis()
             )
-            db.collection("transactions").document(txId2).set(tx2).await()
+            db.collection("wallet_transactions").document(txId2).set(tx2).await()
             db.collection("wallets").document(testUserId).update("balance", 7000.0).await()
 
             delay(1500)
@@ -153,7 +153,7 @@ class PaymentTestRunner(private val context: Context) {
                 note = "تحويل تجريبي للفني",
                 timestamp = System.currentTimeMillis()
             )
-            db.collection("transactions").document(txId3).set(tx3).await()
+            db.collection("wallet_transactions").document(txId3).set(tx3).await()
             delay(1500)
 
             val clientWallet = db.collection("wallets").document(testUserId).get().await()
@@ -179,10 +179,10 @@ class PaymentTestRunner(private val context: Context) {
                 note = "دفع رسوم خدمة صيانة تجريبية",
                 timestamp = System.currentTimeMillis()
             )
-            db.collection("transactions").document(txId4).set(tx4).await()
+            db.collection("wallet_transactions").document(txId4).set(tx4).await()
             delay(1500)
 
-            val payDoc = db.collection("transactions").document(txId4).get().await()
+            val payDoc = db.collection("wallet_transactions").document(txId4).get().await()
             if (payDoc.exists() && payDoc.getString("status") == "PENDING") {
                 step5.status = "SUCCESS"
                 step5.firestoreVerified = true
@@ -194,10 +194,10 @@ class PaymentTestRunner(private val context: Context) {
 
             // Step 6: Admin approves payment
             onProgress("💼 خطوة 6: الأدمن يعتمد عملية الدفع المعلقة...")
-            db.collection("transactions").document(txId4).update("status", "COMPLETED").await()
+            db.collection("wallet_transactions").document(txId4).update("status", "COMPLETED").await()
             delay(1500)
 
-            val payDocCompleted = db.collection("transactions").document(txId4).get().await()
+            val payDocCompleted = db.collection("wallet_transactions").document(txId4).get().await()
             if (payDocCompleted.getString("status") == "COMPLETED") {
                 step6.status = "SUCCESS"
                 step6.firestoreVerified = true
@@ -209,14 +209,14 @@ class PaymentTestRunner(private val context: Context) {
 
             // Step 7: Refund test
             onProgress("↩️ خطوة 7: استرداد الرصيد المدفوع للمحفظة وتوثيق السبب...")
-            db.collection("transactions").document(txId4).update(
+            db.collection("wallet_transactions").document(txId4).update(
                 "status", "COMPLETED",
                 "note", "تم الإرجاع: العميل ألغى الحجز قبل البدء"
             ).await()
             db.collection("wallets").document(testUserId).update("balance", 6500.0).await()
             delay(1500)
 
-            val docRefund = db.collection("transactions").document(txId4).get().await()
+            val docRefund = db.collection("wallet_transactions").document(txId4).get().await()
             val finalClientWallet = db.collection("wallets").document(testUserId).get().await()
             if (docRefund.getString("status") == "COMPLETED" && finalClientWallet.getDouble("balance") == 6500.0) {
                 step7.status = "SUCCESS"
@@ -254,12 +254,12 @@ class PaymentTestRunner(private val context: Context) {
             val batch = db.batch()
             batch.delete(db.collection("wallets").document(testUserId))
             batch.delete(db.collection("wallets").document(testProviderId))
-            val txsSnapshot1 = db.collection("transactions").whereEqualTo("userId", testUserId).limit(50).get().await()
+            val txsSnapshot1 = db.collection("wallet_transactions").whereEqualTo("userId", testUserId).limit(50).get().await()
             for (doc in txsSnapshot1.documents) {
                 batch.delete(doc.reference)
             }
             for (prefix in listOf("tx_deposit_", "tx_withdraw_", "tx_transfer_", "tx_pay_")) {
-                val snap = db.collection("transactions")
+                val snap = db.collection("wallet_transactions")
                     .whereGreaterThanOrEqualTo(com.google.firebase.firestore.FieldPath.documentId(), prefix)
                     .whereLessThanOrEqualTo(com.google.firebase.firestore.FieldPath.documentId(), "$prefix\uf8ff")
                     .limit(50)

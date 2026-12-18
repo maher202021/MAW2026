@@ -69,7 +69,7 @@ class DirectReplyReceiver : BroadcastReceiver() {
                     "channelId" to channelId,
                     "senderId" to decryptedUserId,
                     "senderName" to decryptedName,
-                    "text" to replyText,
+                    "message" to replyText,
                     "mediaType" to "TEXT",
                     "status" to "SENT",
                     "isRead" to false,

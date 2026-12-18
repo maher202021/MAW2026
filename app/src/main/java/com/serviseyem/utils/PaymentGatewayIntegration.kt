@@ -107,8 +107,8 @@ class PaymentGatewayIntegration(private val context: Context? = null) {
                 legacyPrefs.edit().clear().apply()
             }
             encryptedPrefs
-        } catch (_: Throwable) {
-            ctx.getSharedPreferences("yemen_gateway_secure_vault", Context.MODE_PRIVATE)
+        } catch (e: Throwable) {
+            throw SecurityException("تعذر فتح الخزنة المشفرة لبوابات الدفع بأمان", e)
         }
     }
 
@@ -358,10 +358,11 @@ class PaymentGatewayIntegration(private val context: Context? = null) {
 
             val hasBankProof = payment.method.equals("CASH", ignoreCase = true) || payment.transferId.isNotBlank()
             if (payment.amount.isFinite() && payment.amount > 0.0 && hasBankProof) {
+                val isCash = payment.method.equals("CASH", ignoreCase = true)
                 val verification = PaymentVerification(
                     transactionId = cleanTxId,
-                    isValid = true,
-                    status = if (payment.method.equals("CASH", ignoreCase = true)) "PENDING_CASH" else "VERIFIED",
+                    isValid = isCash,
+                    status = if (isCash) "PENDING_CASH" else "PENDING_MANUAL_REVIEW",
                     amount = payment.amount,
                     verifiedAt = System.currentTimeMillis()
                 )
@@ -388,10 +389,16 @@ class PaymentGatewayIntegration(private val context: Context? = null) {
             if (!payment.amount.isFinite() || payment.amount <= 0.0) {
                 return Result.failure(IllegalStateException("قيمة المعاملة غير صالحة للتأكيد."))
             }
+            val isCash = payment.method.equals("CASH", ignoreCase = true)
+            if (!isCash) {
+                return Result.failure(
+                    IllegalStateException("تتطلب المعاملة ($cleanTxId) تحققاً يدوياً أو إشعاراً مصرفياً خادمياً قبل الاعتماد النهائي.")
+                )
+            }
             val confirmation = PaymentConfirmation(
                 transactionId = cleanTxId,
                 isConfirmed = true,
-                confirmedBy = if (payment.method.equals("CASH", ignoreCase = true)) "CASH_RECEIPT" else "GATEWAY_VERIFIED",
+                confirmedBy = "CASH_RECEIPT",
                 confirmationCode = "CONF-${UUID.randomUUID().toString().take(6).uppercase()}",
                 confirmedAt = System.currentTimeMillis()
             )
@@ -418,18 +425,17 @@ class PaymentGatewayIntegration(private val context: Context? = null) {
     }
 
     /**
-     * استرداد المبلغ
+     * استرداد المبلغ (يتطلب معالجة خادمية أو مراجعة يدوية على خطة Spark المجانية)
      */
     fun refundPayment(transactionId: String, amount: Double): Result<Boolean> {
         if (transactionId.isBlank() || !amount.isFinite() || amount <= 0.0) {
             return Result.failure(IllegalArgumentException("بيانات الاسترداد غير صالحة."))
         }
-        return try {
-            // Processing refund securely
-            Result.success(true)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+        return Result.failure(
+            UnsupportedOperationException(
+                "الاسترداد الآلي غير متاح بدون خادم دفع (Webhook). يرجى تسجيل طلب استرداد يدوي ليراجعه المشرف."
+            )
+        )
     }
 
     /**

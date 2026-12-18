@@ -90,7 +90,6 @@ object RoadHazardManager {
                     "latitude" to hazard.latitude,
                     "longitude" to hazard.longitude,
                     "reportedBy" to hazard.reportedBy,
-                    "reporterPhone" to hazard.reporterPhone,
                     "confirmations" to hazard.confirmations,
                     "createdAt" to hazard.createdAt,
                     "expiresAt" to hazard.expiresAt,
@@ -142,7 +141,7 @@ object RoadHazardManager {
                         latitude = doc.getDouble("latitude") ?: 0.0,
                         longitude = doc.getDouble("longitude") ?: 0.0,
                         reportedBy = doc.getString("reportedBy") ?: "",
-                        reporterPhone = doc.getString("reporterPhone") ?: "",
+                        reporterPhone = "",
                         confirmations = doc.getLong("confirmations")?.toInt() ?: 1,
                         createdAt = doc.getLong("createdAt") ?: now,
                         expiresAt = doc.getLong("expiresAt") ?: (now + 3600000L),
@@ -156,13 +155,27 @@ object RoadHazardManager {
             if (remoteList.isNotEmpty()) {
                 val merged = (remoteList + cached).distinctBy { it.id }
                 saveAllToLocalCache(context, merged)
-                return@withContext merged
+                return@withContext filterByRadius(merged, centerLat, centerLng, radiusKm)
             }
         } catch (_: Exception) {
             // Fallback to cached
         }
 
-        cached
+        filterByRadius(cached, centerLat, centerLng, radiusKm)
+    }
+
+    private fun filterByRadius(
+        hazards: List<RoadHazard>,
+        centerLat: Double,
+        centerLng: Double,
+        radiusKm: Double
+    ): List<RoadHazard> {
+        if (centerLat == 0.0 && centerLng == 0.0 || radiusKm <= 0.0) return hazards
+        return hazards.filter { h ->
+            if (h.latitude == 0.0 && h.longitude == 0.0) return@filter false
+            val distMeters = calculateDistanceInMeters(centerLat, centerLng, h.latitude, h.longitude)
+            distMeters <= (radiusKm * 1000.0)
+        }
     }
 
     private fun saveToLocalCache(context: Context, hazard: RoadHazard) {
@@ -183,7 +196,6 @@ object RoadHazardManager {
                     put("latitude", h.latitude)
                     put("longitude", h.longitude)
                     put("reportedBy", h.reportedBy)
-                    put("reporterPhone", h.reporterPhone)
                     put("confirmations", h.confirmations)
                     put("createdAt", h.createdAt)
                     put("expiresAt", h.expiresAt)

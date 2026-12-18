@@ -43,6 +43,7 @@ enum class StatusTab(val title: String, val icon: String) {
 fun StatusScreen(
     statusViewModel: StatusViewModel,
     themeColors: VisualThemePalette,
+    actorRole: String = "",
     onBackClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -180,8 +181,8 @@ fun StatusScreen(
                         StatusJoinRequestsContent(
                             requests = uiState.pendingJoinRequests,
                             themeColors = themeColors,
-                            onApprove = { statusViewModel.approveJoinRequest(it) },
-                            onReject = { req, reason -> statusViewModel.rejectJoinRequest(req, reason) }
+                            onApprove = { statusViewModel.approveJoinRequest(it, actorRole) },
+                            onReject = { req, reason -> statusViewModel.rejectJoinRequest(req, reason, actorRole) }
                         )
                     }
                     StatusTab.BOOKINGS -> {
@@ -195,7 +196,7 @@ fun StatusScreen(
                         StatusNotificationsContent(
                             notifications = uiState.notifications,
                             themeColors = themeColors,
-                            onClearAll = { statusViewModel.clearAllNotifications() }
+                            onClearAll = { statusViewModel.clearAllNotifications(actorRole) }
                         )
                     }
                 }
@@ -218,9 +219,11 @@ fun StatusScreen(
     val statusViewModel: StatusViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
         factory = StatusViewModel.provideFactory(repository)
     )
+    val actorRole by viewModel.adminRole.collectAsState()
     StatusScreen(
         statusViewModel = statusViewModel,
         themeColors = themeColors,
+        actorRole = actorRole,
         onBackClick = onBackClick
     )
 }

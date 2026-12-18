@@ -27,7 +27,7 @@ object ScheduleManager {
         val slotDurationHours: Int = 1
     )
 
-    private val providerCustomHours = mutableMapOf<String, ProviderWorkingHours>()
+    private val providerCustomHours = java.util.concurrent.ConcurrentHashMap<String, ProviderWorkingHours>()
 
     fun setProviderWorkingHours(providerId: String, hours: ProviderWorkingHours) {
         providerCustomHours[providerId] = hours
@@ -63,7 +63,8 @@ object ScheduleManager {
             val isBreak = h >= hours.breakStartHour && h < hours.breakEndHour
             val formattedTime = formatHourToArabicString(h)
 
-            val isBooked = bookedTimes.any { it.contains(formattedTime) || formattedTime.contains(it) }
+            val normalizedSlot = normalizeSlotTime(formattedTime)
+            val isBooked = bookedTimes.any { normalizeSlotTime(it) == normalizedSlot }
 
             val available = !isBreak && !isBooked
             val reason = when {
@@ -129,6 +130,12 @@ object ScheduleManager {
 
     fun formatHour12(hour24: Int): String {
         return formatHourToArabicString(hour24)
+    }
+
+    private fun normalizeSlotTime(raw: String): String {
+        val trimmed = raw.trim().replace(Regex("\\s+"), " ")
+        return trimmed.replace("AM", "ص", ignoreCase = true)
+            .replace("PM", "م", ignoreCase = true)
     }
 
     private fun formatHourToArabicString(hour24: Int): String {

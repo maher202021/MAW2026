@@ -112,7 +112,11 @@ class BookingNotificationManager(
         type: String
     ) {
         val normalizedId = com.serviseyem.domain.usecases.ValidatePhoneUseCase.normalizePhone(targetUserId)
-        val canonicalTarget: String = if (targetRole == "ADMIN") "ALL" else normalizedId.ifBlank { targetUserId.trim() }
+        val canonicalTarget: String = if (targetRole.equals("ADMIN", ignoreCase = true)) {
+            "ADMIN"
+        } else {
+            normalizedId.ifBlank { targetUserId.trim() }
+        }
         if (canonicalTarget.isBlank()) return
         val unifiedDedupKey = if (bookingId.isNotBlank()) "${type}_${bookingId}_${targetRole}_$canonicalTarget" else "${type}_${canonicalTarget}_${title.hashCode()}"
         if (!shouldDeliverNotification(unifiedDedupKey)) return

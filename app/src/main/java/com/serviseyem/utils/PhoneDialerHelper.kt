@@ -12,8 +12,15 @@ object PhoneDialerHelper {
             Toast.makeText(context, "لا يوجد رقم هاتف", Toast.LENGTH_SHORT).show()
             return
         }
+        val sanitized = phone.trim()
+            .replace(Regex("[^0-9+*#]"), "")
+        if (sanitized.isBlank()) {
+            Toast.makeText(context, "رقم الهاتف غير صالح", Toast.LENGTH_SHORT).show()
+            return
+        }
         try {
-            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+            val encoded = Uri.encode(sanitized, "+*")
+            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$encoded")))
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(context, "لا يمكن فتح تطبيق الاتصال", Toast.LENGTH_SHORT).show()
         }

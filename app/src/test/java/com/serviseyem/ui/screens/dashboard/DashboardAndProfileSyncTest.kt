@@ -158,12 +158,12 @@ class DashboardAndProfileSyncTest {
         composeTestRule.onNodeWithTag("change_password_button").performScrollTo().assertIsNotEnabled()
 
         composeTestRule.onNodeWithText("كلمة المرور الحالية").performScrollTo().performTextInput("123456")
-        composeTestRule.onNodeWithText("كلمة المرور الجديدة (6 أحرف على الأقل)").performScrollTo().performTextInput("abcdef")
+        composeTestRule.onNodeWithText("كلمة المرور الجديدة (7 خانات على الأقل)").performScrollTo().performTextInput("Abc1234")
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("change_password_button").performScrollTo().assertIsEnabled().performClick()
         composeTestRule.waitForIdle()
-        assertEquals("123456" to "abcdef", changedPassPair)
+        assertEquals("123456" to "Abc1234", changedPassPair)
     }
 
     @Test

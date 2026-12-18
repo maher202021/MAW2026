@@ -45,10 +45,14 @@ object PlacesDbDownloader {
             var currentUrl = targetUrl
             var redirects = 0
             while (redirects < 5) {
-                val c = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                val parsed = URL(currentUrl)
+                if (!parsed.protocol.equals("https", ignoreCase = true)) {
+                    return@withContext Result.failure(SecurityException("يُسمح فقط بروابط HTTPS الآمنة"))
+                }
+                val c = (parsed.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15_000
                     readTimeout = 45_000
-                    instanceFollowRedirects = true
+                    instanceFollowRedirects = false
                     setRequestProperty("User-Agent", "AlYemenServicesApp/1.0")
                 }
                 val code = c.responseCode
@@ -56,7 +60,11 @@ object PlacesDbDownloader {
                     val next = c.getHeaderField("Location")
                     c.disconnect()
                     if (!next.isNullOrBlank()) {
-                        currentUrl = next
+                        val resolved = URL(parsed, next)
+                        if (!resolved.protocol.equals("https", ignoreCase = true)) {
+                            return@withContext Result.failure(SecurityException("تم رفض إعادة التوجيه إلى رابط غير آمن"))
+                        }
+                        currentUrl = resolved.toString()
                         redirects++
                         continue
                     }
@@ -73,6 +81,7 @@ object PlacesDbDownloader {
             val md = MessageDigest.getInstance("SHA-256")
             var found = false
             var bytes = 0L
+            val maxExtractedBytes = 1024L * 1024L * 1024L // 1 GB cap
 
             ZipInputStream(activeConn.inputStream.buffered()).use { zip ->
                 var e = zip.nextEntry
@@ -83,9 +92,12 @@ object PlacesDbDownloader {
                             while (true) {
                                 val n = zip.read(buf)
                                 if (n < 0) break
+                                bytes += n
+                                if (bytes > maxExtractedBytes) {
+                                    throw IOException("تجاوز الملف المستخرج الحد الأقصى المسموح به (1GB)")
+                                }
                                 out.write(buf, 0, n)
                                 md.update(buf, 0, n)
-                                bytes += n
                                 if (total > 0) {
                                     onProgress((bytes.toFloat() / (total * 2f)).coerceIn(0.05f, 0.92f))
                                 }
@@ -200,16 +212,22 @@ object PlacesDbDownloader {
             }
             isZip -> {
                 var extracted = false
+                val maxLocalExtractedBytes = 1536L * 1024L * 1024L // 1.5 GB cap
                 ZipInputStream(sourceFile.inputStream().buffered()).use { zip ->
                     var e = zip.nextEntry
                     while (e != null) {
                         val entryBase = e.name.substringAfterLast('/')
                         if (!e.isDirectory && (entryBase == "places.db" || entryBase.endsWith(".db", ignoreCase = true))) {
+                            var written = 0L
                             FileOutputStream(candidateDb).use { out ->
                                 val buf = ByteArray(32 * 1024)
                                 while (true) {
                                     val n = zip.read(buf)
                                     if (n < 0) break
+                                    written += n
+                                    if (written > maxLocalExtractedBytes) {
+                                        throw IOException("تجاوز ملف قاعدة الأماكن الحد الأقصى المسموح به")
+                                    }
                                     out.write(buf, 0, n)
                                 }
                                 out.fd.sync()
@@ -219,11 +237,16 @@ object PlacesDbDownloader {
                         } else if (!e.isDirectory && (entryBase == "valhalla_tiles.tar" || entryBase.endsWith(".tar", ignoreCase = true))) {
                             val target = ValhallaDownloadManager.getTilesArchive(context)
                             val marker = ValhallaDownloadManager.getMarkerFile(context)
+                            var written = 0L
                             FileOutputStream(target).use { out ->
                                 val buf = ByteArray(32 * 1024)
                                 while (true) {
                                     val n = zip.read(buf)
                                     if (n < 0) break
+                                    written += n
+                                    if (written > maxLocalExtractedBytes) {
+                                        throw IOException("تجاوز ملف الملاحة الحد الأقصى المسموح به")
+                                    }
                                     out.write(buf, 0, n)
                                 }
                                 out.fd.sync()

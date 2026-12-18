@@ -76,6 +76,14 @@
                 .replace(/'/g, '&#39;');
         }
 
+        function sanitizeCssColor(value, fallback) {
+            var s = String(value || '').trim();
+            if (/^#[0-9a-fA-F]{3,8}$/.test(s)) return s;
+            if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d+))?\s*\)$/.test(s)) return s;
+            if (/^[a-zA-Z]{3,20}$/.test(s)) return s;
+            return fallback;
+        }
+
         function buildProviders() {
             var baseOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 3 };
             var overlayOpts = { maxZoom: 22, maxNativeZoom: 19, updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 2 };
@@ -365,7 +373,7 @@
             var items = (typeof json === 'string') ? JSON.parse(json) : json;
             if (!Array.isArray(items)) return;
             items.forEach(function(item) {
-                var color = escapeHtml(item.badgeColor || '#0284C7');
+                var color = sanitizeCssColor(item.badgeColor, '#0284C7');
                 var emoji = escapeHtml(item.emoji || '📍');
                 var name = escapeHtml(item.name || '');
                 var iconHtml = '<div class="custom-pin-container">' +
@@ -403,7 +411,7 @@
             items.forEach(function(poi) {
                 var icon = escapeHtml(poi.icon || '📍');
                 var name = escapeHtml(poi.name || '');
-                var border = escapeHtml(poi.color || '#0284C7');
+                var border = sanitizeCssColor(poi.color, '#0284C7');
                 var html = '<div class="poi-pin-wrap" style="border-color:' + border + ';">' +
                     '<span class="poi-pin-icon">' + icon + '</span>' +
                     '<span class="poi-pin-text">' + name + '</span></div>';

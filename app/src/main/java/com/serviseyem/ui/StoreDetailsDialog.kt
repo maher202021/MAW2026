@@ -597,7 +597,8 @@ fun StoreDetailsDialog(
                                         val cleanB64 = store.pdfFileBase64.substringAfter("base64,", store.pdfFileBase64)
                                         val bytes = android.util.Base64.decode(cleanB64, android.util.Base64.DEFAULT)
                                         val safeId = store.id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
-                                        val pdfFile = java.io.File(context.cacheDir, "store_${safeId}_catalog.pdf")
+                                        val mediaDir = java.io.File(context.cacheDir, "shared_media").apply { mkdirs() }
+                                        val pdfFile = java.io.File(mediaDir, "store_${safeId}_catalog.pdf")
                                         pdfFile.writeBytes(bytes)
                                         val contentUri = androidx.core.content.FileProvider.getUriForFile(
                                             context,

@@ -96,10 +96,19 @@ object QrMatrixEncoder {
         return buffer.copyOfRange(data.size, buffer.size)
     }
 
+    private fun truncateUtf8Safely(text: String, maxBytes: Int): ByteArray {
+        val full = text.toByteArray(Charsets.UTF_8)
+        if (full.size <= maxBytes) return full
+        var end = maxBytes
+        // Back up while pointing at a UTF-8 continuation byte (10xxxxxx)
+        while (end > 0 && (full[end].toInt() and 0xC0) == 0x80) {
+            end--
+        }
+        return full.copyOf(end)
+    }
+
     fun encode(text: String): Array<BooleanArray> {
-        val rawBytes = text.toByteArray(Charsets.UTF_8)
-        // Ensure payload fits cleanly in Version 5 Byte mode (max 106 bytes)
-        val payload = if (rawBytes.size > 106) rawBytes.copyOf(106) else rawBytes
+        val payload = truncateUtf8Safely(text, 106)
         val spec = VERSIONS.firstOrNull { payload.size + 2 <= it.dataCodewords } ?: VERSIONS.last()
 
         val bits = ArrayList<Int>(spec.dataCodewords * 8)

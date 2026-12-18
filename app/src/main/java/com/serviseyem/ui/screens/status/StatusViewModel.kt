@@ -185,8 +185,12 @@ class StatusViewModel(
         }
     }
 
-    fun approveJoinRequest(request: PendingProviderEntity, actorRole: String = "ADMIN") {
+    fun approveJoinRequest(request: PendingProviderEntity, actorRole: String = "") {
         viewModelScope.launch {
+            if (actorRole.uppercase() !in listOf("OWNER", "ADMIN", "SUPERVISOR")) {
+                _eventFlow.emit(StatusEvent.ShowToast("ليس لديك صلاحية لقبول طلبات الانضمام"))
+                return@launch
+            }
             val result = approveJoinRequestUseCase(request, actorRole)
             result.onSuccess {
                 _eventFlow.emit(StatusEvent.ShowSnackbar("✅ تم قبول طلب انضمام: ${request.name}"))
@@ -196,9 +200,9 @@ class StatusViewModel(
         }
     }
 
-    fun rejectJoinRequest(request: PendingProviderEntity, reason: String = "", actorRole: String = "ADMIN") {
+    fun rejectJoinRequest(request: PendingProviderEntity, reason: String = "", actorRole: String = "") {
         viewModelScope.launch {
-            if (actorRole !in listOf("OWNER", "ADMIN", "SUPERVISOR")) {
+            if (actorRole.uppercase() !in listOf("OWNER", "ADMIN", "SUPERVISOR")) {
                 _eventFlow.emit(StatusEvent.ShowToast("ليس لديك صلاحية لرفض طلبات الانضمام"))
                 return@launch
             }
@@ -211,8 +215,12 @@ class StatusViewModel(
         }
     }
 
-    fun clearAllNotifications() {
+    fun clearAllNotifications(actorRole: String = "") {
         viewModelScope.launch {
+            if (actorRole.uppercase() !in listOf("OWNER", "ADMIN")) {
+                _eventFlow.emit(StatusEvent.ShowToast("ليس لديك صلاحية لمسح كافة الإشعارات"))
+                return@launch
+            }
             val result = statusRepository.clearNotifications()
             result.onSuccess {
                 _eventFlow.emit(StatusEvent.ShowSnackbar("🧹 تم مسح كافة الإشعارات"))
@@ -224,7 +232,7 @@ class StatusViewModel(
         autoRefreshJob?.cancel()
         autoRefreshJob = viewModelScope.launch {
             while (isActive) {
-                delay(30_000L) // 30 seconds auto refresh loop
+                delay(300_000L) // 5 minutes to protect Firebase Spark free-tier read quota
                 if (isRefreshingGuard.compareAndSet(false, true)) {
                     try {
                         statusRepository.refreshSystemStatus()

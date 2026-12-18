@@ -166,11 +166,11 @@ object FirebaseStorageUploader {
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
             // Check quota guard first
-            val (canUpload, _) = FirebaseStorageQuotaGuard.canUpload(userType, bytes.size.toLong())
+            val (canUpload, quotaReason) = FirebaseStorageQuotaGuard.canUpload(userType, bytes.size.toLong())
             if (!canUpload) {
-                // بديل آمن وسريع في حال تقييد السيرفر لضمان عدم توقف واجهة المستخدم
-                val safeBase64 = "data:$mimeType;base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-                return@withContext Result.success(safeBase64)
+                return@withContext Result.failure(
+                    IllegalStateException(quotaReason.ifBlank { "تم تجاوز حد رفع الملفات المتاح حالياً." })
+                )
             }
 
             val storageRef = storage.reference.child(storagePath)
@@ -188,12 +188,17 @@ object FirebaseStorageUploader {
             Result.success(downloadUrl)
         } catch (e: Exception) {
             android.util.Log.w("StorageUploader", "Storage upload error: ${e.message}", e)
-            // في حال عدم توفر اتصال بالإنترنت أو تعذر الوصول إلى Firebase Storage، نعتمد تمثيل البيانات الآمن
-            if (bytes.isNotEmpty()) {
+            // Only allow tiny inline WebP thumbnails (<= 24 KB) so Firestore docs never bloat on Spark free tier
+            if (mimeType.startsWith("image/") && bytes.isNotEmpty() && bytes.size <= 24 * 1024) {
                 val safeBase64 = "data:$mimeType;base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
                 Result.success(safeBase64)
             } else {
-                Result.failure(e)
+                Result.failure(
+                    IllegalStateException(
+                        "تعذر رفع الملف إلى التخزين السحابي (قد يتطلب ترقية التخزين أو اتصالاً أفضل).",
+                        e
+                    )
+                )
             }
         }
     }
@@ -285,9 +290,13 @@ object FirebaseStorageUploader {
                 if (uploaded.isSuccess) {
                     return@withContext uploaded.getOrThrow()
                 }
-                // Offline safe thumbnail fallback (< 35KB) so Firestore 1MB limit is never exceeded
-                val thumbBytes = compressBitmapToBytes(bitmap, maxDimension = 320, maxSizeBytes = 35 * 1024L)
-                return@withContext "data:image/webp;base64," + android.util.Base64.encodeToString(thumbBytes, android.util.Base64.NO_WRAP)
+                // Offline safe thumbnail fallback (<= 24KB) so Firestore 1MB limit & Spark 1GB quota are protected
+                val thumbBytes = compressBitmapToBytes(bitmap, maxDimension = 256, maxSizeBytes = 24 * 1024L)
+                return@withContext if (thumbBytes.size <= 24 * 1024) {
+                    "data:image/webp;base64," + android.util.Base64.encodeToString(thumbBytes, android.util.Base64.NO_WRAP)
+                } else {
+                    ""
+                }
             } else {
                 val pdfUpload = uploadBytesToStorage(bytes, storagePath, "application/pdf")
                 if (pdfUpload.isSuccess) return@withContext pdfUpload.getOrThrow()
@@ -295,7 +304,7 @@ object FirebaseStorageUploader {
         } catch (e: Exception) {
             android.util.Log.w("StorageUploader", "Storage upload error: ${e.message}", e)
         }
-        trimmed
+        if (trimmed.length <= 32_000) trimmed else ""
     }
 
     /**

@@ -51,19 +51,6 @@ fun VpsArCameraView(
     themeColors: VisualThemePalette,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    var hasCameraPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        hasCameraPermission = isGranted
-    }
-
     // زر الرجوع في الهاتف يعيد المستخدم للخريطة مباشرة
     BackHandler {
         onCloseAR()
@@ -192,7 +179,7 @@ fun VpsArCameraView(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "وضع الواقع المعزز (VPS)",
+                            text = "رادار الخدمات القريبة",
                             color = Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
@@ -205,7 +192,7 @@ fun VpsArCameraView(
 
             // Subtitle status
             Text(
-                text = "جارٍ مسح البيئة المحيطة لتحديد مواقع الفنيين والمحلات القريبة بدقة...",
+                text = "استعراض سريع للفنيين والمتاجر والعقارات القريبة من موقعك الحالي.",
                 color = Color(0xFF94A3B8),
                 fontSize = 11.sp,
                 maxLines = 1,
@@ -221,42 +208,7 @@ fun VpsArCameraView(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Camera permission notice if needed
-            if (!hasCameraPermission) {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xDD1E293B)),
-                    border = BorderStroke(1.dp, Color(0xFFF59E0B)),
-                    modifier = Modifier.fillMaxWidth(0.9f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CameraAlt,
-                            contentDescription = null,
-                            tint = Color(0xFFF59E0B),
-                            modifier = Modifier.size(36.dp)
-                        )
-                        Text(
-                            text = "للحصول على رؤية حية لمواقع الخدمات عبر كاميرا هاتفك:",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                        Button(
-                            onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("منح إذن الكاميرا 📷", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
+            // Honest radar indicator (no deceptive camera preview)
 
             // Stats Card
             Card(

@@ -446,7 +446,7 @@ fun PasswordResetDialog(
                     if (valid) {
                         onSave(userId, phone, name, trimmedPass)
                     } else {
-                        scope.launch { snackbarHostState.showSnackbar(errorMsg ?: "⚠️ كلمة المرور يجب أن لا تقل عن 6 أحرف وتحتوي على أحرف وأرقام") }
+                        scope.launch { snackbarHostState.showSnackbar(errorMsg ?: "⚠️ كلمة المرور يجب أن لا تقل عن 7 خانات وتحتوي على أحرف وأرقام") }
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6))

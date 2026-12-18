@@ -259,8 +259,11 @@ fun RealLeafletMapView(
 
                             @JavascriptInterface
                             fun switchLayer(layerKey: String) {
+                                val safeKey = layerKey.trim()
+                                if (!safeKey.matches(Regex("^[a-zA-Z0-9_-]{1,32}$"))) return
+                                val quoted = org.json.JSONObject.quote(safeKey)
                                 webViewRef?.post {
-                                    webViewRef?.evaluateJavascript("if (window.switchLayer) { window.switchLayer('$layerKey'); }", null)
+                                    webViewRef?.evaluateJavascript("if (window.switchLayer) { window.switchLayer($quoted); }", null)
                                 }
                             }
                         }, "AndroidBridge")

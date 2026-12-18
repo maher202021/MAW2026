@@ -17,12 +17,30 @@ import java.util.Locale
  */
 object ReportExporter {
 
+    private fun csvCell(raw: Any?): String {
+        val text = raw?.toString().orEmpty()
+        val neutralized = if (text.isNotEmpty() && text[0] in charArrayOf('=', '+', '-', '@', '\t', '\r')) {
+            "'$text"
+        } else {
+            text
+        }
+        return "\"${neutralized.replace("\"", "\"\"")}\""
+    }
+
+    private fun sanitizeFileName(raw: String): String {
+        val cleaned = raw.trim()
+            .replace(Regex("[\\\\/:*?\"<>|\\s.]+"), "_")
+            .replace(Regex("[^\\p{L}\\p{N}_-]"), "")
+            .trim('_', '-')
+            .take(48)
+        return cleaned.ifBlank { "account" }
+    }
+
     fun exportUrgentRequestsToCsv(context: Context, requests: List<InstantRequestEntity>): Result<File> {
         return try {
             val exportDir = File(context.cacheDir, "exports")
             if (!exportDir.exists()) exportDir.mkdirs()
 
-            // ✨ م2-ج3: استخدام DateFormatter
             val timeStamp = DateFormatter.formatCustom(System.currentTimeMillis(), "yyyyMMdd_HHmmss")
             val file = File(exportDir, "Urgent_Requests_$timeStamp.csv")
 
@@ -33,19 +51,18 @@ object ReportExporter {
                 val now = System.currentTimeMillis()
                 requests.forEach { req ->
                     val remainingMinutes = (((req.expiresAt - now) / 1000) / 60).coerceAtLeast(0)
-                    // ✨ م2-ج3: استخدام DateFormatter
                     val dateFormatted = DateFormatter.formatDateTime(req.createdAt)
 
                     val line = listOf(
-                        "\"${req.requestCode}\"",
-                        "\"${req.serviceTitle}\"",
-                        "\"${req.userCity}\"",
-                        "\"${req.userNeighborhood}\"",
-                        "\"${req.status}\"",
-                        "\"${req.userName}\"",
-                        "\"${req.userPhone}\"",
-                        "\"$remainingMinutes\"",
-                        "\"$dateFormatted\""
+                        csvCell(req.requestCode),
+                        csvCell(req.serviceTitle),
+                        csvCell(req.userCity),
+                        csvCell(req.userNeighborhood),
+                        csvCell(req.status),
+                        csvCell(req.userName),
+                        csvCell(req.userPhone),
+                        csvCell(remainingMinutes),
+                        csvCell(dateFormatted)
                     ).joinToString(",")
                     writer.write(line + "\n")
                 }
@@ -68,18 +85,18 @@ object ReportExporter {
             val exportDir = File(context.cacheDir, "exports")
             if (!exportDir.exists()) exportDir.mkdirs()
 
-            // ✨ م2-ج3: استخدام DateFormatter
+            val safeAccount = sanitizeFileName(accountName)
             val timeStamp = DateFormatter.formatCustom(System.currentTimeMillis(), "yyyyMMdd_HHmmss")
-            val file = File(exportDir, "Financial_Report_${accountName}_$timeStamp.csv")
+            val file = File(exportDir, "Financial_Report_${safeAccount}_$timeStamp.csv")
 
             file.bufferedWriter(Charsets.UTF_8).use { writer ->
                 writer.write("\uFEFF") // UTF-8 BOM
-                writer.write("تقرير المبيعات والنمو المالي للحساب: $accountName\n")
-                writer.write("إجمالي الإيرادات: $totalIncome $currency\n\n")
+                writer.write("تقرير المبيعات والنمو المالي للحساب,${csvCell(accountName)}\n")
+                writer.write("إجمالي الإيرادات,${csvCell("$totalIncome $currency")}\n\n")
                 writer.write("البند / الخدمة,المبلغ ($currency)\n")
 
                 items.forEach { (item, amount) ->
-                    writer.write("\"$item\",\"$amount\"\n")
+                    writer.write("${csvCell(item)},${csvCell(amount)}\n")
                 }
             }
 
@@ -98,12 +115,13 @@ object ReportExporter {
             val exportDir = File(context.cacheDir, "exports")
             if (!exportDir.exists()) exportDir.mkdirs()
 
+            val safeAccount = sanitizeFileName(accountName)
             val timeStamp = DateFormatter.formatCustom(System.currentTimeMillis(), "yyyyMMdd_HHmmss")
-            val file = File(exportDir, "Transactions_${accountName}_$timeStamp.csv")
+            val file = File(exportDir, "Transactions_${safeAccount}_$timeStamp.csv")
 
             file.bufferedWriter(Charsets.UTF_8).use { writer ->
                 writer.write("\uFEFF") // UTF-8 BOM
-                writer.write("سجل العمليات المالية للحساب: $accountName\n")
+                writer.write("سجل العمليات المالية للحساب,${csvCell(accountName)}\n")
                 writer.write("رمز العملية,النوع,المبلغ,العملة,الحالة,الملاحظات,التاريخ\n")
 
                 transactions.forEach { tx ->
@@ -124,13 +142,13 @@ object ReportExporter {
                         else -> tx.status
                     }
                     val line = listOf(
-                        "\"${tx.id}\"",
-                        "\"$typeAr\"",
-                        "\"${tx.amount}\"",
-                        "\"${tx.currency}\"",
-                        "\"$statusAr\"",
-                        "\"${tx.note}\"",
-                        "\"$dateFormatted\""
+                        csvCell(tx.id),
+                        csvCell(typeAr),
+                        csvCell(tx.amount),
+                        csvCell(tx.currency),
+                        csvCell(statusAr),
+                        csvCell(tx.note),
+                        csvCell(dateFormatted)
                     ).joinToString(",")
                     writer.write(line + "\n")
                 }

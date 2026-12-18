@@ -25,7 +25,14 @@ object Validators {
         if (phone.isNullOrBlank()) {
             return ValidationResult(false, "يرجى إدخال رقم الهاتف")
         }
-        val clean = phone.trim().replace(" ", "").replace("-", "")
+        val normalizedDigits = phone.trim().map { ch ->
+            when (ch) {
+                in '٠'..'٩' -> ('0' + (ch - '٠'))
+                in '۰'..'۹' -> ('0' + (ch - '۰'))
+                else -> ch
+            }
+        }.joinToString("")
+        val clean = normalizedDigits.replace(" ", "").replace("-", "")
         val localDigits = when {
             clean.startsWith("+967") -> clean.substring(4)
             clean.startsWith("00967") -> clean.substring(5)

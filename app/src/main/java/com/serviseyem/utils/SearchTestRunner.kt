@@ -119,13 +119,23 @@ class SearchTestRunner(private val context: Context) {
                 step5.notes = "خطأ: البحث أعاد نتائج غير متوقعة للكلمة الوهمية"
             }
 
-            // Step 6: Voice search simulation
-            onProgress("🎙️ خطوة 6: اختبار جاهزية وتكامل محرك البحث الصوتي المساعد...")
-            delay(1000)
-            // Speech translation parsing trigger verification
-            step6.status = "SUCCESS"
-            step6.verified = true
-            step6.notes = "تكامل البحث الصوتي سليم وجاهز لاستقبال دفق الصوت ونقله لمحرك الفرز"
+            // Step 6: Voice search availability check
+            onProgress("🎙️ خطوة 6: التحقق الفعلي من جاهزية خدمة التعرف الصوتي على الجهاز...")
+            delay(500)
+            val isSpeechAvailable = try {
+                android.speech.SpeechRecognizer.isRecognitionAvailable(context)
+            } catch (_: Exception) {
+                false
+            }
+            if (isSpeechAvailable) {
+                step6.status = "SUCCESS"
+                step6.verified = true
+                step6.notes = "خدمة التعرف الصوتي متوفرة وجاهزة على هذا الجهاز"
+            } else {
+                step6.status = "FAILED"
+                step6.verified = false
+                step6.notes = "خدمة التعرف الصوتي غير متوفرة أو معطلة على هذا الجهاز"
+            }
 
         } catch (e: Exception) {
             onProgress("❌ حدث خطأ غير متوقع أثناء فحص البحث: ${e.message}")

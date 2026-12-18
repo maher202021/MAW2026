@@ -245,7 +245,7 @@ fun UnifiedSettingsSection(
                 OutlinedTextField(
                     value = newPasswordInput,
                     onValueChange = { newPasswordInput = it },
-                    label = { Text("كلمة المرور الجديدة (6 أحرف على الأقل)") },
+                    label = { Text("كلمة المرور الجديدة (7 خانات على الأقل)") },
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -254,8 +254,8 @@ fun UnifiedSettingsSection(
                     onClick = {
                         val cleanOld = oldPasswordInput.trim()
                         val cleanNew = newPasswordInput.trim()
-                        if (cleanNew.length < 6) {
-                            android.widget.Toast.makeText(context, "كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل", android.widget.Toast.LENGTH_SHORT).show()
+                        if (cleanNew.length < 7) {
+                            android.widget.Toast.makeText(context, "كلمة المرور الجديدة يجب أن تكون 7 خانات على الأقل", android.widget.Toast.LENGTH_SHORT).show()
                         } else {
                             onChangePassword(cleanOld, cleanNew)
                             oldPasswordInput = ""

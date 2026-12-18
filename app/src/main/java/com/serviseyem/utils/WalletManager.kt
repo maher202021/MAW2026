@@ -70,7 +70,7 @@ class WalletManager(private val context: Context? = null) {
             } catch (_: Exception) {}
             enc
         } catch (_: Throwable) {
-            appCtx.getSharedPreferences("yemen_wallet_secure_cache", Context.MODE_PRIVATE)
+            null
         }
     }
 

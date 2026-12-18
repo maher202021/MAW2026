@@ -1111,13 +1111,31 @@ object OfflineTileInterceptor {
                 conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = if (z <= 3) 1_100 else 1_600
                     readTimeout = if (z <= 3) 1_500 else 2_200
-                    instanceFollowRedirects = true
+                    instanceFollowRedirects = false
                     setRequestProperty("User-Agent", "AlYemenServicesApp/1.2 (Android; MapLibre)")
                 }
                 val code = conn.responseCode
                 if (code in 200..299) {
                     val ct = conn.contentType
-                    val bytes = conn.inputStream.use { it.readBytes() }
+                    val maxTileBytes = 5 * 1024 * 1024
+                    val baos = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(8192)
+                    var totalRead = 0
+                    var oversized = false
+                    conn.inputStream.use { ins ->
+                        while (true) {
+                            val n = ins.read(buf)
+                            if (n <= 0) break
+                            totalRead += n
+                            if (totalRead > maxTileBytes) {
+                                oversized = true
+                                break
+                            }
+                            baos.write(buf, 0, n)
+                        }
+                    }
+                    if (oversized) continue
+                    val bytes = baos.toByteArray()
                     val validImage = isImagePayload(ct, bytes)
                     if (validImage && (host in CACHEABLE_HOSTS || normalizedBucket in setOf("gibs", "eumet"))) {
                         hostCooldownUntilMs.remove(host)

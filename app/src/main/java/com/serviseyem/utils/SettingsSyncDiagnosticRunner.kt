@@ -270,7 +270,7 @@ class SettingsSyncDiagnosticRunner(context: Context) {
             val method = AdminSettingsEntity::class.java.getDeclaredMethod("getOwnerPassword")
             method.isAnnotationPresent(com.google.firebase.firestore.Exclude::class.java)
         } catch (_: Exception) {
-            true
+            false
         }
         val t4Passed = adminPassRemoved && ownerPassExcluded
         val t4Dur = System.currentTimeMillis() - t4Start
@@ -399,7 +399,7 @@ class SettingsSyncDiagnosticRunner(context: Context) {
             SettingFieldDiagnostic("chatRoutingMode", "مسار توجيه الدردشات", "الدردشة والصوتيات", true, true, true, true, "AdminAutoRoutingScreen.kt / ChatRepository.kt", "WORKING", "يوجه المحادثات حسب إعداد الأدمن أو المشرفين"),
             SettingFieldDiagnostic("isChatAudioEnabled", "تفعيل الرسائل الصوتية", "الدردشة والصوتيات", true, true, true, true, "ChatScreen", "WORKING", "يتحكم بزر تسجيل الصوت في المحادثة"),
             SettingFieldDiagnostic("isChatImageEnabled", "تفعيل إرسال الصور بالدردشة", "الدردشة والصوتيات", true, true, true, true, "ChatScreen", "WORKING", "يتحكم بزر إرفاق الصور في المحادثة"),
-            SettingFieldDiagnostic("voiceCallsEnabled", "تفعيل المكالمات الصوتية Agora", "الدردشة والصوتيات", true, true, true, true, "AgoraVoiceManager.kt / AdminVoiceCallPanel.kt", "WORKING", "يتحكم بمكالمات VoIP داخل التطبيق"),
+            SettingFieldDiagnostic("voiceCallsEnabled", "تفعيل المكالمات الصوتية Agora", "الدردشة والصوتيات", true, true, true, true, "AgoraVoiceManager.kt / AdminVoiceCallPanel.kt", "NEEDS_SERVER", "يتطلب خادم توليد Token للمكالمات (غير متاح على باقة Firebase Spark المجانية)"),
 
             // 4. نظام الحجوزات والتوجيه الذكي
             SettingFieldDiagnostic("isBookingEnabled", "تفعيل نظام الحجوزات العام", "الحجوزات والتوجيه", true, true, true, true, "BookingViewModel.kt / BookingCalendarScreen", "WORKING", "يفعل أو يوقف استقبال الحجوزات الجديدة"),
@@ -410,7 +410,7 @@ class SettingsSyncDiagnosticRunner(context: Context) {
             SettingFieldDiagnostic("bookingTerms", "شروط وأحكام الحجز", "الحجوزات والتوجيه", true, true, true, true, "BookingCalendarScreen", "WORKING", "تُعرض للعميل قبل إرسال طلب الحجز"),
 
             // 5. المدفوعات والمحافظ والعمولات
-            SettingFieldDiagnostic("isPaymentEnabled", "تفعيل بوابة المدفوعات والمحافظ", "المدفوعات والمحافظ", true, true, true, true, "WalletManager.kt / AdminPaymentPanel.kt", "WORKING", "يتحكم بنظام المحفظة والتحويلات المالية"),
+            SettingFieldDiagnostic("isPaymentEnabled", "تفعيل بوابة المدفوعات والمحافظ", "المدفوعات والمحافظ", true, true, true, true, "WalletManager.kt / AdminPaymentPanel.kt", "WORKING", "يتحكم بالمحفظة والتحويلات؛ عمليات الرصيد السحابية الآمنة (walletOperation) تتطلب Cloud Functions على Blaze أو خادم بديل"),
             SettingFieldDiagnostic("requireAdvancePayment", "إلزامية العربون المقدم", "المدفوعات والمحافظ", true, true, true, true, "BookingViewModel.kt / PaymentGatewayIntegration.kt", "WORKING", "يلزم العميل بدفع عربون عند تفعيله"),
             SettingFieldDiagnostic("advancePaymentPercent", "نسبة العربون المقدم (30%)", "المدفوعات والمحافظ", true, true, true, true, "PaymentGatewayIntegration.kt", "WORKING", "يحسب قيمة العربون تلقائياً من السعر"),
             SettingFieldDiagnostic("isCommissionEnabled", "تفعيل عمولة المنصة", "المدفوعات والمحافظ", true, true, true, true, "WalletManager.kt / AdminPaymentPanel.kt", "WORKING", "يحتسب عمولة المنصة من العمليات المكتملة"),

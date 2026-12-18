@@ -89,8 +89,11 @@ object ValhallaDownloadManager {
             var redirects = 0
             while (redirects < 5) {
                 val url = URL(currentUrl)
+                if (!url.protocol.equals("https", ignoreCase = true)) {
+                    throw SecurityException("يُسمح فقط بروابط HTTPS الآمنة لتحميل خرائط الملاحة")
+                }
                 val conn = (url.openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = true
+                    instanceFollowRedirects = false
                     connectTimeout = 20000
                     readTimeout = 60000
                     setRequestProperty("User-Agent", "Serviseyem-App/1.2.0")
@@ -100,7 +103,11 @@ object ValhallaDownloadManager {
                     val newUrl = conn.getHeaderField("Location")
                     conn.disconnect()
                     if (!newUrl.isNullOrBlank()) {
-                        currentUrl = newUrl
+                        val resolved = URL(url, newUrl)
+                        if (!resolved.protocol.equals("https", ignoreCase = true)) {
+                            throw SecurityException("تم رفض إعادة التوجيه إلى بروتوكول غير آمن")
+                        }
+                        currentUrl = resolved.toString()
                         redirects++
                         continue
                     }
@@ -331,9 +338,15 @@ object ValhallaDownloadManager {
                 if (isTar) {
                     val candidate = File(stagingArchive.parentFile, "candidate_valhalla_tiles.tar")
                     candidate.parentFile?.mkdirs()
+                    val maxExtractedBytes = 1536L * 1024L * 1024L // 1.5 GB safety cap
+                    var written = 0L
                     FileOutputStream(candidate).use { fos ->
                         var len: Int
                         while (zis.read(buf).also { len = it } > 0) {
+                            written += len
+                            if (written > maxExtractedBytes) {
+                                throw java.io.IOException("تجاوز الأرشيف الحد الأقصى المسموح به بعد فك الضغط")
+                            }
                             fos.write(buf, 0, len)
                         }
                         fos.fd.sync()

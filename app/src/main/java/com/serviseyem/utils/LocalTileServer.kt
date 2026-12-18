@@ -198,10 +198,24 @@ object LocalTileServer {
             conn = (java.net.URL(remoteUrl).openConnection() as java.net.HttpURLConnection).apply {
                 connectTimeout = 1_500
                 readTimeout = 2_000
-                instanceFollowRedirects = true
+                instanceFollowRedirects = false
             }
-            if (conn.responseCode in 200..299) {
-                val bytes = conn.inputStream.use { it.readBytes() }
+            val code = conn.responseCode
+            if (code in 200..299) {
+                val maxBytes = 2 * 1024 * 1024
+                val baos = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(8192)
+                var total = 0
+                conn.inputStream.use { ins ->
+                    while (true) {
+                        val n = ins.read(buf)
+                        if (n <= 0) break
+                        total += n
+                        if (total > maxBytes) return null
+                        baos.write(buf, 0, n)
+                    }
+                }
+                val bytes = baos.toByteArray()
                 if (bytes.isNotEmpty()) {
                     runCatching {
                         cacheFile.parentFile?.mkdirs()
@@ -215,6 +229,17 @@ object LocalTileServer {
             null
         } finally {
             runCatching { conn?.disconnect() }
+        }
+    }
+
+    fun shutdown() {
+        synchronized(this) {
+            running.set(false)
+            runCatching { serverSocket?.close() }
+            serverSocket = null
+            runCatching { executor?.shutdownNow() }
+            executor = null
+            port = 0
         }
     }
 
@@ -236,7 +261,7 @@ object LocalTileServer {
         val out = client.getOutputStream()
         val header = "HTTP/1.1 $code $reason\r\n" +
             "Content-Length: 0\r\n" +
-            "Access-Control-Allow-Origin: *\r\n" +
+            "X-Content-Type-Options: nosniff\r\n" +
             "Connection: close\r\n\r\n"
         out.write(header.toByteArray(Charsets.US_ASCII))
         out.flush()
@@ -249,7 +274,7 @@ object LocalTileServer {
             "Content-Type: $mime\r\n" +
             "Content-Length: ${bytes.size}\r\n" +
             "Cache-Control: $cacheHeader\r\n" +
-            "Access-Control-Allow-Origin: *\r\n" +
+            "X-Content-Type-Options: nosniff\r\n" +
             "Connection: close\r\n\r\n"
         out.write(header.toByteArray(Charsets.US_ASCII))
         out.write(bytes)
